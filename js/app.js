@@ -79,7 +79,7 @@
     $('#nav').innerHTML = a('', 'layout-dashboard', 'หน้าแรก')
       + `<div class="nav-label">นิเทศภายในสถานศึกษา</div>${Store.canWrite() ? a('sv/new', 'clipboard-check', 'นิเทศห้องเรียน') : ''}${a('sv/results', 'chart-column', 'ผลการนิเทศ')}`
       + `<div class="nav-label">ตารางสอน</div>${a('tt', 'calendar-days', 'ตารางสอน')}`
-      + (Store.isAdmin() ? `<div class="nav-label">ระบบ</div>${a('sv/settings', 'settings', 'ตั้งค่านิเทศ')}` : '');
+      + (Store.isAdmin() ? `<div class="nav-label">ระบบ</div>${a('sv/settings', 'settings', 'ตั้งค่านิเทศ')}${a('admins', 'shield-check', 'ผู้ดูแลเว็บ')}` : '');
   }
   function bell() {
     const w = waiting(), btn = $('.bell-btn'), box = $('#bell-box');
@@ -95,6 +95,32 @@
   }
   const lock = (title, text) => setPage(title, `<div class="card"><div class="card-body">${UI.empty(text, 'lock')}</div></div>`);
 
+  // THK-Academic-only admins (DB: acad_admin_list / acad_admin_set; Student Life admins are always admins here)
+  async function admins() {
+    setPage('ผู้ดูแลเว็บ', `<div class="card"><div class="card-body">กำลังโหลด…</div></div>`);
+    let list;
+    try { list = await Store.rpc('acad_admin_list'); } catch (e) { return UI.toast(e.message, 'error'); }
+    const me = Store.profile.id;
+    setPage('ผู้ดูแลเว็บ', `<div class="card"><div class="card-body"><div class="notice info">${icon('info', 'i16')}<div>ผู้ดูแล THK-Academic ตั้งค่านิเทศ แก้แบบนิเทศ / ห้อง ให้สิทธิ์ผู้บริหาร (นิเทศ) ยกเลิกใบนิเทศ และจับคู่ชื่อครูในตารางสอนได้ · ไม่ได้เป็นผู้ดูแล Student Life · ผู้ดูแลระบบ Student Life เป็นผู้ดูแลที่นี่อยู่แล้ว</div></div>
+      <div class="toolbar"><div class="field grow"><label>ค้นหา</label><input class="input" id="af" placeholder="ชื่อ / อีเมล"></div>
+        <div class="field"><label>แสดง</label><select class="input" id="as"><option value="">ทุกคน</option><option value="1">เฉพาะผู้ดูแล</option></select></div></div>
+      <div class="tbl-wrap"><table class="tbl" id="at"><thead><tr><th>ชื่อ</th><th>บทบาท (Student Life)</th><th>ผู้ดูแล THK-Academic</th></tr></thead><tbody>
+      ${(list || []).map((u) => `<tr data-s="${esc(((u.name || '') + ' ' + (u.email || '')).toLowerCase())}" data-a="${u.acad ? 1 : ''}"><td>${esc(u.name || u.email)}<div class="muted small">${esc(u.email || '')}</div></td><td>${esc(u.role)}</td>
+        <td>${u.role === 'admin' ? '<span class="muted small">ผู้ดูแลระบบ Student Life</span>'
+          : `<label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" data-u="${esc(u.id)}" ${u.acad ? 'checked' : ''} ${u.acad && u.id === me ? 'disabled title="เอาสิทธิ์ของตัวเองออกไม่ได้"' : ''}> ผู้ดูแล</label>`}</td></tr>`).join('')}</tbody></table></div></div></div>`);
+    const filt = () => { const s = $('#af').value.trim().toLowerCase(), only = $('#as').value;
+      $('#at').querySelectorAll('tbody tr').forEach((tr) => tr.classList.toggle('pg-hide', (!!s && !tr.dataset.s.includes(s)) || (!!only && !tr.dataset.a))); };
+    $('#af').addEventListener('input', filt); $('#as').addEventListener('change', filt);
+    $('#at').addEventListener('change', async (e) => {
+      const c = e.target.closest('[data-u]'); if (!c) return;
+      const on = c.checked, name = c.closest('tr').querySelector('td').firstChild.textContent;
+      if (!(await UI.confirm(on ? `ให้ ${name} เป็นผู้ดูแล THK-Academic?` : `เอาสิทธิ์ผู้ดูแล THK-Academic ของ ${name} ออก?`, { title: 'ผู้ดูแลเว็บ', tone: on ? 'warn' : 'danger', ok: on ? 'ให้สิทธิ์' : 'เอาสิทธิ์ออก' }))) { c.checked = !on; return; }
+      c.disabled = true;
+      try { await Store.rpc('acad_admin_set', { p_user: c.dataset.u, p_on: on }); c.closest('tr').dataset.a = on ? '1' : ''; UI.toast(on ? 'ให้สิทธิ์แล้ว' : 'เอาสิทธิ์ออกแล้ว', 'success'); }
+      catch (err) { c.checked = !on; UI.toast(err.message, 'error'); } finally { c.disabled = false; }
+    });
+  }
+
   function render() {
     const h = location.hash.replace(/^#\/?/, ''), [path, qs] = h.split('?'), q = new URLSearchParams(qs || '');
     route = h;
@@ -105,6 +131,7 @@
       if (path === 'sv/settings') return Store.isAdmin() ? SV.settings(q) : lock('ตั้งค่านิเทศ', 'เฉพาะผู้ดูแลระบบ');
       if (path.startsWith('sv/')) return SV.detail(path.slice(3));
       if (path === 'tt') return TT.page(q);
+      if (path === 'admins') return Store.isAdmin() ? admins() : lock('ผู้ดูแลเว็บ', 'เฉพาะผู้ดูแล THK-Academic');
       return SV.home();
     } catch (e) { UI.toast(e.message, 'error'); }
   }
