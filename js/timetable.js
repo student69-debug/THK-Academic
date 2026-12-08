@@ -45,7 +45,7 @@
     try { await base(); } catch (e) { return out(UI.empty('โหลดตารางสอนไม่สำเร็จ: ' + e.message, 'triangle-alert')); }
     if (!term) return out(UI.empty('ยังไม่มีตารางสอนในระบบ', 'calendar-x'));
     const head = `<div class="muted small" style="margin-bottom:8px">ภาคเรียนที่ ${term.term}/${term.year}</div>`;
-    if (tab === 'match') return admin ? match(out, head) : out(UI.empty('เฉพาะผู้ดูแลระบบ', 'lock'));
+    if (tab === 'match') return admin ? match(out, head) : out(UI.empty('เฉพาะผู้ดูแล THK-Academic', 'lock'));
 
     if (tab === 'teacher') {
       let list; try { list = await loadNames(); } catch (e) { return out(UI.empty(e.message, 'triangle-alert')); }

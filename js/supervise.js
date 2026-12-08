@@ -445,11 +445,11 @@
     App.setPage('ตั้งค่านิเทศ', `${tabs}<div class="card" style="margin-top:12px"><div class="card-body">กำลังโหลด…</div></div>`);
     let staff;
     try { staff = await Store.rpc('sv_staff_list'); } catch (e) { return UI.toast(e.message, 'error'); }
-    App.setPage('ตั้งค่านิเทศ', `${tabs}<div class="card" style="margin-top:12px"><div class="card-body"><div class="notice info">${icon('info', 'i16')}<div>ผู้ที่ติ๊ก = เห็นผลนิเทศทุกห้อง บันทึกนิเทศได้ และกด "แก้ไขแล้ว" ได้ทุกห้อง (ผู้ดูแลระบบได้อยู่แล้ว) · บัญชีผู้บริหาร (ดูอย่างเดียว) ที่ติ๊กจะบันทึกนิเทศได้</div></div>
+    App.setPage('ตั้งค่านิเทศ', `${tabs}<div class="card" style="margin-top:12px"><div class="card-body"><div class="notice info">${icon('info', 'i16')}<div>ผู้ที่ติ๊ก = เห็นผลนิเทศทุกห้อง บันทึกนิเทศได้ และกด "แก้ไขแล้ว" ได้ทุกห้อง (ผู้ดูแล THK-Academic ได้อยู่แล้ว) · บัญชีผู้บริหาร (ดูอย่างเดียว) ที่ติ๊กจะบันทึกนิเทศได้</div></div>
       <div class="toolbar"><div class="field grow"><label>ค้นหา</label><input class="input" id="lf" placeholder="ชื่อ / อีเมล"></div></div>
       <div class="tbl-wrap"><table class="tbl" id="lt"><thead><tr><th>ชื่อ</th><th>บทบาท</th><th>ผู้บริหาร (นิเทศ)</th></tr></thead><tbody>
       ${(staff || []).map((u) => `<tr data-s="${esc(((u.name || '') + ' ' + (u.email || '')).toLowerCase())}"><td>${esc(u.name || u.email)}<div class="muted small">${esc(u.email || '')}</div></td><td>${esc(u.role)}</td>
-        <td>${u.role === 'admin' ? '<span class="muted small">ผู้ดูแลระบบ</span>' : `<label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" data-u="${esc(u.id)}" ${u.leader ? 'checked' : ''}> ให้สิทธิ์</label>`}</td></tr>`).join('')}</tbody></table></div></div></div>`);
+        <td><label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" data-u="${esc(u.id)}" ${u.leader ? 'checked' : ''}> ให้สิทธิ์</label></td></tr>`).join('')}</tbody></table></div></div></div>`);
     $('#lf').addEventListener('input', (e) => { const s = e.target.value.trim().toLowerCase(); $('#lt').querySelectorAll('tbody tr').forEach((tr) => tr.classList.toggle('pg-hide', !!s && !tr.dataset.s.includes(s))); });
     $('#lt').addEventListener('change', async (e) => {
       const c = e.target.closest('[data-u]'); if (!c) return;
