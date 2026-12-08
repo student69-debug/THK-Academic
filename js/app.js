@@ -1,0 +1,175 @@
+/* THK-Academic: sign-in (shared with Student Life), data, menu, router, bell.
+   The database decides every right (RLS + sv_* RPCs); hidden buttons here are only for looks. */
+(function () {
+  const { esc, icon } = UI;
+
+  /* ---- sign-in: the same storage as Student Life, so a person signed in there is signed in here (same github.io origin) ---- */
+  const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* */ } } };
+  const remembers = () => ls.get('sa-remember') !== '0';
+  const authStorage = {
+    getItem(k) { try { return (remembers() ? localStorage : sessionStorage).getItem(k); } catch (e) { return null; } },
+    setItem(k, v) { try { (remembers() ? localStorage : sessionStorage).setItem(k, v); } catch (e) { /* */ } },
+    removeItem(k) { try { localStorage.removeItem(k); } catch (e) { /* */ } try { sessionStorage.removeItem(k); } catch (e) { /* */ } },
+  };
+  const sb = window.supabase.createClient(SA_CONFIG.supabaseUrl, SA_CONFIG.supabaseKey, { auth: { storage: authStorage } });
+  const urlCache = new Map();
+  const LIGHT = 'id,room_code,homes,at_date,at_time,status,by_user,by_name,photos,term,created_at';
+
+  const Store = window.Store = {
+    sb, ls, profile: null, leader: false, settings: null, rooms: [], myHomes: [], recent: [], notices: [],
+    user() { return this.profile; },
+    isAdmin() { return !!this.profile && this.profile.role === 'admin'; },
+    isExec() { return !!this.profile && this.profile.role === 'executive'; },
+    seesAll() { return this.leader || this.isExec(); },
+    canWrite() { return !this.isExec() || this.leader; },
+    room(code) { return this.rooms.find((r) => r.code === code); },
+    // signed links for <img data-pic="sv-photos:path">, reused 50 minutes
+    async signedUrls(bucket, paths) {
+      const now = Date.now(), out = new Map(), need = [];
+      paths.forEach((p) => { const c = urlCache.get(bucket + ':' + p); if (c && c.t > now) out.set(p, c.u); else need.push(p); });
+      if (need.length) {
+        const { data } = await sb.storage.from(bucket).createSignedUrls([...new Set(need)], 3600);
+        (data || []).forEach((d) => { if (d.signedUrl) { out.set(d.path, d.signedUrl); urlCache.set(bucket + ':' + d.path, { u: d.signedUrl, t: now + 50 * 6e4 }); } });
+      }
+      return out;
+    },
+    // open problems (bell) + my own recent checks; full lists load on their page
+    async loadRecent() {
+      const me = this.profile.id;
+      const { data, error } = await sb.from('sv_room_checks').select(LIGHT).or(`status.eq.open,by_user.eq.${me}`)
+        .order('at_date', { ascending: false }).order('created_at', { ascending: false }).limit(300);
+      if (error) throw error;
+      this.recent = data || [];
+    },
+    async loadNotices() {
+      const { data } = await sb.from('notices').select('id,title,body,url,at,read_at').like('tag', 'sv-%').order('at', { ascending: false }).limit(30);
+      this.notices = data || [];
+    },
+    async check(id) {
+      const { data, error } = await sb.from('sv_room_checks').select('*').eq('id', id).maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+    async termChecks(term) {
+      const out = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await sb.from('sv_room_checks').select('*').eq('term', term).order('at_date', { ascending: false }).range(from, from + 999);
+        if (error) throw error;
+        out.push(...(data || []));
+        if (!data || data.length < 1000) return out;
+      }
+    },
+    async rpc(fn, args) { const { data, error } = await sb.rpc(fn, args); if (error) throw error; return data; },
+    async upload(id, kind, blob) {
+      const path = `${id}/${kind}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.jpg`;
+      const { error } = await sb.storage.from('sv-photos').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+      if (error) throw new Error('ส่งรูปไม่สำเร็จ: ' + error.message);
+      return path;
+    },
+    driveSync(path) { sb.functions.invoke('drive-sync', { body: { bucket: 'sv-photos', path } }).catch(() => { /* the 15-minute retry copies it */ }); },
+  };
+
+  /* ---- shell ---- */
+  const $ = (s, r = document) => r.querySelector(s);
+  let route = '';
+  const waiting = () => Store.recent.filter((c) => c.status === 'open' && (c.homes || []).some((h) => Store.myHomes.includes(h)));
+  function nav() {
+    const is = (p) => route === p || route.startsWith(p + '?');
+    const a = (href, ic, label) => `<a href="#/${href}" class="${is(href) ? 'active' : ''}">${icon(ic)}<span>${esc(label)}</span></a>`;
+    $('#nav').innerHTML = a('', 'layout-dashboard', 'หน้าแรก')
+      + `<div class="nav-label">นิเทศภายในสถานศึกษา</div>${Store.canWrite() ? a('sv/new', 'clipboard-check', 'นิเทศห้องเรียน') : ''}${a('sv/results', 'chart-column', 'ผลการนิเทศ')}`
+      + (Store.isAdmin() ? `<div class="nav-label">ระบบ</div>${a('sv/settings', 'settings', 'ตั้งค่านิเทศ')}` : '');
+  }
+  function bell() {
+    const w = waiting(), btn = $('.bell-btn'), box = $('#bell-box');
+    btn.querySelector('.bell-n').textContent = w.length ? String(w.length) : '';
+    box.innerHTML = `<div class="bell-head">รอคุณดำเนินการ</div>${w.length ? w.slice(0, 30).map((c) => `<a class="bell-item" href="#/sv/${esc(c.id)}">${icon('triangle-alert', 'i16')}<span>ห้อง ${esc(c.room_code)} พบเรื่องที่ต้องปรับปรุง · ${UI.fmtDate(c.at_date)}</span></a>`).join('') : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}
+      ${Store.notices.length ? `<div class="bell-head">ที่ได้รับล่าสุด</div>${Store.notices.map((n) => `<a class="bell-item" href="${/^#\/sv\//.test(n.url || '') ? esc(n.url) : '#/'}">${icon('bell', 'i16')}<span>${esc(n.title)} · ${esc(n.body || '')}<span class="muted small"> · ${UI.fmtDate(n.at, true)}</span></span></a>`).join('')}` : ''}`;
+  }
+  function setPage(title, html) {
+    $('#page-title').textContent = title;
+    $('#content').innerHTML = html;
+    nav(); bell(); UI.refreshIcons(); UI.hydratePhotos($('#content')); UI.paginate($('#content'));
+    document.querySelector('.shell').classList.remove('nav-open');
+  }
+  const lock = (title, text) => setPage(title, `<div class="card"><div class="card-body">${UI.empty(text, 'lock')}</div></div>`);
+
+  function render() {
+    const h = location.hash.replace(/^#\/?/, ''), [path, qs] = h.split('?'), q = new URLSearchParams(qs || '');
+    route = h;
+    $('#bell-box').hidden = true;
+    try {
+      if (path === 'sv/new') return Store.canWrite() ? SV.form() : lock('นิเทศห้องเรียน', 'ผู้บริหารดูผลได้อย่างเดียว (ผู้ดูแลให้สิทธิ์ "ผู้บริหาร (นิเทศ)" ได้)');
+      if (path === 'sv/results') return SV.results(q);
+      if (path === 'sv/settings') return Store.isAdmin() ? SV.settings(q) : lock('ตั้งค่านิเทศ', 'เฉพาะผู้ดูแลระบบ');
+      if (path.startsWith('sv/')) return SV.detail(path.slice(3));
+      return SV.home();
+    } catch (e) { UI.toast(e.message, 'error'); }
+  }
+
+  /* ---- start ---- */
+  function signInScreen(msg) {
+    const g = $('#gate');
+    g.hidden = false; document.querySelector('.shell').hidden = true;
+    g.innerHTML = `<form class="card" id="si" style="max-width:420px;width:100%;margin:auto;padding:28px">
+      <div style="text-align:center"><img src="img/logo-full.png?v=20261208b" alt="AcademicAffairs" width="220" style="max-width:70%;height:auto"><h2 style="margin:8px 0 0">THK-Academic</h2><div class="muted">งานวิชาการ · ใช้บัญชีเดียวกับ Student Life</div></div>
+      ${msg ? `<div class="notice warn" style="margin-top:12px">${esc(msg)}</div>` : ''}
+      <div class="field" style="margin-top:16px"><label>อีเมล</label><input class="input" name="email" type="email" autocomplete="username" required></div>
+      <div class="field"><label>รหัสผ่าน</label><input class="input" name="password" type="password" autocomplete="current-password" required></div>
+      <label class="check" style="display:flex;gap:8px;align-items:center;margin:4px 0 8px"><input type="checkbox" name="remember" ${remembers() ? 'checked' : ''}> จดจำฉัน 30 วัน</label>
+      <button class="btn primary" style="width:100%;min-height:44px">เข้าสู่ระบบ</button>
+      <button type="button" class="btn secondary" id="si-g" style="width:100%;margin-top:8px;min-height:44px">เข้าสู่ระบบด้วย Google</button>
+      <p class="muted small" style="margin-top:12px">ยังไม่มีบัญชี / ลืมรหัสผ่าน: ทำที่ <a href="../Student-Affairs---Thk/">Student Life</a> แล้วกลับมาที่หน้านี้</p></form>`;
+    $('#si').addEventListener('submit', async (e) => {
+      e.preventDefault(); const f = e.target, b = f.querySelector('button'); b.disabled = true;
+      ls.set('sa-remember', f.remember.checked ? '1' : '0');
+      const { error } = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value });
+      b.disabled = false;
+      if (error) return UI.toast('อีเมลหรือรหัสผ่านไม่ถูกต้อง', 'error');
+      ls.set('sa-login-at', String(Date.now())); boot();
+    });
+    $('#si-g').addEventListener('click', () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } }));
+  }
+  async function boot() {
+    try {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) return signInScreen();
+      const uid = session.user.id;
+      const [{ data: p, error }, { data: rr }, { data: st }, { data: rooms }, { data: tr }] = await Promise.all([
+        sb.from('profiles').select('id,name,email,role').eq('id', uid).maybeSingle(),
+        sb.from('sv_roles').select('role').eq('user_id', uid),
+        sb.from('sv_settings').select('*').eq('id', 1).maybeSingle(),
+        sb.from('sv_rooms').select('code,building,name,homes,active').order('code'),
+        sb.from('teacher_rooms').select('grade,room').eq('user_id', uid)]);
+      if (error) throw error;
+      if (!p || ['pending', 'parent', 'security', 'none'].includes(p.role)) return signInScreen(p && p.role === 'pending' ? 'บัญชีนี้รอผู้ดูแลอนุมัติใน Student Life' : 'ใช้ได้เฉพาะครู / บุคลากรที่อนุมัติแล้ว');
+      Store.profile = { ...p, name: p.name || p.email };
+      Store.leader = p.role === 'admin' || (rr || []).length > 0;
+      Store.settings = st; Store.rooms = rooms || [];
+      Store.myHomes = (tr || []).map((t) => `${t.grade}/${t.room}`);
+      await Promise.all([Store.loadRecent(), Store.loadNotices()]);
+      $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
+      $('#user-name').textContent = Store.profile.name;
+      render();
+    } catch (e) { signInScreen('เชื่อมต่อฐานข้อมูลไม่ได้: ' + (e.message || e)); }
+  }
+  window.addEventListener('hashchange', render);
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-action]');
+    if (t && t.dataset.action === 'toggle-nav') document.querySelector('.shell').classList.toggle('nav-open');
+    if (t && t.dataset.action === 'bell') { e.stopPropagation(); $('#bell-box').hidden = !$('#bell-box').hidden; return; }
+    if (t && t.dataset.action === 'logout') { sb.auth.signOut().then(() => location.reload()); return; }
+    if (!e.target.closest('.bell-wrap')) $('#bell-box').hidden = true;
+  });
+  // problems from other people: re-read every 60 s while the tab is shown; redraw only the home page / bell, never a form being filled
+  setInterval(async () => {
+    if (document.hidden || !Store.profile) return;
+    const sig = () => JSON.stringify([Store.recent.map((c) => [c.id, c.status]), Store.notices.map((n) => n.id)]), before = sig();
+    try { await Promise.all([Store.loadRecent(), Store.loadNotices()]); } catch (e) { return; }
+    if (sig() === before) return;
+    if (!route.split('?')[0] && !$('#dialog-root').innerHTML) render(); else bell();
+  }, 60000);
+  sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
+  window.App = { setPage, render, go: (h) => { location.hash = h; } };
+  boot();
+})();

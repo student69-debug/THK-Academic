@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8"><title>layout crawl</title></head>
+<body style="margin:0">
+<!-- Layout crawl: the REAL index.html in a frame of ?w= px with a fake database (made-up rooms / checks, no real data),
+     signed in as a made-up admin. Prints pages wider than the screen, buttons outside it and small touch targets. Run: sh tools/crawl.sh -->
+<pre id="out"></pre>
+<script>
+(async () => {
+  const W = Number(new URLSearchParams(location.search).get('w') || 375), out = { W, pages: [], wide: [], outside: [], small: [], errs: [] };
+  const sql = await (await fetch('../db/migrations/20261208150100_sv_classroom_data.sql')).text();
+  const js = (re) => JSON.parse(sql.match(re)[1]);
+  const form = js(/2569,\s*'(\[\{"id": "light".*?\])'::jsonb/s), advice = js(/'(\[\{"id": "v1".*?\])'::jsonb/s), positions = js(/'(\["ผู้อำนวยการ".*?\])'::jsonb/s);
+  const today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+  const pick = (a, ids, extra = {}) => ({ id: a.id, title: a.title, ok: ids.every((i) => a.options.find((o) => o.id === i).ok),
+    picks: ids.map((i) => { const o = a.options.find((x) => x.id === i); return { id: i, label: o.label, ok: o.ok, count: o.count_unit ? 3 : null, unit: o.count_unit, other: o.other ? 'ม่านหน้าต่างขาดหลายผืน ต้องเปลี่ยนใหม่ทั้งหมด'.repeat(4) : null, ...extra }; }) });
+  const items = [pick(form[0], ['l2', 'l5', 'lx']), pick(form[1], ['c3', 'c4', 'c6']), pick(form[2], ['d2', 'd3', 'd5']), pick(form[3], ['m1', 'm3', 'm4']), pick(form[4], ['a3', 'a5', 'a7', 'ax'])];
+  const okItems = form.map((a) => pick(a, [a.options.find((o) => o.ok).id]));
+  const ck = (id, room, homes, status, it, by) => ({ id, room_code: room, building: 'อาคาร 2', room_name: null, homes, at_date: today, at_time: '09:30:00', term: '2/2569', position: 'ครูผู้รับผิดชอบห้องเรียน ตามคำสั่ง 5ส',
+    items: it, advice: advice.slice(0, 4), advice_note: 'ควรติดตามเรื่องเครื่องปรับอากาศอย่างใกล้ชิดและแจ้งงานอาคารสถานที่โดยเร็วที่สุด'.repeat(3), photos: ['c1/p-1.jpg', 'c1/p-2.jpg', 'c1/p-3.jpg', 'c1/p-4.jpg', 'c1/p-5.jpg', 'c1/p-6.jpg'],
+    status, fixed_name: status === 'fixed' ? 'ครูตัวอย่าง สอง' : null, fixed_at: status === 'fixed' ? new Date().toISOString() : null, fixed_note: status === 'fixed' ? 'เปลี่ยนหลอดไฟแล้ว' : null, fixed_photos: [],
+    log: [{ at: new Date().toISOString(), action: 'save', by: 'ผู้ดูแลตัวอย่าง' }], by_user: by, by_name: 'ผู้ดูแลตัวอย่าง นามสมมุติยาวมากเป็นพิเศษ', created_at: new Date().toISOString() });
+  const checks = [ck('c1', '247', ['1/1', '4/1'], 'open', items, 'u1'), ck('c2', '246', ['1/2', '4/2'], 'fixed', items, 'u2'), ck('c3', '358', [], 'ok', okItems, 'u1')];
+  const rooms = ['247', '246', '245', '358', 'สนาม5.2', 'ฝึกงาน5'].map((c, i) => ({ code: c, building: i < 3 ? 'อาคาร 2' : i === 3 ? 'อาคาร 3' : 'สนาม', name: i === 3 ? 'STEAM' : null, homes: i < 3 ? [`1/${i + 1}`, `4/${i + 1}`] : [], active: true }));
+  const T = { profiles: [{ id: 'u1', name: 'ผู้ดูแลตัวอย่าง', email: 'admin@example.invalid', role: 'admin' }], sv_roles: [], sv_settings: [{ id: 1, open_from: today, open_to: '2027-05-15', term: '2/2569', form, advice, positions }],
+    sv_rooms: rooms, teacher_rooms: [{ grade: 1, room: 1 }], sv_room_checks: checks, notices: [{ id: 'n1', title: 'นิเทศห้องเรียน: พบเรื่องที่ต้องปรับปรุง', body: 'ห้อง 247', url: '#/sv/c1', at: new Date().toISOString() }] };
+  const img = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#c9a227"/></svg>');
+  const q = (t) => { const rows = T[t] || [], b = { _one: false }; ['select', 'eq', 'or', 'order', 'limit', 'like', 'range', 'not', 'in'].forEach((m) => { b[m] = (...a) => { if (m === 'eq' && t === 'sv_room_checks' && a[0] === 'id') b._id = a[1]; return b; }; });
+    b.maybeSingle = () => { b._one = true; return b; };
+    b.then = (ok) => { const r = b._id ? rows.filter((x) => x.id === b._id) : rows; return Promise.resolve({ data: b._one ? r[0] || null : r, error: null }).then(ok); }; return b; };
+  window.FAKE = { createClient: () => ({
+    auth: { getSession: async () => ({ data: { session: { user: { id: 'u1' } } } }), onAuthStateChange() {}, signOut: async () => ({}) },
+    from: q, rpc: async (fn) => ({ data: fn === 'sv_staff_list' ? [{ id: 'u1', name: 'ผู้ดูแลตัวอย่าง', email: 'a@x.invalid', role: 'admin', leader: true }, { id: 'u2', name: 'ครูตัวอย่าง', email: 't@x.invalid', role: 'teacher', leader: false }] : fn === 'sv_room_people' ? [{ home: '1/1', name: 'ครูตัวอย่าง' }] : 'ok', error: null }),
+    storage: { from: () => ({ createSignedUrls: async (ps) => ({ data: ps.map((p) => ({ path: p, signedUrl: img })) }), upload: async () => ({}) }) },
+    functions: { invoke: async () => ({}) } }) };
+  let html = await (await fetch('../index.html')).text();
+  html = html.replace(/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase[^>]*><\/script>/, '<script>window.supabase = parent.FAKE;<\/script>').replace('<head>', '<head><base href="../">');
+  const fr = document.createElement('iframe'); fr.style.cssText = `width:${W}px;height:812px;border:0`; document.body.prepend(fr);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  fr.srcdoc = html; await new Promise((r) => { fr.onload = r; }); await wait(1500);
+  const w = fr.contentWindow, d = fr.contentDocument;
+  w.addEventListener('error', (e) => out.errs.push(String(e.message)));
+  const measure = (name) => {
+    out.pages.push(name);
+    if (d.documentElement.scrollWidth > W + 1) out.wide.push(name + ' ' + d.documentElement.scrollWidth);
+    d.querySelectorAll('button, a.btn, .sv-chip, input, select, textarea').forEach((el) => {
+      const r = el.getBoundingClientRect(); if (!r.width || el.closest('[hidden]')) return;
+      if (r.right > W + 1 && !el.closest('.tbl-wrap, .tabs, .sv-preview, .sidebar')) out.outside.push(name + ' | ' + (el.textContent || el.name || el.tagName).trim().slice(0, 40) + ' ' + Math.round(r.right));
+      if (W <= 640 && (el.matches('.page-head .btn, .sv-chip, button[type=submit], .dialog-foot .btn')) && r.height < 43.5) out.small.push(name + ' | ' + el.textContent.trim().slice(0, 30) + ' ' + Math.round(r.height));
+    });
+  };
+  const stop = new URLSearchParams(location.search).get('stop');
+  const go = async (h, name) => { w.location.hash = h; await wait(700); measure(name || h); };
+  if (stop && stop.startsWith('#')) { fr.style.height = '1600px'; await go(stop); if (stop === '#/sv/new') ['l2', 'lx', 'a3'].forEach((o) => d.querySelector(`[data-o="${o}"]`).click()); return; }
+  for (const h of ['#/', '#/sv/new', '#/sv/results', '#/sv/results?st=none', '#/sv/c1', '#/sv/c3', '#/sv/settings', '#/sv/settings?tab=form', '#/sv/settings?tab=rooms', '#/sv/settings?tab=leaders']) await go(h);
+  await go('#/sv/new', 'form with picks');
+  ['l2', 'lx', 'd2', 'a3', 'ax'].forEach((o) => d.querySelector(`[data-o="${o}"]`).click()); await wait(200); measure('form with extra inputs');
+  await go('#/sv/c1', 'detail'); d.querySelector('[data-a=report]').click(); await wait(800); measure('report dialog');
+  if (stop === 'report') { fr.style.height = '1300px'; return; }
+  const sheet = d.querySelector('.sv-preview .svq'); out.reportHeightMm = sheet ? Math.round(sheet.getBoundingClientRect().height / 3.78) : null;
+  d.querySelector('[data-close]').click(); await wait(100);
+  d.querySelector('[data-a=fix]').click(); await wait(300); measure('fix dialog');
+  document.getElementById('out').textContent = JSON.stringify(out);
+})().catch((e) => { document.getElementById('out').textContent = JSON.stringify({ fatal: String(e && e.stack || e) }); });
+</script>
+</body></html>

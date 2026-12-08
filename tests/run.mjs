@@ -1,0 +1,63 @@
+// node tests/run.mjs — pure helpers of js/supervise.js (no browser, no database)
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+
+const ctx = { window: {}, UI: { esc: (s) => String(s), icon: () => '', fmtDate: (s) => s }, console };
+ctx.window = ctx;
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(new URL('../js/supervise.js', import.meta.url), 'utf8'), ctx);
+const { togglePick, statusOf, formErrors, summary } = ctx.SV._test;
+
+const light = { id: 'light', title: 'แสง', options: [
+  { id: 'l1', label: 'สว่างดี', ok: true, all: true }, { id: 'l2', label: 'หลอดไฟขาด', ok: false, count_unit: 'หลอด' },
+  { id: 'l3', label: 'สวิตช์ชำรุด', ok: false }, { id: 'lx', label: 'อื่น ๆ', ok: false, other: true }] };
+const media = { id: 'media', title: 'สื่อ', options: [{ id: 'm1', label: 'ทีวีใช้ได้', ok: true }, { id: 'm2', label: 'ทีวีเสีย', ok: false }, { id: 'm4', label: 'กระดานดี', ok: true }] };
+let n = 0;
+const t = (name, fn) => { fn(); n++; console.log('ok', name); };
+
+t('togglePick: the all-fine option clears the problems, a problem clears all-fine', () => {
+  let p = togglePick(light, {}, 'l2'); p = togglePick(light, p, 'l3');
+  assert.deepEqual(Object.keys(p).sort(), ['l2', 'l3']);
+  p = togglePick(light, p, 'l1'); assert.deepEqual(Object.keys(p), ['l1']);
+  p = togglePick(light, p, 'l2'); assert.deepEqual(Object.keys(p), ['l2']);
+  p = togglePick(light, p, 'l2'); assert.deepEqual(Object.keys(p), []);
+  assert.deepEqual(Object.keys(togglePick(light, {}, 'zz')), []);
+});
+t('togglePick: several fine options may stand together (no all flag)', () => {
+  let p = togglePick(media, {}, 'm1'); p = togglePick(media, p, 'm4');
+  assert.deepEqual(Object.keys(p).sort(), ['m1', 'm4']);
+});
+t('statusOf: any problem pick = open', () => {
+  assert.equal(statusOf([{ picks: [{ ok: true }] }, { picks: [{ ok: true }] }]), 'ok');
+  assert.equal(statusOf([{ picks: [{ ok: true }] }, { picks: [{ ok: false }] }]), 'open');
+});
+t('formErrors: every aspect ticked, count 1–99 when a unit, other text required', () => {
+  assert.equal(formErrors([light, media], { light: { l1: {} } }).length, 1);
+  assert.ok(formErrors([light], { light: { l2: {} } })[0].includes('จำนวน'));
+  assert.ok(formErrors([light], { light: { l2: { count: 0 } } })[0].includes('จำนวน'));
+  assert.ok(formErrors([light], { light: { l2: { count: 100 } } })[0].includes('จำนวน'));
+  assert.equal(formErrors([light], { light: { l2: { count: 3 } } }).length, 0);
+  assert.ok(formErrors([light], { light: { lx: { other: '  ' } } })[0].includes('อื่น'));
+  assert.equal(formErrors([light], { light: { lx: { other: 'ม่านขาด' } } }).length, 0);
+});
+t('summary: per aspect counts and broken totals, cancelled left out', () => {
+  const c = (room, status, items) => ({ room_code: room, status, items });
+  const s = summary([
+    c('247', 'open', [{ id: 'light', ok: false, picks: [{ label: 'หลอดไฟขาด', ok: false, count: 2, unit: 'หลอด' }] }]),
+    c('246', 'fixed', [{ id: 'light', ok: false, picks: [{ label: 'หลอดไฟขาด', ok: false, count: 1, unit: 'หลอด' }] }]),
+    c('245', 'ok', [{ id: 'light', ok: true, picks: [{ label: 'สว่างดี', ok: true }] }]),
+    c('244', 'cancelled', [{ id: 'light', ok: false, picks: [{ label: 'หลอดไฟขาด', ok: false, count: 9, unit: 'หลอด' }] }]),
+  ], [light]);
+  assert.deepEqual([s.aspects[0].ok, s.aspects[0].bad], [1, 2]);
+  assert.equal(s.broken[0].total, 3);
+  assert.equal(s.broken[0].rooms.join(), '247,246');
+});
+t('no browser pop-ups and no raw confirm/alert in js/', () => {
+  for (const f of ['app.js', 'supervise.js']) assert.ok(!/(^|[^.\w])(confirm|alert|prompt)\(/m.test(fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8')), f);
+});
+t('every css/js/img link of index.html carries the same ?v= stamp', () => {
+  const v = [...fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8').matchAll(/(?:css|js|img)\/[\w.-]+\?v=(\w+)/g)].map((m) => m[1]);
+  assert.ok(v.length >= 8); assert.equal(new Set(v).size, 1);
+});
+console.log(`${n} pass`);
