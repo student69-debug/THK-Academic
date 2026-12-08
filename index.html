@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THK-Academic ตัวอย่าง</title>
+<meta name="claude:search" content="ตัวอย่างเว็บวิชาการแบบกดได้ ครูส่งแผนการจัดการเรียนรู้และบันทึกหลังสอน ผู้ตรวจอนุมัติทีละขั้น และผู้บริหารดูภาพรวมว่าใครส่งแล้ว เมนูด้านซ้ายสีน้ำเงินเข้ม การ์ดตัวเลข ตาราง และแถบขั้นตอนการตรวจ คล้ายระบบงานเอกสารของโรงเรียน">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a school office tool, calm and clear
+   IDEA the paper routing slip that travels ครู → หัวหน้ากลุ่มสาระ → รองวิชาการ → ผอ.
+   PICTURE the 4-step route bar on every plan, and the overview table by กลุ่มสาระ
+   COLOUR Student Life design system: navy #111770, red #C70E14, white panels, green done
+   TYPE Kanit headings + Sarabun text (the school system's fonts)
+   LAYOUT navy sidebar + content on a laptop; top menu that scrolls sideways on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5fb,#0d0f24);--panel:light-dark(#fff,#171a3a);--ink:light-dark(#151733,#e8e9f6);--mute:light-dark(#5b5f80,#a3a6c6);--line:light-dark(#e1e3ef,#2b2f58);--navy:#111770;--red:#C70E14;--green:light-dark(#127a3e,#4cc77f);--amber:light-dark(#a35d00,#f3b14f);--soft:light-dark(#eef0fb,#20244a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Sarabun,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Kanit,Sarabun,sans-serif;font-weight:600;line-height:1.15;margin:0}
+.shell{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100%}
+.side{background:var(--navy);color:#fff;padding:20px 14px;display:flex;flex-direction:column;gap:6px}
+.brand{font-family:Kanit;font-size:20px;padding:4px 10px 14px}
+.brand small{display:block;font:13px Sarabun;opacity:.75}
+.nav{display:flex;flex-direction:column;gap:4px}
+.nav button{all:unset;cursor:pointer;padding:11px 12px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;min-height:44px;box-sizing:border-box}
+.nav button:hover{background:rgba(255,255,255,.1)}
+.nav button.on{background:#fff;color:var(--navy);font-weight:600}
+.nav button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.cnt{background:var(--red);color:#fff;border-radius:99px;font-size:13px;padding:0 8px;line-height:20px}
+.main{padding:20px clamp(16px,3vw,32px) 40px}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.top h1{font-size:clamp(24px,3vw,32px)}
+.who{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+select,input,textarea{font:16px Sarabun,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px;width:100%}
+textarea{min-height:90px;resize:vertical}
+.who select{width:auto}
+.note{font-size:13px;color:var(--mute);margin:0 0 16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:18px}
+.card{all:unset;box-sizing:border-box;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card:hover,.card:focus-visible{border-color:var(--navy)}
+.card b{display:block;font:600 30px Kanit;line-height:1.1}
+.card span{font-size:14px;color:var(--mute)}
+.card.red b{color:var(--red)}.card.green b{color:var(--green)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+.ph{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-bottom:12px}
+.ph h2{font-size:20px}
+.btn{all:unset;box-sizing:border-box;cursor:pointer;min-height:44px;padding:0 16px;border-radius:10px;display:inline-flex;align-items:center;gap:6px;font-weight:600;background:var(--navy);color:#fff}
+.btn.red{background:var(--red)}.btn.green{background:#178a49}.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:14px}
+td.n,th.n{text-align:right;white-space:nowrap}
+.route{display:flex;gap:4px;flex-wrap:wrap}
+.route i{font-style:normal;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--mute);white-space:nowrap}
+.route i.done{background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green)}
+.route i.now{background:var(--navy);color:#fff}
+.route i.back{background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red)}
+.tag{font-size:13px;padding:2px 10px;border-radius:99px;white-space:nowrap;display:inline-block}
+.tag.ok{background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green)}
+.tag.wait{background:color-mix(in srgb,var(--amber) 18%,transparent);color:var(--amber)}
+.tag.no{background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red)}
+.weeks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.wk{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel)}
+.wk b{display:block;font-family:Kanit;font-weight:500}
+.link{all:unset;cursor:pointer;color:var(--navy);font-weight:600;text-decoration:underline;min-height:28px}
+:root[data-theme=dark] .link{color:#9da4ff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .link{color:#9da4ff}}
+.empty{color:var(--mute);padding:12px 0}
+.scrim{position:fixed;inset:0;background:rgba(10,12,40,.55);display:grid;place-items:center;padding:16px;z-index:9}
+.dlg{background:var(--panel);border-radius:16px;width:min(560px,100%);max-height:calc(100dvh - 32px);display:flex;flex-direction:column}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+.dh h3{font-size:19px}
+.x{all:unset;cursor:pointer;width:44px;height:44px;display:grid;place-items:center;font-size:22px;border-radius:10px}
+.db{padding:16px;overflow:auto;flex:1;display:grid;gap:12px}
+.df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.log{font-size:14px;color:var(--mute);display:grid;gap:4px;margin:0;padding-left:18px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 18px;border-radius:12px;z-index:10}
+@media(max-width:760px){.shell{grid-template-columns:minmax(0,1fr)}.side{padding:10px 12px;gap:4px}.brand{padding:2px 4px 6px;font-size:18px}.nav{flex-direction:row;overflow-x:auto}.nav button{flex:none}.scrim{padding:0}.dlg{width:100%;height:100dvh;max-height:none;border-radius:0}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:4px 0}.stack td::before{content:attr(data-l);color:var(--mute);font-size:13px;flex:none}}
+@media(prefers-reduced-motion:no-preference){.toast{animation:up .25s ease-out}@keyframes up{from{opacity:0;transform:translate(-50%,10px)}}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand">THK-Academic<small>งานเอกสารวิชาการ</small></div>
+    <nav class="nav" id="nav"></nav>
+  </aside>
+  <main class="main">
+    <div class="top">
+      <h1 id="title">หน้าแรก</h1>
+      <div class="who"><span>ดูในบทบาท</span>
+        <select id="role" aria-label="ดูในบทบาท">
+          <option value="t">ครูกานดา (คณิตศาสตร์)</option>
+          <option value="h">หัวหน้ากลุ่มสาระคณิตศาสตร์</option>
+          <option value="d">รองวิชาการ</option>
+          <option value="p">ผอ.</option>
+        </select>
+      </div>
+    </div>
+    <p class="note">หน้าตัวอย่าง ข้อมูลและชื่อทั้งหมดสมมติ ยังไม่เชื่อมฐานข้อมูล ลองเปลี่ยนบทบาทแล้วกดส่ง / อนุมัติ / ส่งกลับได้</p>
+    <div id="view"></div>
+  </main>
+</div>
+<div id="layer"></div>
+<script>
+{
+const STEPS=[['dept','หัวหน้ากลุ่มสาระ'],['deputy','รองวิชาการ'],['director','ผอ.']];
+const ROLE_STEP={h:'dept',d:'deputy',p:'director'};
+const DEPTS=[['ภาษาไทย',14],['คณิตศาสตร์',18],['วิทยาศาสตร์และเทคโนโลยี',24],['สังคมศึกษาฯ',15],['สุขศึกษาและพลศึกษา',9],['ศิลปะ',8],['การงานอาชีพ',10],['ภาษาต่างประเทศ',20],['กิจกรรมพัฒนาผู้เรียน',6]];
+const SENT=[[11,12],[13,15],[15,20],[12,13],[6,7],[8,8],[7,9],[14,16],[5,5]];
+let plans=[
+ {id:1,me:true,t:'ครูกานดา',code:'ค21101',name:'คณิตศาสตร์พื้นฐาน 1',rooms:'ม.1/1–1/4',step:'approved',log:['ส่ง 2 พ.ย.','หัวหน้ากลุ่มสาระอนุมัติ 4 พ.ย.','รองวิชาการอนุมัติ 6 พ.ย.','ผอ. อนุมัติ 8 พ.ย.']},
+ {id:2,me:true,t:'ครูกานดา',code:'ค21201',name:'คณิตศาสตร์เพิ่มเติม 1',rooms:'ม.1/1–1/2',step:'deputy',log:['ส่ง 3 พ.ย.','หัวหน้ากลุ่มสาระอนุมัติ 5 พ.ย. · "ครบตามหลักสูตร"']},
+ {id:3,me:true,t:'ครูกานดา',code:'ค31101',name:'คณิตศาสตร์พื้นฐาน 4',rooms:'ม.4/3',step:'returned',back:'dept',log:['ส่ง 4 พ.ย.','หัวหน้ากลุ่มสาระส่งกลับ 6 พ.ย. · "เพิ่มเกณฑ์การวัดผลหน่วยที่ 2"']},
+ {id:4,t:'ครูธนพล',code:'ค22101',name:'คณิตศาสตร์พื้นฐาน 3',rooms:'ม.2/1–2/6',step:'dept',log:['ส่ง 7 พ.ย.']},
+ {id:5,t:'ครูวิภา',code:'ค23101',name:'คณิตศาสตร์พื้นฐาน 5',rooms:'ม.3/1–3/5',step:'dept',log:['ส่ง 7 พ.ย.']},
+ {id:6,t:'ครูปิยะ',code:'ว21101',name:'วิทยาศาสตร์ 1',rooms:'ม.1/5–1/9',step:'deputy',log:['ส่ง 2 พ.ย.','หัวหน้ากลุ่มสาระอนุมัติ 5 พ.ย.']},
+ {id:7,t:'ครูอรุณี',code:'ท31101',name:'ภาษาไทย 4',rooms:'ม.4/1–4/4',step:'director',log:['ส่ง 1 พ.ย.','หัวหน้ากลุ่มสาระอนุมัติ 3 พ.ย.','รองวิชาการอนุมัติ 6 พ.ย.']}
+];
+let weeks=[
+ {w:'3–9 พ.ย.',s:'checked',note:'ตรวจแล้ว · หัวหน้ากลุ่มสาระ'},
+ {w:'10–16 พ.ย.',s:'checked',note:'ตรวจแล้ว'},
+ {w:'17–23 พ.ย.',s:'returned',note:'ส่งกลับ: "ระบุห้องที่สอนให้ครบ"'},
+ {w:'24–30 พ.ย.',s:'checked',note:'ตรวจแล้ว'},
+ {w:'1–7 ธ.ค.',s:'sent',note:'รอหัวหน้ากลุ่มสาระตรวจ'},
+ {w:'8–14 ธ.ค. (สัปดาห์นี้)',s:'none',note:'ยังไม่ส่ง'}
+];
+let reports=[{id:'r1',t:'ครูธนพล',w:'1–7 ธ.ค.'},{id:'r2',t:'ครูวิภา',w:'1–7 ธ.ค.'},{id:'r3',t:'ครูสุดา',w:'1–7 ธ.ค.'},{id:'r4',t:'ครูกานดา',w:'1–7 ธ.ค.',me:true}];
+let role='t',tab='home';
+const $=s=>document.querySelector(s);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mine=()=>plans.filter(p=>p.me);
+const waitPlans=()=>role==='t'?[]:plans.filter(p=>p.step===ROLE_STEP[role]);
+const waitReports=()=>role==='h'?reports.filter(r=>!r.me):[];
+function route(p){
+  if(p.step==='approved')return '<div class="route">'+STEPS.map(s=>'<i class="done">✓ '+s[1]+'</i>').join('')+'</div>';
+  const at=p.step==='returned'?p.back:p.step,ix=STEPS.findIndex(s=>s[0]===at);
+  return '<div class="route">'+STEPS.map((s,i)=>'<i class="'+(i<ix?'done':i===ix?(p.step==='returned'?'back':'now'):'')+'">'+(i<ix?'✓ ':'')+s[1]+'</i>').join('')+'</div>';
+}
+function status(p){
+  if(p.step==='approved')return '<span class="tag ok">อนุมัติครบ</span>';
+  if(p.step==='returned')return '<span class="tag no">ส่งกลับให้แก้</span>';
+  return '<span class="tag wait">รอ'+STEPS.find(s=>s[0]===p.step)[1]+'</span>';
+}
+function tabs(){
+  const t=[['home','หน้าแรก'],['plans','แผนการสอน'],['reports','บันทึกหลังสอน']];
+  if(role!=='t')t.push(['check','รอฉันตรวจ',waitPlans().length+waitReports().length]);
+  if(role!=='t')t.push(['overview','ภาพรวม']);
+  if(!t.some(x=>x[0]===tab))tab='home';
+  $('#nav').innerHTML=t.map(x=>'<button data-tab="'+x[0]+'" class="'+(x[0]===tab?'on':'')+'">'+x[1]+(x[2]?'<span class="cnt">'+x[2]+'</span>':'')+'</button>').join('');
+  $('#title').textContent=t.find(x=>x[0]===tab)[1];
+}
+function card(n,l,go,c){return '<button class="card '+(c||'')+'" data-tab="'+go+'"><b>'+n+'</b><span>'+l+'</span></button>'}
+function planTable(list,who){
+  if(!list.length)return '<p class="empty">ไม่มีรายการ</p>';
+  return '<div class="tw"><table class="stack"><thead><tr>'+(who?'<th>ครู</th>':'')+'<th>วิชา</th><th>ห้อง</th><th>ขั้นตอน</th><th>สถานะ</th><th></th></tr></thead><tbody>'+list.map(p=>'<tr>'+(who?'<td data-l="ครู">'+esc(p.t)+'</td>':'')+'<td data-l="วิชา">'+esc(p.code)+' '+esc(p.name)+'</td><td data-l="ห้อง">'+esc(p.rooms)+'</td><td data-l="ขั้นตอน">'+route(p)+'</td><td data-l="สถานะ">'+status(p)+'</td><td><button class="link" data-open="'+p.id+'">เปิด</button></td></tr>').join('')+'</tbody></table></div>';
+}
+function render(){
+  tabs();
+  const v=$('#view');let h='';
+  if(tab==='home'){
+    const m=mine(),wk=weeks[weeks.length-1];
+    h='<div class="cards">'+card(m.length,'แผนของฉันภาคนี้','plans')+card(m.filter(p=>p.step==='returned').length,'ถูกส่งกลับให้แก้','plans','red')+card(wk.s==='none'?'ยังไม่ส่ง':'ส่งแล้ว','บันทึกหลังสอนสัปดาห์นี้','reports',wk.s==='none'?'red':'green')+(role!=='t'?card(waitPlans().length+waitReports().length,'รอฉันตรวจ','check','red'):'')+'</div>';
+    h+='<div class="panel"><div class="ph"><h2>แผนการสอนของฉัน</h2><button class="btn" data-new="plan">+ ส่งแผนการสอน</button></div>'+planTable(m)+'</div>';
+  }
+  if(tab==='plans')h='<div class="panel"><div class="ph"><h2>แผนการจัดการเรียนรู้ ภาคเรียนที่ 2/2569</h2><button class="btn" data-new="plan">+ ส่งแผนการสอน</button></div>'+planTable(mine())+'</div>';
+  if(tab==='reports'){
+    h='<div class="panel"><div class="ph"><h2>บันทึกหลังสอน (สัปดาห์ละ 1 ฉบับ)</h2><button class="btn" data-new="report">+ บันทึกสัปดาห์นี้</button></div><div class="weeks">'+weeks.map(w=>'<div class="wk"><b>'+esc(w.w)+'</b><span class="tag '+({checked:'ok',sent:'wait',returned:'no',none:'no'}[w.s])+'">'+({checked:'ตรวจแล้ว',sent:'รอตรวจ',returned:'ส่งกลับ',none:'ยังไม่ส่ง'}[w.s])+'</span><div class="note" style="margin:6px 0 0">'+esc(w.note)+'</div></div>').join('')+'</div></div>';
+  }
+  if(tab==='check'){
+    const wp=waitPlans(),wr=waitReports();
+    h='<div class="panel"><div class="ph"><h2>แผนการสอนรอคุณตรวจ</h2></div>'+planTable(wp,true)+'</div>';
+    if(role==='h')h+='<div class="panel"><div class="ph"><h2>บันทึกหลังสอนรอตรวจ</h2>'+(wr.length?'<button class="btn green" data-checkall>✓ ตรวจแล้วทั้งหมด ('+wr.length+')</button>':'')+'</div>'+(wr.length?'<div class="tw"><table class="stack"><thead><tr><th>ครู</th><th>สัปดาห์</th><th></th></tr></thead><tbody>'+wr.map(r=>'<tr><td data-l="ครู">'+esc(r.t)+'</td><td data-l="สัปดาห์">'+esc(r.w)+'</td><td><button class="link" data-rep="'+r.id+'">ตรวจ</button></td></tr>').join('')+'</tbody></table></div>':'<p class="empty">ตรวจครบแล้ว</p>')+'</div>';
+  }
+  if(tab==='overview'){
+    const rows=role==='h'?[1]:DEPTS.map((_,i)=>i);
+    let T=[0,0,0];
+    h='<div class="panel"><div class="ph"><h2>ใครส่งแล้ว · ใครยังไม่ส่ง</h2><button class="btn ghost" data-xl>ส่งออก Excel</button></div><div class="tw"><table><thead><tr><th>กลุ่มสาระ</th><th class="n">ครู</th><th class="n">ส่งแผนแล้ว</th><th class="n">ยังไม่ส่งแผน</th><th class="n">บันทึกสัปดาห์นี้</th><th class="n">ยังไม่ส่ง</th></tr></thead><tbody>'+rows.map(i=>{const[d,n]=DEPTS[i],[a,b]=SENT[i];T[0]+=n;T[1]+=a;T[2]+=b;return '<tr><td>'+d+'</td><td class="n">'+n+'</td><td class="n">'+a+'</td><td class="n"><button class="link" data-miss="'+d+'">'+(n-a)+'</button></td><td class="n">'+b+'</td><td class="n"><button class="link" data-miss="'+d+'">'+(n-b)+'</button></td></tr>'}).join('')+(rows.length>1?'<tr><th>รวม</th><th class="n">'+T[0]+'</th><th class="n">'+T[1]+'</th><th class="n">'+(T[0]-T[1])+'</th><th class="n">'+T[2]+'</th><th class="n">'+(T[0]-T[2])+'</th></tr>':'')+'</tbody></table></div><p class="note" style="margin:10px 0 0">'+(role==='h'?'หัวหน้ากลุ่มสาระเห็นเฉพาะกลุ่มของตัวเอง':'กดตัวเลขเพื่อดูรายชื่อ')+'</p></div>';
+  }
+  v.innerHTML=h;
+}
+function dialog(title,body,foot){
+  $('#layer').innerHTML='<div class="scrim"><div class="dlg" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><div class="dh"><h3>'+esc(title)+'</h3><button class="x" data-close aria-label="ปิด">✕</button></div><div class="db">'+body+'</div><div class="df">'+foot+'</div></div></div>';
+  const f=$('#layer input,#layer textarea,#layer .btn');if(f)f.focus();
+}
+const close=()=>{$('#layer').innerHTML=''};
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),2200)}
+function openPlan(id){
+  const p=plans.find(x=>x.id===id),canCheck=role!=='t'&&p.step===ROLE_STEP[role],canResend=p.me&&role==='t'&&p.step==='returned';
+  dialog(p.code+' '+p.name,'<div>'+route(p)+'</div><div><b>ครู:</b> '+esc(p.t)+' · <b>ห้อง:</b> '+esc(p.rooms)+'</div><div>📎 <button class="link" data-file>แผนการจัดการเรียนรู้_'+esc(p.code)+'.pdf</button></div><div><b>ประวัติ</b><ol class="log">'+p.log.map(l=>'<li>'+esc(l)+'</li>').join('')+'</ol></div>'+(canCheck?'<label>ข้อเสนอแนะ / เหตุผล (ส่งกลับต้องกรอก)<textarea id="fb"></textarea></label>':''),
+   canCheck?'<button class="btn red" data-act="back" data-id="'+id+'">ส่งกลับให้แก้</button><button class="btn green" data-act="ok" data-id="'+id+'">อนุมัติ</button>':canResend?'<button class="btn" data-act="resend" data-id="'+id+'">แก้แล้ว ส่งใหม่</button>':'<button class="btn ghost" data-close>ปิด</button>');
+}
+function act(a,id){
+  const p=plans.find(x=>x.id===id),fb=($('#fb')||{}).value?.trim()||'',who=STEPS.find(s=>s[0]===p.step)?.[1];
+  if(a==='back'&&!fb){toast('กรอกเหตุผลก่อนส่งกลับ');return}
+  if(a==='ok'){const i=STEPS.findIndex(s=>s[0]===p.step);p.log.push(who+'อนุมัติ วันนี้'+(fb?' · "'+fb+'"':''));p.step=i<2?STEPS[i+1][0]:'approved';toast(p.step==='approved'?'อนุมัติครบ แจ้งครูแล้ว':'อนุมัติแล้ว ส่งต่อ'+STEPS[i+1][1])}
+  if(a==='back'){p.log.push(who+'ส่งกลับวันนี้ · "'+fb+'"');p.back=p.step;p.step='returned';toast('ส่งกลับแล้ว แจ้งครูแล้ว')}
+  if(a==='resend'){p.log.push('แก้แล้วส่งใหม่ วันนี้');p.step='dept';toast('ส่งใหม่แล้ว เริ่มที่หัวหน้ากลุ่มสาระ')}
+  close();render();
+}
+function newPlan(){
+  dialog('ส่งแผนการจัดการเรียนรู้','<label>ภาคเรียน<select id="f1"><option>2/2569</option></select></label><label>รหัสวิชา<input id="f2" placeholder="เช่น ค21102"></label><label>ชื่อวิชา<input id="f3" placeholder="เช่น คณิตศาสตร์พื้นฐาน 2"></label><label>ห้องที่สอน<input id="f4" placeholder="เช่น ม.1/1–1/4"></label><label>ไฟล์แผน (PDF / Word ไม่เกิน 10 MB, ได้ 3 ไฟล์)<input type="file" accept=".pdf,.doc,.docx" multiple></label>','<button class="btn ghost" data-close>ยกเลิก</button><button class="btn" data-sendplan>ส่งให้หัวหน้ากลุ่มสาระ</button>');
+}
+function newReport(){
+  dialog('บันทึกหลังสอน 8–14 ธ.ค.','<label>วิชา / ห้องที่สอนสัปดาห์นี้<input value="ค21101 ม.1/1–1/4, ค21201 ม.1/1–1/2"></label><label>ผลการจัดการเรียนรู้<textarea id="r1"></textarea></label><label>ปัญหา / อุปสรรค<textarea></textarea></label><label>แนวทางแก้ไข / พัฒนา<textarea></textarea></label><label>รูปประกอบ (ไม่เกิน 3 รูป)<input type="file" accept="image/*" multiple></label>','<button class="btn ghost" data-close>ยกเลิก</button><button class="btn" data-sendrep>ส่งบันทึก</button>');
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const d=b.dataset;
+  if(d.tab){tab=d.tab;render();window.scrollTo(0,0)}
+  else if(d.open)openPlan(+d.open);
+  else if(d.act)act(d.act,+d.id);
+  else if('close' in d)close();
+  else if(d.new==='plan')newPlan();
+  else if(d.new==='report')newReport();
+  else if('sendplan' in d){const c=$('#f2').value.trim(),n=$('#f3').value.trim();if(!c||!n){toast('กรอกรหัสและชื่อวิชาก่อน');return}plans.push({id:Date.now(),me:true,t:'ครูกานดา',code:c,name:n,rooms:$('#f4').value.trim()||'-',step:'dept',log:['ส่ง วันนี้']});close();tab='plans';render();toast('ส่งแล้ว แจ้งหัวหน้ากลุ่มสาระแล้ว')}
+  else if('sendrep' in d){if(!$('#r1').value.trim()){toast('กรอกผลการจัดการเรียนรู้ก่อน');return}const w=weeks[weeks.length-1];w.s='sent';w.note='รอหัวหน้ากลุ่มสาระตรวจ';close();render();toast('ส่งบันทึกหลังสอนแล้ว')}
+  else if('checkall' in d){reports=reports.filter(r=>r.me);render();toast('ตรวจแล้วทั้งหมด แจ้งครูแล้ว')}
+  else if(d.rep){reports=reports.filter(r=>r.id!==d.rep);render();toast('ตรวจแล้ว')}
+  else if(d.miss)dialog('ยังไม่ส่ง · '+d.miss,'<p class="note">ตัวอย่างรายชื่อ (สมมติ)</p><ol class="log"><li>ครูสมศักดิ์</li><li>ครูพรทิพย์</li><li>ครูเอกชัย</li></ol>','<button class="btn ghost" data-close>ปิด</button>');
+  else if('xl' in d)toast('ในระบบจริงจะดาวน์โหลดไฟล์ Excel');
+  else if('file' in d)toast('ในระบบจริงจะเปิดไฟล์แผนการสอน');
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#layer').innerHTML)close()});
+$('#role').addEventListener('change',e=>{role=e.target.value;tab=role==='t'?'home':'check';render()});
+render();
+}
+</script>
+</body>
+</html>
