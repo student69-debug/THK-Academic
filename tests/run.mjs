@@ -56,7 +56,7 @@ t('summary: per aspect counts and broken totals, cancelled left out', () => {
   assert.equal(s.broken[0].rooms.join(), '247,246');
 });
 t('no browser pop-ups and no raw confirm/alert in js/', () => {
-  for (const f of ['app.js', 'supervise.js', 'timetable.js']) assert.ok(!/(^|[^.\w])(confirm|alert|prompt)\(/m.test(fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8')), f);
+  for (const f of ['app.js', 'supervise.js', 'timetable.js', 'push.js']) assert.ok(!/(^|[^.\w])(confirm|alert|prompt)\(/m.test(fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8')), f);
 });
 t('every css/js/img link of index.html carries the same ?v= stamp', () => {
   const v = [...fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8').matchAll(/(?:css|js|img)\/[\w.-]+\?v=(\w+)/g)].map((m) => m[1]);
@@ -71,5 +71,14 @@ t('timetable grid: only used periods, breaks, class vs teacher view, text escape
   assert.ok(a.includes('ครูก') && a.includes('พัก') && a.includes('tt-activity'));
   assert.ok(b.includes('ม.1/2') && !b.includes('ครูก'));
   assert.ok(!ctx.TT._test.grid([{ day: 1, period: 1, kind: 'class', subject: '<x>' }], false, P).includes('<x>'));
+});
+t('installable app: own cache names (one origin with Student Life), manifest icons exist, devices saved as academic', () => {
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.ok(sw.includes("'thk-acad-badge'") && sw.includes("'thk-acad-static'") && !/'sa-(badge|static)'/.test(sw));
+  assert.ok(sw.includes(String.raw`/^#\//.test(d.url)`));   // only #/ routes are opened
+  const m = JSON.parse(fs.readFileSync(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
+  assert.equal(m.scope, './');
+  for (const i of m.icons) assert.ok(fs.existsSync(new URL('../' + i.src.split('?')[0], import.meta.url)), i.src);
+  assert.ok(fs.readFileSync(new URL('../js/push.js', import.meta.url), 'utf8').includes("p_app: 'academic'"));
 });
 console.log(`${n} pass`);

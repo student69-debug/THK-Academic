@@ -84,13 +84,14 @@
   function bell() {
     const w = waiting(), btn = $('.bell-btn'), box = $('#bell-box');
     btn.querySelector('.bell-n').textContent = w.length ? String(w.length) : '';
+    if (window.Push) Push.badge(w.length);
     box.innerHTML = `<div class="bell-head">รอคุณดำเนินการ</div>${w.length ? w.slice(0, 30).map((c) => `<a class="bell-item" href="#/sv/${esc(c.id)}">${icon('triangle-alert', 'i16')}<span>ห้อง ${esc(c.room_code)} พบเรื่องที่ต้องปรับปรุง · ${UI.fmtDate(c.at_date)}</span></a>`).join('') : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}
       ${Store.notices.length ? `<div class="bell-head">ที่ได้รับล่าสุด</div>${Store.notices.map((n) => `<a class="bell-item" href="${/^#\/sv\//.test(n.url || '') ? esc(n.url) : '#/'}">${icon('bell', 'i16')}<span>${esc(n.title)} · ${esc(n.body || '')}<span class="muted small"> · ${UI.fmtDate(n.at, true)}</span></span></a>`).join('')}` : ''}`;
   }
   function setPage(title, html) {
     $('#page-title').textContent = title;
     $('#content').innerHTML = html;
-    nav(); bell(); UI.refreshIcons(); UI.hydratePhotos($('#content')); UI.paginate($('#content'));
+    nav(); bell(); UI.refreshIcons(); UI.hydratePhotos($('#content')); UI.paginate($('#content')); if (window.Push) Push.fillAll($('#content'));
     document.querySelector('.shell').classList.remove('nav-open');
   }
   const lock = (title, text) => setPage(title, `<div class="card"><div class="card-body">${UI.empty(text, 'lock')}</div></div>`);
@@ -178,6 +179,7 @@
       await Promise.all([Store.loadRecent(), Store.loadNotices()]);
       $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
       $('#user-name').textContent = Store.profile.name;
+      if (window.Push) Push.register(); // installable app + notifications (sw.js)
       render();
     } catch (e) { signInScreen('เชื่อมต่อฐานข้อมูลไม่ได้: ' + (e.message || e)); }
   }
