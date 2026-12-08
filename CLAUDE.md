@@ -7,7 +7,8 @@ Started 8 Dec 2026. UI text is Thai; notes are English. **Nothing is built yet**
 
 - A separate website for โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม: teachers keep **scores** of their classes and students **hand in work online**.
 - Purpose (owner, 8 Dec 2026): **"ใช้ติดตามในห้องเรียน ทำแบบง่ายก่อน"** = classroom tracking, simple first. NOT official grading / ปพ. / grade reports.
-- Mockup (fake data, not connected): https://claude.ai/artifact/XpEzkS5etcLFEKo9mMUPUG — teacher view (my classes, score table with red "not handed in" cells, assignments) and student view (cards per subject, status per assignment, ส่งงาน button).
+- Round-1 mockup (8 Dec 2026, plans + weekly reports, role switch ครู / หัวหน้ากลุ่มสาระ / รองวิชาการ / ผอ., fake data, not connected): https://claude.ai/artifact/DQtKGGjuuw2dMYkM1Dgxiq · design doc docs/superpowers/specs/2026-12-08-academic-documents-design.md (waiting for approval).
+- First mockup (scores + hand-in, before the scope changed): https://claude.ai/artifact/XpEzkS5etcLFEKo9mMUPUG — teacher view (my classes, score table with red "not handed in" cells, assignments) and student view (cards per subject, status per assignment, ส่งงาน button).
 
 ## The owner's instructions and decisions (8 Dec 2026, in order)
 
