@@ -18,7 +18,7 @@
   const Store = window.Store = {
     sb, ls, profile: null, leader: false, settings: null, rooms: [], myHomes: [], recent: [], notices: [],
     user() { return this.profile; },
-    isAdmin() { return !!this.profile && this.profile.role === 'admin'; },
+    isAdmin() { return !!this.profile && (this.profile.role === 'admin' || this.profile.acad); }, // acad = THK-Academic-only admin (DB: private.acad_admin)
     isExec() { return !!this.profile && this.profile.role === 'executive'; },
     seesAll() { return this.leader || this.isExec(); },
     canWrite() { return !this.isExec() || this.leader; },
@@ -138,15 +138,15 @@
       if (!session) return signInScreen();
       const uid = session.user.id;
       const [{ data: p, error }, { data: rr }, { data: st }, { data: rooms }, { data: tr }] = await Promise.all([
-        sb.from('profiles').select('id,name,email,role').eq('id', uid).maybeSingle(),
+        sb.from('profiles').select('id,name,email,role,app_access').eq('id', uid).maybeSingle(),
         sb.from('sv_roles').select('role').eq('user_id', uid),
         sb.from('sv_settings').select('*').eq('id', 1).maybeSingle(),
         sb.from('sv_rooms').select('code,building,name,homes,active').order('code'),
         sb.from('teacher_rooms').select('grade,room').eq('user_id', uid)]);
       if (error) throw error;
       if (!p || ['pending', 'parent', 'security', 'none'].includes(p.role)) return signInScreen(p && p.role === 'pending' ? 'บัญชีนี้รอผู้ดูแลอนุมัติใน Student Life' : 'ใช้ได้เฉพาะครู / บุคลากรที่อนุมัติแล้ว');
-      Store.profile = { ...p, name: p.name || p.email };
-      Store.leader = p.role === 'admin' || (rr || []).length > 0;
+      Store.profile = { ...p, name: p.name || p.email, acad: !!(p.app_access && p.app_access.acad_admin === true) };
+      Store.leader = p.role === 'admin' || Store.profile.acad || (rr || []).length > 0;
       Store.settings = st; Store.rooms = rooms || [];
       Store.myHomes = (tr || []).map((t) => `${t.grade}/${t.room}`);
       await Promise.all([Store.loadRecent(), Store.loadNotices()]);
