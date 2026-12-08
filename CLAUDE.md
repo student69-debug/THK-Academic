@@ -10,6 +10,8 @@ Started 8 Dec 2026. UI text is Thai; notes are English. **Nothing is built yet**
 - Round-1 mockup (8 Dec 2026, plans + weekly reports, role switch ครู / หัวหน้ากลุ่มสาระ / รองวิชาการ / ผอ., fake data, not connected): https://claude.ai/artifact/DQtKGGjuuw2dMYkM1Dgxiq · design doc docs/superpowers/specs/2026-12-08-academic-documents-design.md (waiting for approval).
 - First mockup (scores + hand-in, before the scope changed): https://claude.ai/artifact/XpEzkS5etcLFEKo9mMUPUG — teacher view (my classes, score table with red "not handed in" cells, assignments) and student view (cards per subject, status per assignment, ส่งงาน button).
 
+- Logo (owner, 8 Dec 2026, sent an "AcademicAffairs" logo: "ใช้โลโก้นี้"): img/favicon.png 64 / apple-touch-icon.png 180 / logo.png 256 = the emblem only (word mark cut off, white margin; sidebar circle), img/logo-full.png 400×307 = whole logo for a sign-in card later. Original not in the repo. Linked in index.html with ?v=20261208a.
+
 ## The owner's instructions and decisions (8 Dec 2026, in order)
 
 1. "อยากทำเว็บ วิชาการ แต่จะไปใช้ อีกโฟรเดอร์หนึ่ง ได้ไหม" → yes, its own folder / repo.

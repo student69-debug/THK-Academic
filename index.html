@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>THK-Academic ตัวอย่าง</title>
 <meta name="claude:search" content="ตัวอย่างเว็บวิชาการแบบกดได้ ครูส่งแผนการจัดการเรียนรู้และบันทึกหลังสอน ผู้ตรวจอนุมัติทีละขั้น และผู้บริหารดูภาพรวมว่าใครส่งแล้ว เมนูด้านซ้ายสีน้ำเงินเข้ม การ์ดตัวเลข ตาราง และแถบขั้นตอนการตรวจ คล้ายระบบงานเอกสารของโรงเรียน">
+<link rel="icon" type="image/png" href="img/favicon.png?v=20261208a">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=20261208a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -22,7 +24,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Sarabun,syste
 h1,h2,h3{font-family:Kanit,Sarabun,sans-serif;font-weight:600;line-height:1.15;margin:0}
 .shell{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100%}
 .side{background:var(--navy);color:#fff;padding:20px 14px;display:flex;flex-direction:column;gap:6px}
-.brand{font-family:Kanit;font-size:20px;padding:4px 10px 14px}
+.brand{font-family:Kanit;font-size:20px;padding:4px 10px 14px;display:flex;align-items:center;gap:10px}
+.brand-logo{width:44px;height:44px;flex:none;border-radius:50%;background:#fff;padding:3px;object-fit:contain}
 .brand small{display:block;font:13px Sarabun;opacity:.75}
 .nav{display:flex;flex-direction:column;gap:4px}
 .nav button{all:unset;cursor:pointer;padding:11px 12px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;min-height:44px;box-sizing:border-box}
@@ -81,7 +84,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
 label{display:grid;gap:4px;font-size:14px;font-weight:600}
 .log{font-size:14px;color:var(--mute);display:grid;gap:4px;margin:0;padding-left:18px}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 18px;border-radius:12px;z-index:10}
-@media(max-width:760px){.shell{grid-template-columns:minmax(0,1fr)}.side{padding:10px 12px;gap:4px}.brand{padding:2px 4px 6px;font-size:18px}.nav{flex-direction:row;overflow-x:auto}.nav button{flex:none}.scrim{padding:0}.dlg{width:100%;height:100dvh;max-height:none;border-radius:0}}
+@media(max-width:760px){.shell{grid-template-columns:minmax(0,1fr)}.side{padding:10px 12px;gap:4px}.brand{padding:2px 4px 6px;font-size:18px}.brand-logo{width:36px;height:36px}.nav{flex-direction:row;overflow-x:auto}.nav button{flex:none}.scrim{padding:0}.dlg{width:100%;height:100dvh;max-height:none;border-radius:0}}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:4px 0}.stack td::before{content:attr(data-l);color:var(--mute);font-size:13px;flex:none}}
 @media(prefers-reduced-motion:no-preference){.toast{animation:up .25s ease-out}@keyframes up{from{opacity:0;transform:translate(-50%,10px)}}}
 </style>
@@ -89,7 +92,7 @@ label{display:grid;gap:4px;font-size:14px;font-weight:600}
 <body>
 <div class="shell">
   <aside class="side">
-    <div class="brand">THK-Academic<small>งานเอกสารวิชาการ</small></div>
+    <div class="brand"><img class="brand-logo" src="img/logo.png?v=20261208a" alt="โลโก้ฝ่ายวิชาการ"><div>THK-Academic<small>งานเอกสารวิชาการ</small></div></div>
     <nav class="nav" id="nav"></nav>
   </aside>
   <main class="main">
