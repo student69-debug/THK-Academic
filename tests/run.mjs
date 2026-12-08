@@ -8,6 +8,8 @@ ctx.window = ctx;
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(new URL('../js/supervise.js', import.meta.url), 'utf8'), ctx);
 const { togglePick, statusOf, formErrors, summary } = ctx.SV._test;
+ctx.UI = { ...ctx.UI, esc: (s) => String(s).replace(/</g, '&lt;') };  // timetable.js reads esc when loaded
+vm.runInContext(fs.readFileSync(new URL('../js/timetable.js', import.meta.url), 'utf8'), ctx);
 
 const light = { id: 'light', title: 'แสง', options: [
   { id: 'l1', label: 'สว่างดี', ok: true, all: true }, { id: 'l2', label: 'หลอดไฟขาด', ok: false, count_unit: 'หลอด' },
@@ -54,10 +56,20 @@ t('summary: per aspect counts and broken totals, cancelled left out', () => {
   assert.equal(s.broken[0].rooms.join(), '247,246');
 });
 t('no browser pop-ups and no raw confirm/alert in js/', () => {
-  for (const f of ['app.js', 'supervise.js']) assert.ok(!/(^|[^.\w])(confirm|alert|prompt)\(/m.test(fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8')), f);
+  for (const f of ['app.js', 'supervise.js', 'timetable.js']) assert.ok(!/(^|[^.\w])(confirm|alert|prompt)\(/m.test(fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8')), f);
 });
 t('every css/js/img link of index.html carries the same ?v= stamp', () => {
   const v = [...fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8').matchAll(/(?:css|js|img)\/[\w.-]+\?v=(\w+)/g)].map((m) => m[1]);
   assert.ok(v.length >= 8); assert.equal(new Set(v).size, 1);
+});
+t('timetable grid: only used periods, breaks, class vs teacher view, text escaped', () => {
+  const P = [0, 1, 2, 3].map((p) => ({ period: p, starts: '08:0' + p + ':00', ends: '08:3' + p + ':00' }));
+  const S = [{ day: 1, period: 1, kind: 'class', subject: 'คณิต', teacher: 'ก', place: '247', grade: 1, room: 2 },
+    { day: 1, period: 2, kind: 'break' }, { day: 2, period: 1, kind: 'activity', subject: 'ชุมนุม' }];
+  const a = ctx.TT._test.grid(S, false, P), b = ctx.TT._test.grid(S, true, P);
+  assert.ok(!a.includes('>0<div') && !a.includes('>3<div'));      // periods 0 and 3 unused → no column
+  assert.ok(a.includes('ครูก') && a.includes('พัก') && a.includes('tt-activity'));
+  assert.ok(b.includes('ม.1/2') && !b.includes('ครูก'));
+  assert.ok(!ctx.TT._test.grid([{ day: 1, period: 1, kind: 'class', subject: '<x>' }], false, P).includes('<x>'));
 });
 console.log(`${n} pass`);

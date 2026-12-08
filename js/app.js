@@ -78,6 +78,7 @@
     const a = (href, ic, label) => `<a href="#/${href}" class="${is(href) ? 'active' : ''}">${icon(ic)}<span>${esc(label)}</span></a>`;
     $('#nav').innerHTML = a('', 'layout-dashboard', 'หน้าแรก')
       + `<div class="nav-label">นิเทศภายในสถานศึกษา</div>${Store.canWrite() ? a('sv/new', 'clipboard-check', 'นิเทศห้องเรียน') : ''}${a('sv/results', 'chart-column', 'ผลการนิเทศ')}`
+      + `<div class="nav-label">ตารางสอน</div>${a('tt', 'calendar-days', 'ตารางสอน')}`
       + (Store.isAdmin() ? `<div class="nav-label">ระบบ</div>${a('sv/settings', 'settings', 'ตั้งค่านิเทศ')}` : '');
   }
   function bell() {
@@ -103,6 +104,7 @@
       if (path === 'sv/results') return SV.results(q);
       if (path === 'sv/settings') return Store.isAdmin() ? SV.settings(q) : lock('ตั้งค่านิเทศ', 'เฉพาะผู้ดูแลระบบ');
       if (path.startsWith('sv/')) return SV.detail(path.slice(3));
+      if (path === 'tt') return TT.page(q);
       return SV.home();
     } catch (e) { UI.toast(e.message, 'error'); }
   }

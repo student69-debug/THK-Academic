@@ -1,0 +1,107 @@
+/* THK-Academic: ตารางสอน (tt_periods / tt_slots / tt_teachers). Staff read; only the admin confirms teacher names
+   (tt_teacher_set), which also fills teacher_subjects for Student Life's behaviour scope. */
+(function () {
+  const { esc, icon } = UI;
+  const DAYS = ['', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์'];
+  let term = null, periods = [], names = null;
+
+  async function base() {
+    if (term) return;
+    const { data, error } = await Store.sb.from('tt_periods').select('year,term,period,starts,ends').order('year', { ascending: false }).order('term', { ascending: false }).order('period');
+    if (error) throw error;
+    if (!data || !data.length) return;
+    term = { year: data[0].year, term: data[0].term };
+    periods = data.filter((p) => p.year === term.year && p.term === term.term);
+  }
+  async function loadNames() {
+    if (names) return names;
+    const { data, error } = await Store.sb.from('tt_teachers').select('name,user_id,confirmed').eq('year', term.year).eq('term', term.term).order('name');
+    if (error) throw error;
+    return (names = data || []);
+  }
+  const hm = (t) => String(t || '').slice(0, 5);
+
+  // days × periods grid; cell text depends on the view (class view shows the teacher, teacher view the class)
+  function grid(slots, byTeacher) {
+    const used = periods.filter((p) => slots.some((s) => s.period === p.period));
+    const at = new Map(slots.map((s) => [s.day + ':' + s.period, s]));
+    const cell = (s) => {
+      if (!s) return '<td></td>';
+      if (s.kind === 'break') return '<td class="tt-break">พัก</td>';
+      if (s.kind === 'homeroom') return '<td class="tt-break">โฮมรูม</td>';
+      const who = byTeacher ? `ม.${s.grade}/${s.room}` : (s.teacher ? 'ครู' + s.teacher : '');
+      return `<td class="tt-${s.kind}"><b>${esc(s.subject || '')}</b>${who ? `<div class="small">${esc(who)}</div>` : ''}${s.place ? `<div class="muted small">${esc(s.place)}</div>` : ''}</td>`;
+    };
+    return `<div class="tbl-wrap"><table class="tbl tt-grid" data-no-page><thead><tr><th>วัน</th>${used.map((p) => `<th>${p.period}<div class="muted small">${hm(p.starts)}–${hm(p.ends)}</div></th>`).join('')}</tr></thead>
+      <tbody>${[1, 2, 3, 4, 5].map((d) => `<tr><th>${DAYS[d]}</th>${used.map((p) => cell(at.get(d + ':' + p.period))).join('')}</tr>`).join('')}</tbody></table></div>`;
+  }
+
+  async function page(q) {
+    const tab = q.get('tab') || 'class', admin = Store.isAdmin();
+    const tabs = `<div class="tabs">${[['class', 'ตารางเรียนตามห้อง'], ['teacher', 'ตารางสอนตามครู']].concat(admin ? [['match', 'จับคู่ชื่อครู']] : [])
+      .map(([k, l]) => `<a href="#/tt?tab=${k}" class="${k === tab ? 'on' : ''}">${l}</a>`).join('')}</div>`;
+    const out = (html) => App.setPage('ตารางสอน', `${tabs}<div class="card" style="margin-top:12px"><div class="card-body">${html}</div></div>`);
+    out('กำลังโหลด…');
+    try { await base(); } catch (e) { return out(UI.empty('โหลดตารางสอนไม่สำเร็จ: ' + e.message, 'triangle-alert')); }
+    if (!term) return out(UI.empty('ยังไม่มีตารางสอนในระบบ', 'calendar-x'));
+    const head = `<div class="muted small" style="margin-bottom:8px">ภาคเรียนที่ ${term.term}/${term.year}</div>`;
+    if (tab === 'match') return admin ? match(out, head) : out(UI.empty('เฉพาะผู้ดูแลระบบ', 'lock'));
+
+    if (tab === 'teacher') {
+      let list; try { list = await loadNames(); } catch (e) { return out(UI.empty(e.message, 'triangle-alert')); }
+      const mine = list.find((n) => n.confirmed && n.user_id === Store.profile.id);
+      const pick = q.get('t') || (mine ? mine.name : '');
+      let html = `${head}<div class="toolbar"><div class="field grow"><label>ชื่อครู (ตามที่พิมพ์ในตาราง)</label><select class="input" id="tt-t"><option value="">— เลือก —</option>${list.map((n) => `<option ${n.name === pick ? 'selected' : ''}>${esc(n.name)}</option>`).join('')}</select></div></div>`;
+      if (pick) {
+        const { data, error } = await Store.sb.from('tt_slots').select('grade,room,day,period,kind,subject,teacher,place').eq('year', term.year).eq('term', term.term).eq('teacher', pick);
+        html += error ? UI.empty(error.message, 'triangle-alert') : `<div class="muted small" style="margin:8px 0">สอน ${(data || []).length} คาบต่อสัปดาห์</div>${grid(data || [], true)}`;
+      }
+      out(html);
+      document.getElementById('tt-t').addEventListener('change', (e) => App.go('#/tt?tab=teacher&t=' + encodeURIComponent(e.target.value)));
+      return;
+    }
+
+    const g = +(q.get('g') || (Store.myHomes[0] || '1/1').split('/')[0]), r = +(q.get('r') || (Store.myHomes[0] || '1/1').split('/')[1]);
+    let html = `${head}<div class="toolbar"><div class="field"><label>ระดับชั้น</label><select class="input" id="tt-g">${[1, 2, 3, 4, 5, 6].map((x) => `<option value="${x}" ${x === g ? 'selected' : ''}>ม.${x}</option>`).join('')}</select></div>
+      <div class="field"><label>ห้อง</label><select class="input" id="tt-r">${Array.from({ length: 30 }, (_, i) => i + 1).map((x) => `<option value="${x}" ${x === r ? 'selected' : ''}>${x}</option>`).join('')}</select></div></div>`;
+    const { data, error } = await Store.sb.from('tt_slots').select('grade,room,day,period,kind,subject,teacher,place').eq('year', term.year).eq('term', term.term).eq('grade', g).eq('room', r);
+    html += error ? UI.empty(error.message, 'triangle-alert') : (data && data.length ? grid(data, false) : UI.empty(`ไม่มีตารางเรียนของ ม.${g}/${r}`, 'calendar-x'));
+    out(html);
+    const go = () => App.go(`#/tt?tab=class&g=${document.getElementById('tt-g').value}&r=${document.getElementById('tt-r').value}`);
+    document.getElementById('tt-g').addEventListener('change', go);
+    document.getElementById('tt-r').addEventListener('change', go);
+  }
+
+  // admin: printed name → staff account (suggestion pre-filled; only "ยืนยัน" counts)
+  async function match(out, head) {
+    let list, staff;
+    try { [list, staff] = await Promise.all([loadNames(), Store.rpc('sv_staff_list')]); } catch (e) { return out(UI.empty(e.message, 'triangle-alert')); }
+    staff = (staff || []).filter((u) => !['pending', 'parent', 'security'].includes(u.role)).sort((a, b) => String(a.name || a.email).localeCompare(String(b.name || b.email), 'th'));
+    const opts = (sel) => `<option value="">— ไม่ใช่บัญชีในระบบ / ยังไม่รู้ —</option>${staff.map((u) => `<option value="${esc(u.id)}" ${u.id === sel ? 'selected' : ''}>${esc(u.name || u.email)}</option>`).join('')}`;
+    const sugg = list.filter((n) => n.user_id && !n.confirmed);
+    const done = list.filter((n) => n.confirmed).length;
+    out(`${head}<div class="notice info">${icon('info', 'i16')}<div>ยืนยันแล้ว ${done} จาก ${list.length} ชื่อ · ระบบแนะนำ ${sugg.length} ชื่อ (ชื่อจริงขึ้นต้นตรงกันเพียงคนเดียว) · ชื่อที่ยืนยันแล้วทำให้ครูคนนั้นเห็นพฤติกรรมของห้องที่สอนใน Student Life</div></div>
+      ${sugg.length ? `<div class="actions" style="margin:8px 0"><button class="btn green" id="tt-all">${icon('check-check')}ยืนยันที่ระบบแนะนำทั้งหมด (${sugg.length})</button></div>` : ''}
+      <div class="toolbar"><div class="field grow"><label>ค้นหา</label><input class="input" id="tt-f" placeholder="ชื่อในตาราง"></div></div>
+      <div class="tbl-wrap"><table class="tbl" id="tt-m"><thead><tr><th>ชื่อในตาราง</th><th>บัญชีครู</th><th>สถานะ</th><th></th></tr></thead><tbody>
+      ${list.map((n) => `<tr data-n="${esc(n.name)}"><td><b>${esc(n.name)}</b></td><td><select class="input">${opts(n.user_id)}</select></td>
+        <td>${n.confirmed ? '<span class="badge b-success">ยืนยันแล้ว</span>' : n.user_id ? '<span class="badge b-warning">ระบบแนะนำ</span>' : '<span class="badge b-neutral">ยังไม่จับคู่</span>'}</td>
+        <td><button class="btn blue" data-save>${icon('check')}ยืนยัน</button></td></tr>`).join('')}</tbody></table></div>`);
+    const save = async (name, user) => Store.rpc('tt_teacher_set', { p_year: term.year, p_term: term.term, p_name: name, p_user: user || null });
+    document.getElementById('tt-f').addEventListener('input', (e) => { const s = e.target.value.trim(); document.querySelectorAll('#tt-m tbody tr').forEach((tr) => tr.classList.toggle('pg-hide', !!s && !tr.dataset.n.includes(s))); });
+    document.getElementById('tt-m').addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-save]'); if (!b) return;
+      const tr = b.closest('tr'); b.disabled = true;
+      try { await save(tr.dataset.n, tr.querySelector('select').value); names = null; UI.toast('บันทึกแล้ว', 'success'); App.render(); } catch (err) { UI.toast(err.message, 'error'); b.disabled = false; }
+    });
+    const all = document.getElementById('tt-all');
+    if (all) all.addEventListener('click', async () => {
+      if (!await UI.confirm(`ยืนยันชื่อที่ระบบแนะนำทั้งหมด ${sugg.length} ชื่อ? ตรวจรายชื่อก่อน: ชื่อที่ขึ้นต้นเหมือนกันอาจเป็นคนละคน`, { title: 'ยืนยันทั้งหมด', ok: 'ยืนยัน', tone: 'warn' })) return;
+      all.disabled = true; let ok = 0;
+      for (const n of sugg) { try { await save(n.name, n.user_id); ok++; } catch (e) { UI.toast(n.name + ': ' + e.message, 'error'); } }
+      names = null; UI.toast(`ยืนยันแล้ว ${ok} ชื่อ`, 'success'); App.render();
+    });
+  }
+
+  window.TT = { page, _test: { grid: (s, b, p) => { periods = p; return grid(s, b); } } };
+})();
