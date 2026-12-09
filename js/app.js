@@ -132,6 +132,7 @@
   }
 
   function render() {
+    if (!Store.profile) return;   // signed out: the sign-in card stays (a link change must not draw a page)
     const h = location.hash.replace(/^#\/?/, ''), [path, qs] = h.split('?'), q = new URLSearchParams(qs || '');
     route = h;
     $('#bell-box').hidden = true;
@@ -148,20 +149,31 @@
   }
 
   /* ---- start ---- */
+  const GOOGLE_G = '<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
   function signInScreen(msg) {
     const g = $('#gate');
     g.hidden = false; document.querySelector('.shell').hidden = true;
-    g.innerHTML = `<form class="card" id="si" style="max-width:420px;width:100%;margin:auto;padding:28px">
-      <div style="text-align:center"><img src="img/logo-full.png?v=20261208b" alt="AcademicAffairs" width="220" style="max-width:70%;height:auto"><h2 style="margin:8px 0 0">THK-Academic</h2><div class="muted">งานวิชาการ · ใช้บัญชีเดียวกับ Student Life</div></div>
-      ${msg ? `<div class="notice warn" style="margin-top:12px">${esc(msg)}</div>` : ''}
-      <div class="field" style="margin-top:16px"><label>อีเมล</label><input class="input" name="email" type="email" autocomplete="username" required></div>
-      <div class="field"><label>รหัสผ่าน</label><input class="input" name="password" type="password" autocomplete="current-password" required></div>
-      <label class="check" style="display:flex;gap:8px;align-items:center;margin:4px 0 8px"><input type="checkbox" name="remember" ${remembers() ? 'checked' : ''}> จดจำฉัน 30 วัน</label>
-      <button class="btn primary" style="width:100%;min-height:44px">เข้าสู่ระบบ</button>
-      <button type="button" class="btn secondary" id="si-g" style="width:100%;margin-top:8px;min-height:44px">เข้าสู่ระบบด้วย Google</button>
-      <p class="muted small" style="margin-top:12px">ยังไม่มีบัญชี / ลืมรหัสผ่าน: ทำที่ <a href="../Student-Affairs---Thk/">Student Life</a> แล้วกลับมาที่หน้านี้</p></form>`;
+    const field = (ic, inner, eye) => `<div class="input-ic">${icon(ic, 'i16')}${inner}${eye ? `<button type="button" class="eye" data-eye aria-label="แสดงรหัสผ่าน">${icon('eye', 'i16')}</button>` : ''}</div>`;
+    g.innerHTML = `<div class="card" style="max-width:460px;width:100%;margin:auto;padding:28px">
+      <div style="text-align:center"><img src="img/logo-full.png?v=20261209b" alt="AcademicAffairs" width="220" style="max-width:70%;height:auto"><h2 style="margin:8px 0 0">THK-Academic</h2><div class="muted">งานวิชาการ · ใช้บัญชีเดียวกับ Student Life</div></div>
+      <form class="login auth-form" id="si" novalidate style="margin:16px auto 0">
+      ${msg ? `<div class="notice warn">${esc(msg)}</div>` : ''}
+      <div class="field"><label>อีเมล <span class="req">*</span></label>${field('mail', '<input class="input" type="email" name="email" required autocomplete="email" placeholder="name@thk.ac.th">')}</div>
+      <div class="field"><div class="field-head"><label>รหัสผ่าน <span class="req">*</span></label><a href="../Student-Affairs---Thk/">ลืมรหัสผ่าน?</a></div>${field('lock', '<input class="input" type="password" name="password" required autocomplete="current-password" placeholder="••••••••">', true)}</div>
+      <label class="auth-remember" title="ถ้าปิดไว้ จะออกจากระบบเมื่อปิดเบราว์เซอร์ (เหมาะกับเครื่องที่ใช้ร่วมกัน)"><input type="checkbox" name="remember" ${remembers() ? 'checked' : ''}><span class="sw" aria-hidden="true"></span><span>จดจำฉัน 30 วัน</span></label>
+      <button class="btn primary" type="submit">เข้าสู่ระบบ ${icon('arrow-right', 'i16')}</button>
+      <div class="auth-or"><span>หรือ</span></div>
+      <button type="button" class="btn auth-google" id="si-g"><span class="g">${GOOGLE_G}</span><span>เข้าสู่ระบบด้วยบัญชี Google</span></button>
+      <p class="muted small" style="text-align:center;margin:0">ยังไม่มีบัญชี / ลืมรหัสผ่าน: ทำที่ <a href="../Student-Affairs---Thk/">Student Life</a> แล้วกลับมาที่หน้านี้</p></form></div>`;
+    UI.refreshIcons();
+    g.querySelectorAll('[data-eye]').forEach((b) => b.addEventListener('click', () => {
+      const i = b.parentElement.querySelector('input'), show = i.type === 'password';
+      i.type = show ? 'text' : 'password'; b.setAttribute('aria-label', show ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน');
+      b.innerHTML = icon(show ? 'eye-off' : 'eye', 'i16'); UI.refreshIcons();
+    }));
     $('#si').addEventListener('submit', async (e) => {
-      e.preventDefault(); const f = e.target, b = f.querySelector('button'); b.disabled = true;
+      e.preventDefault(); const f = e.target, b = f.querySelector('button[type=submit]');
+      if (!f.checkValidity()) { f.reportValidity(); return; } b.disabled = true;
       ls.set('sa-remember', f.remember.checked ? '1' : '0');
       const { error } = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value });
       b.disabled = false;
