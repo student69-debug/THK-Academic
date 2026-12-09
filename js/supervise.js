@@ -286,18 +286,25 @@
     });
   }
   const loadScript = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('โหลดตัวช่วยไม่ได้')); document.head.appendChild(s); });
-  async function pdf(c) {
+  const pdf = (c) => pdfOf(sheet(c), `นิเทศห้อง_${c.room_code}_${c.at_date}.pdf`);
+  // any A4 sheet → PDF; a long sheet is cut into pages (also used by จัดสอนแทน)
+  async function pdfOf(html, name) {
     if (!window.html2canvas) await loadScript('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js');
     if (!window.jspdf) await loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
     const stage = document.createElement('div');
     stage.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;padding:38px';   // A4 at 96 dpi
-    stage.innerHTML = sheet(c); document.body.appendChild(stage);
+    stage.innerHTML = html; document.body.appendChild(stage);
     try {
       await UI.hydratePhotos(stage); await waitImgs(stage);
       const canvas = await window.html2canvas(stage, { scale: 2, useCORS: true, backgroundColor: '#fff' });
-      const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), w = 210, h = Math.min(297, canvas.height * w / canvas.width);
-      doc.addImage(canvas.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, w, h);
-      doc.save(`นิเทศห้อง_${c.room_code}_${c.at_date}.pdf`);
+      const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), pagePx = Math.floor(canvas.width * 297 / 210);
+      for (let y = 0; y < canvas.height; y += pagePx) {
+        const part = document.createElement('canvas'); part.width = canvas.width; part.height = Math.min(pagePx, canvas.height - y);
+        part.getContext('2d').drawImage(canvas, 0, -y);
+        if (y) doc.addPage();
+        doc.addImage(part.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, part.height * 210 / canvas.width);
+      }
+      doc.save(name);
     } finally { stage.remove(); }
   }
 
@@ -458,5 +465,5 @@
     });
   }
 
-  window.SV = { home, form, detail, results, settings, _test: { togglePick, statusOf, formErrors, summary, pickText } };
+  window.SV = { home, form, detail, results, settings, pdfOf, _test: { togglePick, statusOf, formErrors, summary, pickText } };
 })();

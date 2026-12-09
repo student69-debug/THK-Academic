@@ -56,7 +56,7 @@ t('summary: per aspect counts and broken totals, cancelled left out', () => {
   assert.equal(s.broken[0].rooms.join(), '247,246');
 });
 t('no browser pop-ups and no raw confirm/alert in js/', () => {
-  for (const f of ['app.js', 'supervise.js', 'timetable.js', 'push.js']) assert.ok(!/(^|[^.\w])(confirm|alert|prompt)\(/m.test(fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8')), f);
+  for (const f of ['app.js', 'supervise.js', 'timetable.js', 'push.js', 'substitute.js']) assert.ok(!/(^|[^.\w])(confirm|alert|prompt)\(/m.test(fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8')), f);
 });
 t('every css/js/img link of index.html carries the same ?v= stamp', () => {
   const v = [...fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8').matchAll(/(?:css|js|img)\/[\w.-]+\?v=(\w+)/g)].map((m) => m[1]);
@@ -80,5 +80,20 @@ t('installable app: own cache names (one origin with Student Life), manifest ico
   assert.equal(m.scope, './');
   for (const i of m.icons) assert.ok(fs.existsSync(new URL('../' + i.src.split('?')[0], import.meta.url)), i.src);
   assert.ok(fs.readFileSync(new URL('../js/push.js', import.meta.url), 'utf8').includes("p_app: 'academic'"));
+});
+vm.runInContext(fs.readFileSync(new URL('../js/substitute.js', import.meta.url), 'utf8'), ctx);
+t('จัดสอนแทน: candidate tags follow the sample wording, busy shows only its reason', () => {
+  const tagsOf = (c) => JSON.parse(JSON.stringify(ctx.SUB._test.tagsOf(c)));  // arrays from the vm context
+  const f = tagsOf({ busy: '', daily: 1, total: 0, same_dept: true }).map((x) => x.text);
+  assert.deepEqual(f, ['ครูว่างคาบนี้', 'ชั่วโมงสอนน้อย (1 คาบ/วัน)', 'กลุ่มสาระเดียวกัน', 'ยังไม่เคยสอนแทน']);
+  assert.deepEqual(tagsOf({ busy: '', daily: 4, total: 3, same_dept: false }).map((x) => x.text), ['ครูว่างคาบนี้', 'สอนวันนี้ 4 คาบ', 'สอนแทนสะสม 3 คาบ']);
+  assert.deepEqual(tagsOf({ busy: 'class', daily: 5, total: 0 }).map((x) => x.text), ['ติดสอนตามตารางคาบนี้']);
+});
+t('จัดสอนแทน: per-teacher counts only assigned rows; printed day sheet escapes text', () => {
+  const { perTeacher, daySheet } = ctx.SUB._test;
+  const rows = [{ status: 'assigned', sub_name: 'ข' }, { status: 'assigned', sub_name: 'ก' }, { status: 'assigned', sub_name: 'ข' }, { status: 'waiting', sub_name: null }, { status: 'none', sub_name: null }];
+  assert.deepEqual(JSON.parse(JSON.stringify(perTeacher(rows))), [{ name: 'ข', n: 2 }, { name: 'ก', n: 1 }]);
+  const html = daySheet('2026-12-14', [{ period: 1, grade: 1, room: 2, subject: '<b>x</b>', orig_name: 'ค', status: 'none', note: '<i>' }], [{ period: 1, starts: '08:30:00', ends: '09:20:00' }]);
+  assert.ok(!html.includes('<b>x</b>') && !html.includes('<i>') && html.includes('คาบ 1 (08:30–09:20)') && html.includes('ไม่จัดครูแทน'));
 });
 console.log(`${n} pass`);

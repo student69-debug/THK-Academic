@@ -16,7 +16,7 @@
   const LIGHT = 'id,room_code,homes,at_date,at_time,status,by_user,by_name,photos,term,created_at';
 
   const Store = window.Store = {
-    sb, ls, profile: null, leader: false, settings: null, rooms: [], myHomes: [], recent: [], notices: [],
+    sb, ls, profile: null, leader: false, arranger: false, subsToday: [], settings: null, rooms: [], myHomes: [], recent: [], notices: [],
     user() { return this.profile; },
     isAdmin() { return !!this.profile && this.profile.acad; }, // THK-Academic's own admins only (DB: private.acad_admin), never Student Life role admin
     isExec() { return !!this.profile && this.profile.role === 'executive'; },
@@ -42,8 +42,13 @@
       this.recent = data || [];
     },
     async loadNotices() {
-      const { data } = await sb.from('notices').select('id,title,body,url,at,read_at').like('tag', 'sv-%').order('at', { ascending: false }).limit(30);
+      const { data } = await sb.from('notices').select('id,title,body,url,at,read_at').or('tag.like.sv-%,tag.like.sub-%').order('at', { ascending: false }).limit(30);
       this.notices = data || [];
+    },
+    // today's substitute items (bell: mine today; arrangers: still waiting)
+    async loadSubs() {
+      const d = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+      try { this.subsToday = (await this.rpc('ss_list', { p_from: d, p_to: d })) || []; } catch (e) { this.subsToday = []; }
     },
     async check(id) {
       const { data, error } = await sb.from('sv_room_checks').select('*').eq('id', id).maybeSingle();
@@ -78,15 +83,20 @@
     const a = (href, ic, label) => `<a href="#/${href}" class="${is(href) ? 'active' : ''}">${icon(ic)}<span>${esc(label)}</span></a>`;
     $('#nav').innerHTML = a('', 'layout-dashboard', 'หน้าแรก')
       + `<div class="nav-label">นิเทศภายในสถานศึกษา</div>${Store.canWrite() ? a('sv/new', 'clipboard-check', 'นิเทศห้องเรียน') : ''}${a('sv/results', 'chart-column', 'ผลการนิเทศ')}`
-      + `<div class="nav-label">ตารางสอน</div>${a('tt', 'calendar-days', 'ตารางสอน')}`
+      + `<div class="nav-label">ตารางสอน</div>${a('tt', 'calendar-days', 'ตารางสอน')}${a('sub', 'user-round-check', 'จัดสอนแทน')}${a('sub/mine', 'calendar-check', 'สอนแทนของฉัน')}`
       + (Store.isAdmin() ? `<div class="nav-label">ระบบ</div>${a('sv/settings', 'settings', 'ตั้งค่านิเทศ')}${a('admins', 'shield-check', 'ผู้ดูแลเว็บ')}` : '');
   }
   function bell() {
     const w = waiting(), btn = $('.bell-btn'), box = $('#bell-box');
-    btn.querySelector('.bell-n').textContent = w.length ? String(w.length) : '';
-    if (window.Push) Push.badge(w.length);
-    box.innerHTML = `<div class="bell-head">รอคุณดำเนินการ</div>${w.length ? w.slice(0, 30).map((c) => `<a class="bell-item" href="#/sv/${esc(c.id)}">${icon('triangle-alert', 'i16')}<span>ห้อง ${esc(c.room_code)} พบเรื่องที่ต้องปรับปรุง · ${UI.fmtDate(c.at_date)}</span></a>`).join('') : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}
-      ${Store.notices.length ? `<div class="bell-head">ที่ได้รับล่าสุด</div>${Store.notices.map((n) => `<a class="bell-item" href="${/^#\/sv\//.test(n.url || '') ? esc(n.url) : '#/'}">${icon('bell', 'i16')}<span>${esc(n.title)} · ${esc(n.body || '')}<span class="muted small"> · ${UI.fmtDate(n.at, true)}</span></span></a>`).join('')}` : ''}`;
+    const mySubs = Store.subsToday.filter((r) => r.status === 'assigned' && r.sub_user === Store.profile.id).length;
+    const toPick = Store.arranger ? Store.subsToday.filter((r) => r.status === 'waiting').length : 0;
+    const total = w.length + (mySubs ? 1 : 0) + (toPick ? 1 : 0);
+    btn.querySelector('.bell-n').textContent = total ? String(total) : '';
+    if (window.Push) Push.badge(total);
+    const subLines = (mySubs ? `<a class="bell-item" href="#/sub/mine">${icon('calendar-check', 'i16')}<span>วันนี้คุณมีคาบสอนแทน ${mySubs} คาบ</span></a>` : '')
+      + (toPick ? `<a class="bell-item" href="#/sub">${icon('user-round-check', 'i16')}<span>คาบที่ยังไม่ได้จัดครูสอนแทนวันนี้ ${toPick} คาบ</span></a>` : '');
+    box.innerHTML = `<div class="bell-head">รอคุณดำเนินการ</div>${total ? subLines + w.slice(0, 30).map((c) => `<a class="bell-item" href="#/sv/${esc(c.id)}">${icon('triangle-alert', 'i16')}<span>ห้อง ${esc(c.room_code)} พบเรื่องที่ต้องปรับปรุง · ${UI.fmtDate(c.at_date)}</span></a>`).join('') : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}
+      ${Store.notices.length ? `<div class="bell-head">ที่ได้รับล่าสุด</div>${Store.notices.map((n) => `<a class="bell-item" href="${/^#\/(sv|sub)\//.test(n.url || '') ? esc(n.url) : '#/'}">${icon('bell', 'i16')}<span>${esc(n.title)} · ${esc(n.body || '')}<span class="muted small"> · ${UI.fmtDate(n.at, true)}</span></span></a>`).join('')}` : ''}`;
   }
   function setPage(title, html) {
     $('#page-title').textContent = title;
@@ -131,6 +141,7 @@
       if (path === 'sv/settings') return Store.isAdmin() ? SV.settings(q) : lock('ตั้งค่านิเทศ', 'เฉพาะผู้ดูแล THK-Academic');
       if (path.startsWith('sv/')) return SV.detail(path.slice(3));
       if (path === 'tt') return TT.page(q);
+      if (path === 'sub' || path === 'sub/mine') return SUB.page(q, path);
       if (path === 'admins') return Store.isAdmin() ? admins() : lock('ผู้ดูแลเว็บ', 'เฉพาะผู้ดูแล THK-Academic');
       return SV.home();
     } catch (e) { UI.toast(e.message, 'error'); }
@@ -164,19 +175,21 @@
       const { data: { session } } = await sb.auth.getSession();
       if (!session) return signInScreen();
       const uid = session.user.id;
-      const [{ data: p, error }, { data: rr }, { data: st }, { data: rooms }, { data: tr }] = await Promise.all([
+      const [{ data: p, error }, { data: rr }, { data: st }, { data: rooms }, { data: tr }, { data: sr }] = await Promise.all([
         sb.from('profiles').select('id,name,email,role,app_access').eq('id', uid).maybeSingle(),
         sb.from('sv_roles').select('role').eq('user_id', uid),
         sb.from('sv_settings').select('*').eq('id', 1).maybeSingle(),
         sb.from('sv_rooms').select('code,building,name,homes,active').order('code'),
-        sb.from('teacher_rooms').select('grade,room').eq('user_id', uid)]);
+        sb.from('teacher_rooms').select('grade,room').eq('user_id', uid),
+        sb.from('ss_roles').select('user_id').eq('user_id', uid)]);
       if (error) throw error;
       if (!p || ['pending', 'parent', 'security', 'none'].includes(p.role)) return signInScreen(p && p.role === 'pending' ? 'บัญชีนี้รอผู้ดูแลอนุมัติใน Student Life' : 'ใช้ได้เฉพาะครู / บุคลากรที่อนุมัติแล้ว');
       Store.profile = { ...p, name: p.name || p.email, acad: !!(p.app_access && p.app_access.acad_admin === true) };
       Store.leader = Store.profile.acad || (rr || []).length > 0;
+      Store.arranger = Store.profile.acad || (sr || []).length > 0;
       Store.settings = st; Store.rooms = rooms || [];
       Store.myHomes = (tr || []).map((t) => `${t.grade}/${t.room}`);
-      await Promise.all([Store.loadRecent(), Store.loadNotices()]);
+      await Promise.all([Store.loadRecent(), Store.loadNotices(), Store.loadSubs()]);
       $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
       $('#user-name').textContent = Store.profile.name;
       if (window.Push) Push.register(); // installable app + notifications (sw.js)
@@ -194,8 +207,8 @@
   // problems from other people: re-read every 60 s while the tab is shown; redraw only the home page / bell, never a form being filled
   setInterval(async () => {
     if (document.hidden || !Store.profile) return;
-    const sig = () => JSON.stringify([Store.recent.map((c) => [c.id, c.status]), Store.notices.map((n) => n.id)]), before = sig();
-    try { await Promise.all([Store.loadRecent(), Store.loadNotices()]); } catch (e) { return; }
+    const sig = () => JSON.stringify([Store.recent.map((c) => [c.id, c.status]), Store.notices.map((n) => n.id), Store.subsToday.map((r) => [r.id, r.status, r.sub_user])]), before = sig();
+    try { await Promise.all([Store.loadRecent(), Store.loadNotices(), Store.loadSubs()]); } catch (e) { return; }
     if (sig() === before) return;
     if (!route.split('?')[0] && !$('#dialog-root').innerHTML) render(); else bell();
   }, 60000);

@@ -76,3 +76,10 @@
 .tt-grid tbody th { position: sticky; left: 0; background: var(--white); z-index: 1; min-width: 72px; }
 .tt-grid .tt-break { color: var(--gray-500, #888); background: var(--gray-50, #f7f7f9); }
 .tt-grid .tt-activity { background: #fbf6e6; }
+/* จัดสอนแทน */
+.badge.b-purple{background:#efe7fb;color:#5b2a9e}
+.ss-cand{align-items:center;gap:10px}
+.ss-cand[hidden]{display:none}
+.ss-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.ss-score{font:600 18px var(--font-display);color:var(--ink-700);min-width:52px;text-align:right}
+@media (max-width:640px){.ss-cand{flex-wrap:wrap}.ss-cand .btn{min-height:44px;flex:1 0 100%}}
