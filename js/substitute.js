@@ -5,7 +5,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const KIND = { sick: 'ลาป่วย', personal: 'ลากิจ', duty: 'ไปราชการ', other: 'อื่น ๆ' };
   const STATUS = { waiting: ['รอจัด', 'b-warning'], assigned: ['จัดแล้ว', 'b-success'], none: ['ไม่จัดครูแทน', 'b-neutral'] };
-  const DEPTS = ['ภาษาไทย', 'คณิตศาสตร์', 'วิทยาศาสตร์และเทคโนโลยี', 'สังคมศึกษา ศาสนา และวัฒนธรรม', 'สุขศึกษาและพลศึกษา', 'ศิลปะ', 'การงานอาชีพ', 'ภาษาต่างประเทศ', 'กิจกรรมพัฒนาผู้เรียน'];
+  const DEPTS = ['ภาษาไทย', 'คณิตศาสตร์', 'วิทยาศาสตร์และเทคโนโลยี', 'สังคมศึกษา ศาสนา และวัฒนธรรม', 'สุขศึกษาและพลศึกษา', 'ศิลปะ', 'การงานอาชีพ', 'ภาษาต่างประเทศ', 'ภาษาต่างประเทศที่สอง', 'คอมพิวเตอร์', 'กิจกรรมพัฒนาผู้เรียน'];
   const today = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);   // Bangkok
   const addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
   const hm = (t) => String(t || '').slice(0, 5);
