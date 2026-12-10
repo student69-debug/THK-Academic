@@ -42,6 +42,7 @@
     functions: { invoke: async () => ({}) } }) };
   let html = await (await fetch('../index.html')).text();
   html = html.replace(/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase[^>]*><\/script>/, '<script>window.supabase = parent.FAKE;<\/script>').replace('<head>', '<head><base href="../">');
+  try { localStorage.setItem('acad-theme', new URLSearchParams(location.search).get('dark') ? 'dark' : 'light'); } catch (e) { /* */ }
   const fr = document.createElement('iframe'); fr.style.cssText = `width:${W}px;height:812px;border:0`; document.body.prepend(fr);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   fr.srcdoc = html; await new Promise((r) => { fr.onload = r; }); await wait(1500);

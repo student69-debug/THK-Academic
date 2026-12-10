@@ -127,3 +127,51 @@ body{background:radial-gradient(at 8% 4%,#ecccc7 0,transparent 42%),radial-gradi
 .hm-track{height:12px;border-radius:6px;background:var(--ink-100)}
 .hm-track i{display:block;height:100%;border-radius:6px;background:var(--gold-500)}
 @media (max-width:640px){.hm-kpis{grid-template-columns:1fr 1fr;gap:10px}.kpi{min-height:112px;padding:14px}.kpi-v{font-size:30px}.hm-hello .actions .btn{min-height:44px}}
+
+/* sign-in: the same soft background as the site (was solid maroon under a see-through card) */
+.gate{background:transparent}
+.gate .card{background:rgba(255,255,255,.78)}
+.gate-logo{display:block;margin:auto;width:220px;max-width:70%;height:auto;border-radius:16px;background:#fff;padding:6px;box-shadow:0 6px 20px rgba(60,20,20,.12)}
+.theme-btn{flex:none}
+.topbar>.bell-wrap{margin-left:0}
+.gate .theme-btn{position:fixed;top:14px;right:14px;z-index:5}
+
+/* ---- dark mode (html.dark, chosen with the moon button; saved per device in localStorage acad-theme) ----
+   Screen only: printouts, the A4 previews and signature pads stay white paper. */
+@media screen{
+html.dark{color-scheme:dark;
+  --ink-900:#f3ebe7;--ink-700:#e2d6d1;--ink-600:#cbbcb7;--ink-500:#b8a9a4;--ink-400:#998a85;--ink-300:#5e4f4b;--ink-200:#3d302e;--ink-100:#2f2423;--ink-50:#221918;
+  --navy-700:#eeb3ad;--navy-50:rgba(122,28,28,.35);--navy-100:rgba(122,28,28,.3);--gold-100:rgba(201,162,39,.2);
+  --glass:rgba(38,27,27,.68);--rim:rgba(255,255,255,.08);--surf:#271c1c;--surf2:#302323;
+  --t1:rgba(200,80,80,.24);--t2:rgba(130,175,120,.2);--t3:rgba(201,162,39,.24);--t4:rgba(225,120,95,.22);
+  --shadow-1:0 1px 3px rgba(0,0,0,.4)}
+html.dark body{background:radial-gradient(at 8% 4%,rgba(150,40,40,.38) 0,transparent 42%),radial-gradient(at 92% 8%,rgba(201,162,39,.16) 0,transparent 44%),radial-gradient(at 65% 100%,rgba(70,90,130,.22) 0,transparent 50%),#150e0e;background-attachment:fixed;color:var(--ink-700)}
+html.dark .card{box-shadow:0 10px 30px rgba(0,0,0,.35)}
+html.dark .gate .card{background:rgba(38,27,27,.85)}
+html.dark .sidebar{background:rgba(30,21,21,.7)}
+html.dark .topbar{background:rgba(26,18,18,.86)}
+@media (max-width:1080px){html.dark .sidebar{background:#1d1414}}
+html.dark .brand-text b,html.dark .tabs a.on,html.dark .tabs button.on,html.dark .login-tabs button.on,html.dark .seg button.on{color:var(--gold-500)}
+html.dark .nav a:hover{background:rgba(255,255,255,.06);color:#fff}
+html.dark .dialog,html.dark .toast,html.dark .bell-box,html.dark .cf,html.dark .qs-box,html.dark .fb-hint{background:var(--surf);color:var(--ink-700)}
+html.dark .input,html.dark .select,html.dark .textarea,html.dark .user-chip select,html.dark .btn:not(.primary):not(.accent):not(.green):not(.blue):not(.amber):not(.auth-google),html.dark .chip:not(.on),html.dark .sv-chip:not(.on),html.dark .dc-cell,html.dark .tel-link,html.dark .chip-check,html.dark .help-answer,html.dark .cv-card,html.dark .lf-tile,html.dark .stu-card,html.dark .login-tabs button.on,html.dark .seg button.on{background:var(--surf2);color:var(--ink-900);border-color:var(--ink-300)}
+html.dark .btn.danger{color:#f3a1a1}
+html.dark .tt-grid tbody th,html.dark .tbl td.pin-acts{background:var(--surf)}
+html.dark .tbl tbody tr:hover td.pin-acts{background:var(--surf2)}
+html.dark .field-head a,html.dark .gate a{color:#eeb3ad}
+html.dark .tt-grid .tt-activity{background:rgba(201,162,39,.12)}
+html.dark .tt-grid .tt-break{background:var(--ink-50);color:var(--ink-500)}
+html.dark .notice,html.dark .b-info{background:rgba(110,140,210,.18);color:#c9d6f5}
+html.dark .notice.warn,html.dark .b-warning{background:rgba(214,150,20,.2);color:#f3d28a}
+html.dark .notice.danger,html.dark .b-danger{background:rgba(214,60,50,.22);color:#f7b3ad}
+html.dark .notice.success,html.dark .notice.ok,html.dark .b-success{background:rgba(46,150,105,.22);color:#9fe0bf}
+html.dark .b-purple{background:rgba(150,110,220,.22);color:#d6c2f5}
+html.dark .sv-chip.ok.on{background:rgba(46,150,105,.25);color:#9fe0bf;border-color:#2e9669}
+html.dark .sv-chip.bad.on{background:rgba(214,60,50,.25);color:#f7b3ad;border-color:#d63c32}
+html.dark .sv-chip.on:not(.ok):not(.bad){background:rgba(201,162,39,.2);color:var(--gold-500);border-color:var(--gold-500)}
+html.dark .hm-bar i{background:#c0565a}
+html.dark .hm-gauge circle:last-of-type{stroke:#d4545a}
+html.dark .kpi-v small,html.dark .kpi-h{color:var(--ink-500)}
+html.dark .sv-preview,html.dark .rp-preview,html.dark .svq,html.dark .sign-pad{color-scheme:light}
+html.dark .sv-preview .svq,html.dark .rp-preview{background:#fff;color:#000}
+}

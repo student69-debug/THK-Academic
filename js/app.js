@@ -150,12 +150,20 @@
 
   /* ---- start ---- */
   const GOOGLE_G = '<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+  // dark mode: html.dark (css/academic.css), chosen per device; the inline script in index.html applies it before the first paint
+  const themeBtn = () => '<button class="icon-btn theme-btn" data-action="theme" aria-label="โหมดมืด" aria-pressed="false"></button>';
+  function syncTheme() {
+    const dark = document.documentElement.classList.contains('dark');
+    document.querySelectorAll('.theme-btn').forEach((b) => { b.innerHTML = icon(dark ? 'sun' : 'moon'); b.setAttribute('aria-pressed', String(dark)); b.setAttribute('aria-label', dark ? 'โหมดสว่าง' : 'โหมดมืด'); });
+    const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dark ? '#150e0e' : '#7A1C1C';
+    UI.refreshIcons();
+  }
   function signInScreen(msg) {
     const g = $('#gate');
     g.hidden = false; document.querySelector('.shell').hidden = true;
     const field = (ic, inner, eye) => `<div class="input-ic">${icon(ic, 'i16')}${inner}${eye ? `<button type="button" class="eye" data-eye aria-label="แสดงรหัสผ่าน">${icon('eye', 'i16')}</button>` : ''}</div>`;
-    g.innerHTML = `<div class="card" style="max-width:460px;width:100%;margin:auto;padding:28px">
-      <div style="text-align:center"><img src="img/logo-full.png?v=20261209b" alt="AcademicAffairs" width="220" style="max-width:70%;height:auto"><h2 style="margin:8px 0 0">THK-Academic</h2><div class="muted">งานวิชาการ · ใช้บัญชีเดียวกับ Student Life</div></div>
+    g.innerHTML = `${themeBtn()}<div class="card" style="max-width:460px;width:100%;margin:auto;padding:28px">
+      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261209b" alt="AcademicAffairs" width="220"><h2 style="margin:8px 0 0">THK-Academic</h2><div class="muted">งานวิชาการ · ใช้บัญชีเดียวกับ Student Life</div></div>
       <form class="login auth-form" id="si" novalidate style="margin:16px auto 0">
       ${msg ? `<div class="notice warn">${esc(msg)}</div>` : ''}
       <div class="field"><label>อีเมล <span class="req">*</span></label>${field('mail', '<input class="input" type="email" name="email" required autocomplete="email" placeholder="name@thk.ac.th">')}</div>
@@ -165,7 +173,7 @@
       <div class="auth-or"><span>หรือ</span></div>
       <button type="button" class="btn auth-google" id="si-g"><span class="g">${GOOGLE_G}</span><span>เข้าสู่ระบบด้วยบัญชี Google</span></button>
       <p class="muted small" style="text-align:center;margin:0">ยังไม่มีบัญชี / ลืมรหัสผ่าน: ทำที่ <a href="../Student-Affairs---Thk/">Student Life</a> แล้วกลับมาที่หน้านี้</p></form></div>`;
-    UI.refreshIcons();
+    UI.refreshIcons(); syncTheme();
     g.querySelectorAll('[data-eye]').forEach((b) => b.addEventListener('click', () => {
       const i = b.parentElement.querySelector('input'), show = i.type === 'password';
       i.type = show ? 'text' : 'password'; b.setAttribute('aria-label', show ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน');
@@ -203,7 +211,7 @@
       Store.myHomes = (tr || []).map((t) => `${t.grade}/${t.room}`);
       await Promise.all([Store.loadRecent(), Store.loadNotices(), Store.loadSubs()]);
       $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
-      $('#user-name').textContent = Store.profile.name;
+      $('#user-name').textContent = Store.profile.name; syncTheme();
       if (window.Push) Push.register(); // installable app + notifications (sw.js)
       render();
     } catch (e) { signInScreen('เชื่อมต่อฐานข้อมูลไม่ได้: ' + (e.message || e)); }
@@ -213,6 +221,7 @@
     const t = e.target.closest('[data-action]');
     if (t && t.dataset.action === 'toggle-nav') document.querySelector('.shell').classList.toggle('nav-open');
     if (t && t.dataset.action === 'bell') { e.stopPropagation(); $('#bell-box').hidden = !$('#bell-box').hidden; return; }
+    if (t && t.dataset.action === 'theme') { const d = document.documentElement.classList.toggle('dark'); ls.set('acad-theme', d ? 'dark' : 'light'); syncTheme(); return; }
     if (t && t.dataset.action === 'logout') { sb.auth.signOut().then(() => location.reload()); return; }
     if (!e.target.closest('.bell-wrap')) $('#bell-box').hidden = true;
   });
