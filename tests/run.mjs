@@ -56,7 +56,7 @@ t('summary: per aspect counts and broken totals, cancelled left out', () => {
   assert.equal(s.broken[0].rooms.join(), '247,246');
 });
 t('no browser pop-ups and no raw confirm/alert in js/', () => {
-  for (const f of ['app.js', 'supervise.js', 'timetable.js', 'push.js', 'substitute.js']) assert.ok(!/(^|[^.\w])(confirm|alert|prompt)\(/m.test(fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8')), f);
+  for (const f of ['app.js', 'supervise.js', 'timetable.js', 'push.js', 'substitute.js', 'home.js']) assert.ok(!/(^|[^.\w])(confirm|alert|prompt)\(/m.test(fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8')), f);
 });
 t('every css/js/img link of index.html carries the same ?v= stamp', () => {
   const v = [...fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8').matchAll(/(?:css|js|img)\/[\w.-]+\?v=(\w+)/g)].map((m) => m[1]);
@@ -95,5 +95,15 @@ t('จัดสอนแทน: per-teacher counts only assigned rows; printed d
   assert.deepEqual(JSON.parse(JSON.stringify(perTeacher(rows))), [{ name: 'ข', n: 2 }, { name: 'ก', n: 1 }]);
   const html = daySheet('2026-12-14', [{ period: 1, grade: 1, room: 2, subject: '<b>x</b>', orig_name: 'ค', status: 'none', note: '<i>' }], [{ period: 1, starts: '08:30:00', ends: '09:20:00' }]);
   assert.ok(!html.includes('<b>x</b>') && !html.includes('<i>') && html.includes('คาบ 1 (08:30–09:20)') && html.includes('ไม่จัดครูแทน'));
+});
+vm.runInContext(fs.readFileSync(new URL('../js/home.js', import.meta.url), 'utf8'), ctx);
+t('หน้าแรก: checks per week (Monday weeks, cancelled left out) and rooms done', () => {
+  const { weekCounts, roomsDone } = ctx.Home._test;
+  const c = [{ at_date: '2026-12-10', status: 'ok', room_code: 'A' }, { at_date: '2026-12-08', status: 'open', room_code: 'A' },
+    { at_date: '2026-12-07', status: 'cancelled', room_code: 'B' }, { at_date: '2026-12-06', status: 'fixed', room_code: 'C' }, { at_date: '2026-10-01', status: 'ok', room_code: 'D' }];
+  const w = JSON.parse(JSON.stringify(weekCounts(c, '2026-12-10')));
+  assert.equal(w.length, 8); assert.equal(w[7].from, '2026-12-07'); assert.equal(w[7].n, 2); assert.equal(w[6].n, 1);
+  assert.equal(w.reduce((a, x) => a + x.n, 0), 3);
+  assert.equal(roomsDone(c), 3);
 });
 console.log(`${n} pass`);

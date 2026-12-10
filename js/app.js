@@ -144,7 +144,7 @@
       if (path === 'tt') return TT.page(q);
       if (path === 'sub' || path === 'sub/mine') return SUB.page(q, path);
       if (path === 'admins') return Store.isAdmin() ? admins() : lock('ผู้ดูแลเว็บ', 'เฉพาะผู้ดูแล THK-Academic');
-      return SV.home();
+      return Home.render();
     } catch (e) { UI.toast(e.message, 'error'); }
   }
 

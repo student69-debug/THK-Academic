@@ -83,3 +83,47 @@
 .ss-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .ss-score{font:600 18px var(--font-display);color:var(--ink-700);min-width:52px;text-align:right}
 @media (max-width:640px){.ss-cand{flex-wrap:wrap}.ss-cand .btn{min-height:44px;flex:1 0 100%}}
+
+/* ---- glass look, maroon + gold (10 Dec 2026, owner chose "มรูน-ทอง" from the mockup) ---- */
+:root{--glass:rgba(255,255,255,.62);--rim:rgba(255,255,255,.85);--t1:#f3dad6;--t2:#e2eadc;--t3:#f4e6bd;--t4:#efd2c8}
+body{background:radial-gradient(at 8% 4%,#ecccc7 0,transparent 42%),radial-gradient(at 92% 8%,#f1e1ad 0,transparent 44%),radial-gradient(at 65% 100%,#d8e2ee 0,transparent 50%),#f3ede7;background-attachment:fixed;min-height:100vh}
+.card{background:var(--glass);border-color:var(--rim);border-radius:20px;box-shadow:0 10px 30px rgba(60,20,20,.07);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.card-head{border-bottom-color:rgba(42,26,26,.08)}
+.sidebar{background:rgba(255,255,255,.58);color:var(--ink-700);border-right:1px solid var(--rim);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.sidebar .brand{border-bottom:2px solid var(--gold-500)}
+.brand-text b{color:var(--navy-800)}.brand-text span,.nav-label,.sidebar-about{color:var(--ink-500)}
+.nav a{color:var(--ink-700);border-radius:14px;min-height:44px}
+.nav a:hover{background:rgba(122,28,28,.07);color:var(--navy-800)}
+.nav a.active{background:var(--navy-800);color:#fff}
+.nav a.active::before{display:none}
+.topbar{background:rgba(255,255,255,.82);border-bottom-color:var(--rim)}  /* no backdrop-filter here: it would trap the phone bell list (position:fixed) */
+@media (max-width:1080px){.sidebar{background:rgba(255,255,255,.96)}}
+@media print{body{background:#fff}.card{backdrop-filter:none;-webkit-backdrop-filter:none;background:#fff}}
+
+/* หน้าแรก */
+.hm-hello{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.hm-hello h2{margin:0;font:500 24px/1.3 var(--font-display);color:var(--ink-900);overflow-wrap:anywhere}
+.hm-hello .actions{display:flex;flex-wrap:wrap;gap:8px}
+.hm-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+@media (max-width:900px){.hm-kpis{grid-template-columns:1fr 1fr}}
+.kpi{display:flex;flex-direction:column;gap:4px;min-height:128px;box-sizing:border-box;padding:18px 20px;border-radius:20px;color:var(--ink-900);text-decoration:none;border:1px solid var(--rim);transition:transform .12s}
+.kpi:hover{transform:translateY(-2px)}
+.kpi.t1{background:var(--t1)}.kpi.t2{background:var(--t2)}.kpi.t3{background:var(--t3)}.kpi.t4{background:var(--t4)}
+.kpi-l{font:500 15px var(--font-display)}
+.kpi-v{font:600 38px/1.15 var(--font-display)}.kpi-v small{font-size:17px;font-weight:400;color:var(--ink-700)}
+.kpi-h{font-size:13px;color:var(--ink-700)}
+.hm-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;align-items:start}
+.hm-chart{padding:18px 20px;min-width:0}
+.hm-chart h3{margin:0 0 12px;font:500 17px var(--font-display);color:var(--ink-900)}
+.hm-gwrap{display:flex;flex-wrap:wrap;align-items:center;gap:18px}
+.hm-glines{line-height:1.8}
+.hm-bars{display:flex;align-items:flex-end;gap:8px;height:150px}
+.hm-bar{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
+.hm-bar i{display:block;width:100%;max-width:28px;min-height:2px;border-radius:8px 8px 3px 3px;background:var(--navy-800)}
+.hm-bar i.now{background:var(--gold-500)}
+.hm-bar .small{font-size:11px;white-space:nowrap}
+.hm-arow{display:grid;grid-template-columns:minmax(0,1fr) 28px;align-items:center;gap:4px 10px;font-size:13px;padding:5px 0}
+.hm-arow span{grid-column:1/-1;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;color:var(--ink-700)}.hm-arow b{text-align:right}
+.hm-track{height:12px;border-radius:6px;background:var(--ink-100)}
+.hm-track i{display:block;height:100%;border-radius:6px;background:var(--gold-500)}
+@media (max-width:640px){.hm-kpis{grid-template-columns:1fr 1fr;gap:10px}.kpi{min-height:112px;padding:14px}.kpi-v{font-size:30px}.hm-hello .actions .btn{min-height:44px}}
