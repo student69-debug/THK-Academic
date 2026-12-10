@@ -155,7 +155,7 @@
   function syncTheme() {
     const dark = document.documentElement.classList.contains('dark');
     document.querySelectorAll('.theme-btn').forEach((b) => { b.innerHTML = icon(dark ? 'sun' : 'moon'); b.setAttribute('aria-pressed', String(dark)); b.setAttribute('aria-label', dark ? 'โหมดสว่าง' : 'โหมดมืด'); });
-    const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dark ? '#150e0e' : '#7A1C1C';
+    const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dark ? '#11151c' : '#2c5a86';
     UI.refreshIcons();
   }
   function signInScreen(msg) {
