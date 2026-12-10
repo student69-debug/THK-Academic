@@ -175,3 +175,14 @@ html.dark .kpi-v small,html.dark .kpi-h{color:var(--ink-500)}
 html.dark .sv-preview,html.dark .rp-preview,html.dark .svq,html.dark .sign-pad{color-scheme:light}
 html.dark .sv-preview .svq,html.dark .rp-preview{background:#fff;color:#000}
 }
+
+/* sign-in buttons in the site's colours (10 Dec 2026): maroon with a warm shadow; Google = light button with a gold hover */
+.auth-form .btn.primary{background:linear-gradient(90deg,var(--navy-800),#9a2b2b);box-shadow:0 8px 20px rgba(122,28,28,.25)}
+.auth-form .btn.auth-google{background:#fff;color:var(--ink-900);border:1px solid rgba(122,28,28,.2);box-shadow:0 2px 8px rgba(60,20,20,.06)}
+.auth-form .btn.auth-google:hover{background:var(--gold-100);border-color:var(--gold-500)}
+.auth-google .g{box-shadow:0 0 0 1px rgba(0,0,0,.06)}
+@media screen{
+html.dark .auth-form .btn.auth-google{background:var(--surf2);color:var(--ink-900);border-color:var(--ink-300)}
+html.dark .auth-form .btn.auth-google:hover{background:#3a2a22;border-color:var(--gold-500)}
+html.dark .auth-form .btn.primary{box-shadow:0 8px 20px rgba(0,0,0,.35)}
+}
