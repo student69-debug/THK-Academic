@@ -193,3 +193,25 @@ html.dark .auth-form .btn.primary{box-shadow:0 8px 20px rgba(0,0,0,.35)}
   .sidebar{margin:16px 0 16px 16px;top:16px;height:calc(100vh - 32px);border:1px solid var(--rim);border-radius:22px;box-shadow:0 10px 30px rgba(30,50,80,.08)}
   .topbar{margin:16px 28px 0;top:16px;border:1px solid var(--rim);border-radius:22px;box-shadow:0 10px 30px rgba(30,50,80,.06)}
 }
+
+/* ---------- ui-ux-pro-max pass (11 Dec 2026, owner: "เปลี่ยนเป็น ui-ux-pro-max"): the skill's design system ("App Shell", dark OLED,
+   Fira fonts) has no Thai glyphs, so the pastel glass colours + Kanit / Sarabun stay; its usability rules are applied here:
+   body 16 px, muted text ≥ 4.5:1, visible focus outline, cursor + 180 ms hover feedback on clickable things, reduced motion. ---------- */
+:root{--ink-400:#64707E;--dur:180ms}
+body{font-size:16px}
+:focus-visible{outline:2px solid var(--navy-600);outline-offset:2px;box-shadow:none}
+html.dark :focus-visible{outline-color:#8fc1ee}
+.input:focus-visible,.select:focus-visible,.textarea:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+[data-action],[data-href],summary,[role=button],label:has(>input[type=checkbox]),label:has(>input[type=radio]){cursor:pointer}
+.nav a{transition:background var(--dur) var(--ease-out),color var(--dur)}
+.btn,.icon-btn,.chip,.sv-chip,.tabs button{transition:background var(--dur) var(--ease-out),border-color var(--dur),color var(--dur),box-shadow var(--dur)}
+.btn.primary:hover,.btn.accent:hover{box-shadow:0 4px 12px rgba(27,58,87,.2)}
+.sv-chip:hover,.chip:hover{border-color:var(--navy-300)}
+.kpi{transition:transform var(--dur) var(--ease-out),box-shadow var(--dur)}
+.kpi:hover{box-shadow:0 8px 20px rgba(27,58,87,.1)}
+a.stat.link{transition:box-shadow var(--dur),transform var(--dur)}
+a.stat.link:hover{transform:translateY(-2px)}
+.input,.select,.textarea{transition:border-color var(--dur),box-shadow var(--dur)}
+.input:hover:not(:focus):not(:disabled),.select:hover:not(:focus):not(:disabled),.textarea:hover:not(:focus):not(:disabled){border-color:var(--navy-300)}
+.tabs button.on,.card-head h3{font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}.kpi:hover,a.stat.link:hover{transform:none}}
