@@ -42,8 +42,11 @@
       this.recent = data || [];
     },
     async loadNotices() {
-      const { data } = await sb.from('notices').select('id,title,body,url,at,read_at').or('tag.like.sv-%,tag.like.sub-%').order('at', { ascending: false }).limit(30);
+      const [{ data }, mk] = await Promise.all([sb.from('notices').select('id,title,body,url,at,read_at').or('tag.like.sv-%,tag.like.sub-%').order('at', { ascending: false }).limit(30), sb.rpc('acad_bell_marks')]);
       this.notices = data || [];
+      // marks kept per person in the DB (every device); a missing function leaves the per-device marks
+      this.bellSync = !mk.error;
+      if (this.bellSync && mk.data && typeof mk.data === 'object' && Object.keys(mk.data).length) ls.set('acad-bell:' + this.profile.id, JSON.stringify(mk.data));
     },
     // today's substitute items (bell: mine today; arrangers: still waiting)
     async loadSubs() {
@@ -113,6 +116,9 @@
     if (newest && (!m.at || newest > m.at)) m.at = newest;
     if (clear) m.cleared = newest || new Date().toISOString();
     ls.set(bellKey(), JSON.stringify(m));
+    if (!Store.bellSync) return;
+    sb.rpc('acad_bell_mark', { p: m }).then(() => {}, () => {});
+    if (clear && newest) sb.rpc('acad_bell_clear', { p_before: newest }).then(({ error }) => { if (!error) Store.notices = Store.notices.filter((n) => n.at > newest); }, () => {});
   }
   function bell() {
     const box = $('#bell-box'), m = bellMarks(), seen = m.seen || {};
@@ -264,7 +270,7 @@
   // problems from other people: re-read every 60 s while the tab is shown; redraw only the home page / bell, never a form being filled
   setInterval(async () => {
     if (document.hidden || !Store.profile) return;
-    const sig = () => JSON.stringify([Store.recent.map((c) => [c.id, c.status]), Store.notices.map((n) => n.id), Store.subsToday.map((r) => [r.id, r.status, r.sub_user])]), before = sig();
+    const sig = () => JSON.stringify([Store.recent.map((c) => [c.id, c.status]), Store.notices.map((n) => n.id), Store.subsToday.map((r) => [r.id, r.status, r.sub_user]), ls.get(bellKey())]), before = sig();
     try { await Promise.all([Store.loadRecent(), Store.loadNotices(), Store.loadSubs()]); } catch (e) { return; }
     if (sig() === before) return;
     if (!route.split('?')[0] && !$('#dialog-root').innerHTML) render(); else bell();

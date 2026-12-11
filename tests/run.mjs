@@ -69,6 +69,7 @@ t('bell: opening marks lines seen, a line counts again only when it grows, clear
   assert.ok(app.includes("'acad-bell:'") && app.includes('Math.max(0, lines[k] - (seen[k] || 0))'));
   assert.ok(app.includes('data-bell-clear') && /\[data-bell-clear\]'\)\) \{ e\.stopPropagation\(\); bellSeen\(true\)/.test(app));
   assert.ok(app.indexOf("closest('[data-bell-clear]')") < app.indexOf("closest('.bell-wrap')"), 'clear handled before the outside closer');
+  assert.ok(app.includes("sb.rpc('acad_bell_marks')") && app.includes("sb.rpc('acad_bell_mark'") && app.includes("sb.rpc('acad_bell_clear'") && app.includes('if (!Store.bellSync) return;'), 'every device via the DB, per device when the function is missing');
 });
 t('every css/js/img link of index.html carries the same ?v= stamp', () => {
   const v = [...fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8').matchAll(/(?:css|js|img)\/[\w.-]+\?v=(\w+)/g)].map((m) => m[1]);
