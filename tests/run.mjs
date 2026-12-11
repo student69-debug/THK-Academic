@@ -93,6 +93,7 @@ t('จัดสอนแทน: candidate tags follow the sample wording, busy s
   const f = tagsOf({ busy: '', daily: 1, total: 0, same_dept: true }).map((x) => x.text);
   assert.deepEqual(f, ['ครูว่างคาบนี้', 'ชั่วโมงสอนน้อย (1 คาบ/วัน)', 'กลุ่มสาระเดียวกัน', 'ยังไม่เคยสอนแทน']);
   assert.deepEqual(tagsOf({ busy: '', daily: 4, total: 3, same_dept: false }).map((x) => x.text), ['ครูว่างคาบนี้', 'สอนวันนี้ 4 คาบ', 'สอนแทนสะสม 3 คาบ']);
+  assert.deepEqual(tagsOf({ busy: '', daily: 0, total: 0, same_dept: true, tt: false }).map((x) => x.text), ['ยังไม่มีตารางสอนในระบบ · ตรวจเองว่าว่าง', 'กลุ่มสาระเดียวกัน', 'ยังไม่เคยสอนแทน'], 'no timetable: never shown as free');
   assert.deepEqual(tagsOf({ busy: 'class', daily: 5, total: 0 }).map((x) => x.text), ['ติดสอนตามตารางคาบนี้']);
 });
 t('จัดสอนแทน: per-teacher counts only assigned rows; printed day sheet escapes text', () => {

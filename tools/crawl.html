@@ -29,8 +29,8 @@
   T.tt_periods = [0, 1, 2, 3, 4, 5, 6].map((p) => ({ year: 2569, term: 2, period: p, starts: '08:' + (10 + p * 5) + ':00', ends: '09:' + (10 + p * 5) + ':00' }));
   T.ss_roles = [{ user_id: 'u1' }];
   const SSR = { ss_list: ssRows, ss_leave_list: [{ id: 'l1', user_id: 'u2', name: long, kind: 'sick', from_date: today, to_date: today, note: 'ไข้หวัดใหญ่ แพทย์ให้พักสามวัน', status: 'active', items: 6, waiting: 3 }],
-    ss_people: [{ id: 'u1', name: 'ผู้ดูแลตัวอย่าง', dept: null, arranger: false, acad: true }, { id: 'u2', name: long, dept: 'คณิตศาสตร์', arranger: true, acad: false }],
-    ss_candidates: [{ user_id: 'u3', name: long, dept: 'คณิตศาสตร์', busy: '', daily: 1, total: 0, same_dept: true, score: 100 }, { user_id: 'u4', name: 'ครูไม่ว่าง', dept: null, busy: 'class', daily: 5, total: 2, same_dept: false, score: 10 }] };
+    ss_people: [{ id: 'u1', name: 'ผู้ดูแลตัวอย่าง', dept: null, arranger: false, acad: true, tt: false }, { id: 'u2', name: long, dept: 'คณิตศาสตร์', arranger: true, acad: false }],
+    ss_candidates: [{ user_id: 'u3', name: long, dept: 'คณิตศาสตร์', busy: '', daily: 1, total: 0, same_dept: true, score: 100 }, { user_id: 'u4', name: 'ครูไม่ว่าง', dept: null, busy: 'class', daily: 5, total: 2, same_dept: false, score: 10 }, { user_id: 'u5', name: 'ครูยังไม่มีตารางสอน', dept: 'คณิตศาสตร์', busy: '', daily: 0, total: 0, same_dept: true, score: 100, tt: false }] };
   const img = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#c9a227"/></svg>');
   const q = (t) => { const rows = T[t] || [], b = { _one: false }; ['select', 'eq', 'or', 'order', 'limit', 'like', 'range', 'not', 'in'].forEach((m) => { b[m] = (...a) => { if (m === 'eq' && t === 'sv_room_checks' && a[0] === 'id') b._id = a[1]; return b; }; });
     b.maybeSingle = () => { b._one = true; return b; };

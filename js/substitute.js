@@ -29,6 +29,8 @@
   function tagsOf(c) {
     if (c.busy) return [{ busy: 'leave', t: 'ลางาน/ไปราชการวันนี้' }, { busy: 'class', t: 'ติดสอนตามตารางคาบนี้' }, { busy: 'sub', t: 'ติดสอนแทนรายการอื่นคาบนี้' }]
       .filter((x) => x.busy === c.busy).map((x) => ({ text: x.t, tone: 'b-danger' }));
+    if (c.tt === false) return [{ text: 'ยังไม่มีตารางสอนในระบบ · ตรวจเองว่าว่าง', tone: 'b-warning' }, ...(c.same_dept ? [{ text: 'กลุ่มสาระเดียวกัน', tone: 'b-purple' }] : []),
+      c.total ? { text: `สอนแทนสะสม ${c.total} คาบ`, tone: 'b-neutral' } : { text: 'ยังไม่เคยสอนแทน', tone: 'b-info' }];
     const out = [{ text: 'ครูว่างคาบนี้', tone: 'b-success' }];
     out.push(c.daily <= 2 ? { text: `ชั่วโมงสอนน้อย (${c.daily} คาบ/วัน)`, tone: 'b-info' } : { text: `สอนวันนี้ ${c.daily} คาบ`, tone: 'b-neutral' });
     if (c.same_dept) out.push({ text: 'กลุ่มสาระเดียวกัน', tone: 'b-purple' });
@@ -150,7 +152,7 @@
     // owner (11 Dec 2026): pick the กลุ่มสาระ first, then the teacher list shows only that group
     const cnt = {}; teachers.forEach((p) => { cnt[p.dept || ''] = (cnt[p.dept || ''] || 0) + 1; });
     const depts = [...DEPTS.filter((x) => cnt[x]), ...Object.keys(cnt).filter((x) => x && !DEPTS.includes(x)), ...(cnt[''] ? [''] : [])].map((k) => [k, cnt[k]]);
-    const teacherOpts = (dept) => `<option value="">— เลือกครู —</option>${teachers.filter((p) => dept === '*' || (p.dept || '') === dept).map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}`;
+    const teacherOpts = (dept) => `<option value="">— เลือกครู —</option>${teachers.filter((p) => dept === '*' || (p.dept || '') === dept).map((p) => `<option value="${esc(p.id)}">${esc(p.name)}${p.tt === false ? ' (ยังไม่มีตารางสอน)' : ''}</option>`).join('')}`;
     UI.dialog({ title: l ? 'แก้ไขการลา · ' + l.name : 'บันทึกการลา / ไปราชการ', submitLabel: 'บันทึกและสร้างรายการสอนแทน',
       body: `<div class="form-grid">
         ${l ? '' : `<div class="field" style="grid-column:1/-1"><label for="ss-dept">กลุ่มสาระ</label><select class="input" id="ss-dept"><option value="*">ทุกกลุ่มสาระ (${teachers.length} คน)</option>${depts.map(([k, n]) => `<option value="${esc(k)}">${esc(k || 'ยังไม่ระบุกลุ่มสาระ')} (${n} คน)</option>`).join('')}</select></div>`}
@@ -160,11 +162,12 @@
         <div class="field"><label>วันที่เริ่มต้น *</label><input class="input" type="date" name="from_date" required min="${addDays(today(), -7)}" max="${addDays(today(), 60)}" value="${esc(l ? l.from_date : d || today())}"></div>
         <div class="field"><label>วันที่สิ้นสุด *</label><input class="input" type="date" name="to_date" required min="${addDays(today(), -7)}" max="${addDays(today(), 60)}" value="${esc(l ? l.to_date : d || today())}"></div>
         <div class="field" style="grid-column:1/-1"><label>เหตุผล / หมายเหตุ</label><textarea class="input" name="note" maxlength="300" rows="2">${esc(l && l.note || '')}</textarea></div></div>
-        <div class="muted small">ระบบสร้างรายการสอนแทนจากตารางสอนของครูคนนี้ (เฉพาะวันจันทร์–ศุกร์) · รายชื่อมีเฉพาะครูที่จับคู่ชื่อในตารางสอนแล้ว</div>`,
+        <div class="muted small">ระบบสร้างรายการสอนแทนจากตารางสอนของครูคนนี้ (เฉพาะวันจันทร์–ศุกร์) · ครูที่มีวงเล็บ "ยังไม่มีตารางสอน" ต้องจับคู่ชื่อที่ ตารางสอน → จับคู่ชื่อครู ก่อน ระบบจึงสร้างคาบให้ได้</div>`,
       onSubmit: async (v) => {
         if (v.to_date < v.from_date) throw new Error('วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่มต้น');
         const r = await Store.rpc('ss_leave_save', { p: { ...v, id: l ? l.id : null, user_id: l ? l.user_id : v.user_id } });
-        UI.toast(`มีคาบที่ต้องจัดสอนแทน ${r.items} คาบ`, 'success');
+        if (r.items) UI.toast(`มีคาบที่ต้องจัดสอนแทน ${r.items} คาบ`, 'success');
+        else UI.toast('บันทึกการลาแล้ว แต่ไม่มีคาบที่ต้องจัดสอนแทน (ครูคนนี้ยังไม่มีตารางสอนในระบบ หรือไม่มีคาบในวันที่เลือก)', 'info');
         App.go(`#/sub?d=${v.from_date}`); App.render();
       } });
     const dsel = document.getElementById('ss-dept');
@@ -223,10 +226,10 @@
   /* ---------- settings ---------- */
   async function settings() {
     const ppl = await loadPeople(true), admin = Store.isAdmin();
-    out('settings', `<div class="card"><div class="card-body"><div class="notice info">${icon('info', 'i16')}<div>กลุ่มสาระใช้ให้คะแนน "กลุ่มสาระเดียวกัน" (+10) ตอนเรียงรายชื่อครูแทน · ${admin ? 'ติ๊ก "ผู้จัดสอนแทน" ให้ครูที่บันทึกการลาและจัดครูแทนได้' : 'ผู้ดูแล THK-Academic เป็นคนให้สิทธิ์ผู้จัดสอนแทน'}</div></div>
+    out('settings', `<div class="card"><div class="card-body"><div class="notice info">${icon('info', 'i16')}<div>กลุ่มสาระใช้ให้คะแนน "กลุ่มสาระเดียวกัน" (+10) ตอนเรียงรายชื่อครูแทน · ครูที่มีป้าย "ยังไม่มีตารางสอน" เลือกเป็นครูแทนได้ด้วยมือ แต่ปุ่มจัดอัตโนมัติจะไม่เลือก ให้จับคู่ชื่อที่ ตารางสอน → จับคู่ชื่อครู · ${admin ? 'ติ๊ก "ผู้จัดสอนแทน" ให้ครูที่บันทึกการลาและจัดครูแทนได้' : 'ผู้ดูแล THK-Academic เป็นคนให้สิทธิ์ผู้จัดสอนแทน'}</div></div>
       <div class="toolbar"><div class="field grow"><label>ค้นหา</label><input class="input" id="st-f" placeholder="ชื่อครู"></div></div>
       <div class="tbl-wrap"><table class="tbl" id="st-t"><thead><tr><th>ชื่อ</th><th>กลุ่มสาระ</th><th>ผู้จัดสอนแทน</th></tr></thead><tbody>
-      ${ppl.map((p) => `<tr data-s="${esc(String(p.name || '').toLowerCase())}"><td>${esc(p.name)}</td>
+      ${ppl.map((p) => `<tr data-s="${esc(String(p.name || '').toLowerCase())}"><td>${esc(p.name)}${p.tt === false ? ' <span class="badge b-warning">ยังไม่มีตารางสอน</span>' : ''}</td>
         <td><select class="input" data-dept="${esc(p.id)}" aria-label="กลุ่มสาระของ ${esc(p.name)}"><option value="">— ไม่ระบุ —</option>${DEPTS.map((x) => `<option ${x === p.dept ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></td>
         <td>${p.acad ? '<span class="badge b-info">ผู้ดูแลเว็บ</span>' : `<label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" data-role="${esc(p.id)}" ${p.arranger ? 'checked' : ''} ${admin ? '' : 'disabled'}> ผู้จัดสอนแทน</label>`}</td></tr>`).join('')}</tbody></table></div></div></div>`);
     $('#st-f').addEventListener('input', (e) => { const s = e.target.value.trim().toLowerCase(); $('#st-t').querySelectorAll('tbody tr').forEach((tr) => tr.classList.toggle('pg-hide', !!s && !tr.dataset.s.includes(s))); });
