@@ -85,21 +85,12 @@
 .ss-score{font:600 18px var(--font-display);color:var(--ink-700);min-width:52px;text-align:right}
 @media (max-width:640px){.ss-cand{flex-wrap:wrap}.ss-cand .btn{min-height:44px;flex:1 0 100%}}
 
-/* ---- glass look (10 Dec 2026: first maroon-gold, then the owner asked for the mockup's pastel colours and template) ---- */
-:root{--glass:rgba(255,255,255,.62);--rim:rgba(255,255,255,.85);--t1:#d4e7f7;--t2:#d3eee1;--t3:#f5ecc0;--t4:#f8d9d1}
-body{background:radial-gradient(at 8% 4%,#bcd9f2 0,transparent 42%),radial-gradient(at 92% 8%,#bfe6d6 0,transparent 44%),radial-gradient(at 65% 100%,#f6cfc7 0,transparent 50%),#e7edf1;background-attachment:fixed;min-height:100vh}
-.card{background:var(--glass);border-color:var(--rim);border-radius:20px;box-shadow:0 10px 30px rgba(30,50,80,.07);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-.card-head{border-bottom-color:rgba(27,35,48,.08)}
-.sidebar{background:rgba(255,255,255,.58);color:var(--ink-700);border-right:1px solid var(--rim);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
-.sidebar .brand{border-bottom:1px solid rgba(27,35,48,.08)}
-.brand-text b{color:var(--navy-800)}.brand-text span,.nav-label,.sidebar-about{color:var(--ink-500)}
-.nav a{color:var(--ink-700);border-radius:14px;min-height:44px}
-.nav a:hover{background:rgba(44,90,134,.08);color:var(--navy-800)}
-.nav a.active{background:var(--navy-800);color:#fff}
-.nav a.active::before{display:none}
-.topbar{background:rgba(255,255,255,.82);border-bottom-color:var(--rim)}  /* no backdrop-filter here: it would trap the phone bell list (position:fixed) */
-@media (max-width:1080px){.sidebar{background:rgba(255,255,255,.96)}}
-@media print{body{background:#fff}.card{backdrop-filter:none;-webkit-backdrop-filter:none;background:#fff}}
+/* ---- Student Life layout in this site's colours (11 Dec 2026, owner: "ทำหน้า ui ให้เหมือน student life ซิ แต่ยังคงสีเว็บนี้นะ"):
+   solid blue side menu with a coral bar on the active item, white top bar, white cards on a light canvas (Student Life's styles.css does the rest).
+   Replaces the glass / floating template of 10 Dec. ---- */
+:root{--t1:#d4e7f7;--t2:#d3eee1;--t3:#f5ecc0;--t4:#f8d9d1;--rim:rgba(27,58,87,.08)}
+body{background:#f3f6f9}
+@media print{body{background:#fff}}
 
 /* หน้าแรก */
 .hm-hello{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
@@ -107,7 +98,7 @@ body{background:radial-gradient(at 8% 4%,#bcd9f2 0,transparent 42%),radial-gradi
 .hm-hello .actions{display:flex;flex-wrap:wrap;gap:8px}
 .hm-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 @media (max-width:900px){.hm-kpis{grid-template-columns:1fr 1fr}}
-.kpi{display:flex;flex-direction:column;gap:4px;min-height:128px;box-sizing:border-box;padding:18px 20px;border-radius:20px;color:var(--ink-900);text-decoration:none;border:1px solid var(--rim);transition:transform .12s}
+.kpi{display:flex;flex-direction:column;gap:4px;min-height:128px;box-sizing:border-box;padding:18px 20px;border-radius:var(--radius-lg);color:var(--ink-900);text-decoration:none;border:1px solid var(--rim);transition:transform .12s}
 .kpi:hover{transform:translateY(-2px)}
 .kpi.t1{background:var(--t1)}.kpi.t2{background:var(--t2)}.kpi.t3{background:var(--t3)}.kpi.t4{background:var(--t4)}
 .kpi-l{font:500 15px var(--font-display)}
@@ -131,7 +122,6 @@ body{background:radial-gradient(at 8% 4%,#bcd9f2 0,transparent 42%),radial-gradi
 
 /* sign-in: the same soft background as the site */
 .gate{background:transparent}
-.gate .card{background:rgba(255,255,255,.78)}
 .gate-logo{display:block;margin:auto;width:220px;max-width:70%;height:auto;border-radius:16px;background:#fff;padding:6px;box-shadow:0 6px 20px rgba(30,50,80,.12)}
 .theme-btn{flex:none}
 .topbar>.bell-wrap{margin-left:0}
@@ -146,14 +136,13 @@ html.dark{color-scheme:dark;
   --glass:rgba(30,36,48,.66);--rim:rgba(255,255,255,.1);--surf:#1e2430;--surf2:#283040;
   --t1:rgba(110,165,225,.22);--t2:rgba(90,190,150,.2);--t3:rgba(225,200,90,.2);--t4:rgba(230,130,110,.22);
   --shadow-1:0 1px 3px rgba(0,0,0,.4)}
-html.dark body{background:radial-gradient(at 8% 4%,rgba(80,130,190,.35) 0,transparent 42%),radial-gradient(at 92% 8%,rgba(70,160,130,.28) 0,transparent 44%),radial-gradient(at 65% 100%,rgba(200,110,95,.25) 0,transparent 50%),#11151c;background-attachment:fixed;color:var(--ink-700)}
-html.dark .card{box-shadow:0 10px 30px rgba(0,0,0,.35)}
-html.dark .gate .card{background:rgba(30,36,48,.85)}
-html.dark .sidebar{background:rgba(24,29,39,.72)}
-html.dark .topbar{background:rgba(20,25,34,.86)}
-@media (max-width:1080px){html.dark .sidebar{background:#171c25}}
-html.dark .brand-text b,html.dark .tabs a.on,html.dark .tabs button.on,html.dark .login-tabs button.on,html.dark .seg button.on{color:#8fc1ee}
-html.dark .nav a:hover{background:rgba(255,255,255,.06);color:#fff}
+html.dark body{background:#11151c;color:var(--ink-700)}
+html.dark .card{background:var(--surf);border-color:var(--ink-200);box-shadow:none}
+
+html.dark .sidebar{background:#171c25}
+html.dark .nav a{color:#c9d4e2}html.dark .nav a:hover,html.dark .nav a.active{color:#fff}html.dark .nav-label,html.dark .brand-text span,html.dark .sidebar-about{color:#8f9bb0}
+html.dark .topbar{background:var(--surf);border-bottom-color:var(--ink-200)}
+html.dark .tabs a.on,html.dark .tabs button.on,html.dark .login-tabs button.on,html.dark .seg button.on{color:#8fc1ee}
 html.dark .dialog,html.dark .toast,html.dark .bell-box,html.dark .cf,html.dark .qs-box,html.dark .fb-hint{background:var(--surf);color:var(--ink-700)}
 html.dark .input,html.dark .select,html.dark .textarea,html.dark .user-chip select,html.dark .btn:not(.primary):not(.accent):not(.green):not(.blue):not(.amber):not(.auth-google),html.dark .chip:not(.on),html.dark .sv-chip:not(.on),html.dark .dc-cell,html.dark .tel-link,html.dark .chip-check,html.dark .help-answer,html.dark .cv-card,html.dark .lf-tile,html.dark .stu-card,html.dark .login-tabs button.on,html.dark .seg button.on{background:var(--surf2);color:var(--ink-900);border-color:var(--ink-300)}
 html.dark .btn.danger{color:#f3a1a1}
@@ -188,11 +177,7 @@ html.dark .auth-form .btn.auth-google:hover{background:#2c3446;border-color:var(
 html.dark .auth-form .btn.primary{box-shadow:0 8px 20px rgba(0,0,0,.35)}
 }
 
-/* the mockup's template on computers: menu and top bar float as rounded glass cards */
-@media (min-width:1081px){
-  .sidebar{margin:16px 0 16px 16px;top:16px;height:calc(100vh - 32px);border:1px solid var(--rim);border-radius:22px;box-shadow:0 10px 30px rgba(30,50,80,.08)}
-  .topbar{margin:16px 28px 0;top:16px;border:1px solid var(--rim);border-radius:22px;box-shadow:0 10px 30px rgba(30,50,80,.06)}
-}
+
 
 /* ---------- ui-ux-pro-max pass (11 Dec 2026, owner: "เปลี่ยนเป็น ui-ux-pro-max"): the skill's design system ("App Shell", dark OLED,
    Fira fonts) has no Thai glyphs, so the pastel glass colours + Kanit / Sarabun stay; its usability rules are applied here:
