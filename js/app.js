@@ -82,7 +82,7 @@
     const is = (p) => route === p || route.startsWith(p + '?');
     const a = (href, ic, label) => `<a href="#/${href}" class="${is(href) ? 'active' : ''}">${icon(ic)}<span>${esc(label)}</span></a>`;
     $('#nav').innerHTML = a('', 'layout-dashboard', 'หน้าแรก')
-      + `<div class="nav-label">นิเทศภายในสถานศึกษา</div>${Store.canWrite() ? a('sv/new', 'clipboard-check', 'นิเทศห้องเรียน') : ''}${a('sv/results', 'chart-column', 'ผลการนิเทศ')}`
+      + `<div class="nav-label">นิเทศภายในสถานศึกษา</div>${Store.canWrite() ? a('sv/new', 'clipboard-check', 'นิเทศบรรยากาศห้องเรียน') : ''}${a('sv/results', 'chart-column', 'ผลการนิเทศ')}`
       + `<div class="nav-label">ตารางสอน</div>${a('tt', 'calendar-days', 'ตารางสอน')}${a('sub', 'user-round-check', 'จัดสอนแทน')}${a('sub/mine', 'calendar-check', 'สอนแทนของฉัน')}`
       + (Store.isAdmin() ? `<div class="nav-label">ระบบ</div>${a('sv/settings', 'settings', 'ตั้งค่านิเทศ')}${a('admins', 'shield-check', 'ผู้ดูแลเว็บ')}` : '');
     // phone / tablet bottom bar (Student Life's tab bar): home · supervision · round menu button · bell · my substitute periods
@@ -145,7 +145,7 @@
     route = h;
     $('#bell-box').hidden = true;
     try {
-      if (path === 'sv/new') return Store.canWrite() ? SV.form() : lock('นิเทศห้องเรียน', 'ผู้บริหารดูผลได้อย่างเดียว (ผู้ดูแลให้สิทธิ์ "ผู้บริหาร (นิเทศ)" ได้)');
+      if (path === 'sv/new') return Store.canWrite() ? SV.form() : lock('นิเทศบรรยากาศห้องเรียน', 'ผู้บริหารดูผลได้อย่างเดียว (ผู้ดูแลให้สิทธิ์ "ผู้บริหาร (นิเทศ)" ได้)');
       if (path === 'sv/results') return SV.results(q);
       if (path === 'sv/settings') return Store.isAdmin() ? SV.settings(q) : lock('ตั้งค่านิเทศ', 'เฉพาะผู้ดูแล THK-Academic');
       if (path.startsWith('sv/')) return SV.detail(path.slice(3));

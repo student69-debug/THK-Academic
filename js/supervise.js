@@ -66,7 +66,7 @@
     const table = (l, empty) => (l.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>วันที่</th><th>ห้อง</th><th>ผู้นิเทศ</th><th>สถานะ</th><th></th></tr></thead><tbody>${l.map(row).join('')}</tbody></table></div>` : UI.empty(empty, 'inbox'));
     return `<div class="notice ${open ? 'info' : 'warn'}">${icon('calendar', 'i16')}<div>นิเทศบรรยากาศห้องเรียน ภาคเรียน ${esc(st ? st.term : '-')} · ${open ? 'เปิดอยู่' : 'ยังไม่เปิด / ปิดแล้ว'} (${st ? fmtDate(st.open_from) + ' – ' + fmtDate(st.open_to) : '-'})</div></div>
       ${S.myHomes.length ? `<div class="card"><div class="card-head"><h3>${icon('bell-ring')} ห้องประจำของฉันที่พบเรื่องต้องปรับปรุง</h3></div><div class="card-body">${table(wait, 'ไม่มีเรื่องที่รอแก้ไข')}</div></div>` : ''}
-      <div class="card"><div class="card-head"><h3>${icon('history')} ที่ฉันนิเทศล่าสุด</h3></div><div class="card-body">${table(mine.slice(0, 30), 'ยังไม่ได้นิเทศ · กด "นิเทศห้องเรียน" เพื่อเริ่ม')}</div></div>`;
+      <div class="card"><div class="card-head"><h3>${icon('history')} ที่ฉันนิเทศล่าสุด</h3></div><div class="card-body">${table(mine.slice(0, 30), 'ยังไม่ได้นิเทศ · กด "นิเทศบรรยากาศห้องเรียน" เพื่อเริ่ม')}</div></div>`;
   }
   // checks of one term, shared with the results page (same cache, dropped after any change)
   async function termList(term) {
@@ -77,13 +77,13 @@
   /* ---------- form ---------- */
   function form() {
     const S = Store, st = S.settings;
-    if (!st) return App.setPage('นิเทศห้องเรียน', `<div class="card"><div class="card-body">${UI.empty('ผู้ดูแลยังไม่ได้ตั้งค่าแบบนิเทศ', 'settings')}</div></div>`);
+    if (!st) return App.setPage('นิเทศบรรยากาศห้องเรียน', `<div class="card"><div class="card-body">${UI.empty('ผู้ดูแลยังไม่ได้ตั้งค่าแบบนิเทศ', 'settings')}</div></div>`);
     const id = crypto.randomUUID(), F = st.form, picks = {}, adv = new Set();
     let photos = [];
     const t = today(), now = new Date(Date.now() + 7 * 36e5).toISOString().slice(11, 16), pos = S.ls.get('sv-pos') || '';
     const open = t >= st.open_from && t <= st.open_to;
     const active = S.rooms.filter((r) => r.active);
-    App.setPage('นิเทศห้องเรียน', `<form class="card" id="sv-form" novalidate><div class="card-body">
+    App.setPage('นิเทศบรรยากาศห้องเรียน', `<form class="card" id="sv-form" novalidate><div class="card-body">
       ${open ? '' : `<div class="notice warn" style="margin-bottom:12px">${icon('calendar-x', 'i16')}<div>ยังไม่เปิด / ปิดการนิเทศแล้ว (${fmtDate(st.open_from)} – ${fmtDate(st.open_to)})${S.isAdmin() ? ' · ผู้ดูแลบันทึกนอกช่วงได้' : ' · บันทึกไม่ได้'}</div></div>`}
       <div class="form-grid">
         <div class="field full"><label>ห้องที่นิเทศ <span class="req">*</span></label><input class="input" id="sv-room" list="sv-rooms" autocomplete="off" placeholder="พิมพ์เลขห้อง หรือ ม.1/1" required>
@@ -372,7 +372,7 @@
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{ 'ไม่มีรายการ': '' }]), 'รายการ');
         const sum = sm.aspects.map((a) => ({ 'หัวข้อ': a.title, 'ปกติ (ครั้ง)': a.ok, 'พบปัญหา (ครั้ง)': a.bad })).concat([{}], sm.broken.map((x) => ({ 'หัวข้อ': x.label, 'ปกติ (ครั้ง)': `${x.total} ${x.unit}`, 'พบปัญหา (ครั้ง)': 'ห้อง ' + x.rooms.join(', ') })));
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sum), 'สรุป');
-        XLSX.writeFile(wb, `ผลนิเทศห้องเรียน_${term.replace('/', '-')}.xlsx`);
+        XLSX.writeFile(wb, `ผลนิเทศบรรยากาศห้องเรียน_${term.replace('/', '-')}.xlsx`);
       } catch (err) { UI.toast('ส่งออกไม่สำเร็จ: ' + err.message, 'error'); } finally { b.disabled = false; }
     });
   }
