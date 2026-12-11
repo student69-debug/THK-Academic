@@ -22,7 +22,7 @@
   const checks = [ck('c1', '247', ['1/1', '4/1'], 'open', items, 'u1'), ck('c2', '246', ['1/2', '4/2'], 'fixed', items, 'u2'), ck('c3', '358', [], 'ok', okItems, 'u1')];
   const rooms = ['247', '246', '245', '358', 'สนาม5.2', 'ฝึกงาน5'].map((c, i) => ({ code: c, building: i < 3 ? 'อาคาร 2' : i === 3 ? 'อาคาร 3' : 'สนาม', name: i === 3 ? 'STEAM' : null, homes: i < 3 ? [`1/${i + 1}`, `4/${i + 1}`] : [], active: true }));
   const T = { profiles: [{ id: 'u1', name: 'ผู้ดูแลตัวอย่าง', email: 'admin@example.invalid', role: 'teacher', app_access: { acad_admin: true } }], sv_roles: [], sv_settings: [{ id: 1, open_from: today, open_to: '2027-05-15', term: '2/2569', form, advice, positions }],
-    sv_rooms: rooms, teacher_rooms: [{ grade: 1, room: 1 }], sv_room_checks: checks, notices: [{ id: 'n1', title: 'นิเทศห้องเรียน: พบเรื่องที่ต้องปรับปรุง', body: 'ห้อง 247', url: '#/sv/c1', at: new Date().toISOString() }] };
+    sv_rooms: rooms, teacher_rooms: [{ grade: 1, room: 1 }], sv_room_checks: checks, notices: [{ id: 'n1', title: 'นิเทศบรรยากาศห้องเรียน: พบเรื่องที่ต้องปรับปรุง', body: 'ห้อง 247', url: '#/sv/c1', at: new Date().toISOString() }] };
   const long = 'ครูตัวอย่างที่มีชื่อยาวมากเป็นพิเศษ นามสกุลยาวมาก';
   const ssRows = [1, 2, 3, 4, 5, 6].map((p) => ({ id: 's' + p, leave_id: 'l1', day: today, period: p, grade: 1, room: p, subject: 'คณิตศาสตร์พื้นฐานเพิ่มเติม', place: '247', orig_user: 'u2', orig_name: long,
     sub_user: p < 3 ? 'u1' : null, sub_name: p < 3 ? long : null, status: p < 3 ? 'assigned' : p === 6 ? 'none' : 'waiting', note: p === 6 ? 'นักเรียนทำใบงานที่ห้องสมุดตลอดคาบ' : null }));
