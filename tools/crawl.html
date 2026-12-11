@@ -62,7 +62,9 @@
   if (stop && stop.startsWith('#')) { fr.style.height = (new URLSearchParams(location.search).get('h') || 1600) + 'px'; await go(stop); if (stop === '#/sv/new') ['l2', 'lx', 'a3'].forEach((o) => d.querySelector(`[data-o="${o}"]`).click()); return; }
   for (const h of ['#/', '#/sv/new', '#/sv/results', '#/sv/results?st=none', '#/sv/c1', '#/sv/c3', '#/sv/settings', '#/sv/settings?tab=form', '#/sv/settings?tab=rooms', '#/sv/settings?tab=leaders', '#/tt', '#/admins', '#/sub', '#/sub/mine', '#/sub?tab=leaves', '#/sub?tab=report', '#/sub?tab=settings']) await go(h);
   await go('#/sub', 'sub day'); d.querySelector('[data-pick]').click(); await wait(500); measure('pick dialog'); d.querySelector('[data-close]').click(); await wait(100);
-  d.querySelector('#ss-leave').click(); await wait(400); measure('leave dialog'); d.querySelector('[data-close]').click(); await wait(100);
+  d.querySelector('#ss-leave').click(); await wait(400); measure('leave dialog');
+  { const ds = d.querySelector('#ss-dept'), all = d.querySelectorAll('#ss-teacher option').length; ds.value = 'คณิตศาสตร์'; ds.dispatchEvent(new Event('change')); out.deptFilter = [all, d.querySelectorAll('#ss-teacher option').length]; }
+  if (stop === 'leave') return; d.querySelector('[data-close]').click(); await wait(100);
   d.querySelector('#ss-print').click(); await wait(300); measure('day print preview'); d.querySelector('[data-close]').click(); await wait(100);
   await go('#/sv/new', 'form with picks');
   ['l2', 'lx', 'd2', 'a3', 'ax'].forEach((o) => d.querySelector(`[data-o="${o}"]`).click()); await wait(200); measure('form with extra inputs');

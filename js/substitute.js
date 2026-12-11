@@ -147,9 +147,14 @@
     let ppl;
     try { ppl = await loadPeople(); } catch (e) { return UI.toast(e.message, 'error'); }
     const teachers = ppl.filter((p) => p.id);
+    // owner (11 Dec 2026): pick the กลุ่มสาระ first, then the teacher list shows only that group
+    const cnt = {}; teachers.forEach((p) => { cnt[p.dept || ''] = (cnt[p.dept || ''] || 0) + 1; });
+    const depts = [...DEPTS.filter((x) => cnt[x]), ...Object.keys(cnt).filter((x) => x && !DEPTS.includes(x)), ...(cnt[''] ? [''] : [])].map((k) => [k, cnt[k]]);
+    const teacherOpts = (dept) => `<option value="">— เลือกครู —</option>${teachers.filter((p) => dept === '*' || (p.dept || '') === dept).map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}`;
     UI.dialog({ title: l ? 'แก้ไขการลา · ' + l.name : 'บันทึกการลา / ไปราชการ', submitLabel: 'บันทึกและสร้างรายการสอนแทน',
       body: `<div class="form-grid">
-        <div class="field" style="grid-column:1/-1"><label>ครูผู้ลา *</label>${l ? `<input class="input" value="${esc(l.name)}" disabled>` : `<select class="input" name="user_id" required><option value="">— เลือกครู —</option>${teachers.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>`}</div>
+        ${l ? '' : `<div class="field" style="grid-column:1/-1"><label for="ss-dept">กลุ่มสาระ</label><select class="input" id="ss-dept"><option value="*">ทุกกลุ่มสาระ (${teachers.length} คน)</option>${depts.map(([k, n]) => `<option value="${esc(k)}">${esc(k || 'ยังไม่ระบุกลุ่มสาระ')} (${n} คน)</option>`).join('')}</select></div>`}
+        <div class="field" style="grid-column:1/-1"><label>ครูผู้ลา *</label>${l ? `<input class="input" value="${esc(l.name)}" disabled>` : `<select class="input" name="user_id" id="ss-teacher" required>${teacherOpts('*')}</select>`}</div>
         <div class="field"><label>ประเภทการลา *</label><select class="input" name="kind" required>${Object.entries(KIND).map(([k, t]) => `<option value="${k}" ${l && l.kind === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
         <div class="field"></div>
         <div class="field"><label>วันที่เริ่มต้น *</label><input class="input" type="date" name="from_date" required min="${addDays(today(), -7)}" max="${addDays(today(), 60)}" value="${esc(l ? l.from_date : d || today())}"></div>
@@ -162,6 +167,8 @@
         UI.toast(`มีคาบที่ต้องจัดสอนแทน ${r.items} คาบ`, 'success');
         App.go(`#/sub?d=${v.from_date}`); App.render();
       } });
+    const dsel = document.getElementById('ss-dept');
+    if (dsel) dsel.addEventListener('change', () => { document.getElementById('ss-teacher').innerHTML = teacherOpts(dsel.value); });
   }
   async function leaves() {
     const ls = await Store.rpc('ss_leave_list');
