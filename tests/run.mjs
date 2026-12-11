@@ -58,6 +58,12 @@ t('summary: per aspect counts and broken totals, cancelled left out', () => {
 t('no browser pop-ups and no raw confirm/alert in js/', () => {
   for (const f of ['app.js', 'supervise.js', 'timetable.js', 'push.js', 'substitute.js', 'home.js']) assert.ok(!/(^|[^.\w])(confirm|alert|prompt)\(/m.test(fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8')), f);
 });
+t('phone bottom bar: inside the shell, filled by nav(), bell count copied, hidden on computers and in print', () => {
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8'), app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../css/academic.css', import.meta.url), 'utf8');
+  assert.ok(/<nav class="tabbar" id="tabbar"[^>]*><\/nav>\s*<\/div>/.test(html), 'tabbar is the last child of .shell (sign-in never shows it)');
+  assert.ok(app.includes("$('#tabbar').innerHTML") && app.includes('#tabbar .bell-n') && app.includes('data-action="toggle-nav"'));
+  assert.ok(/^\.tabbar\{display:none\}/m.test(css) && css.includes('@media print{.tabbar{display:none!important}}'));
+});
 t('every css/js/img link of index.html carries the same ?v= stamp', () => {
   const v = [...fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8').matchAll(/(?:css|js|img)\/[\w.-]+\?v=(\w+)/g)].map((m) => m[1]);
   assert.ok(v.length >= 8); assert.equal(new Set(v).size, 1);

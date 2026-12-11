@@ -85,13 +85,21 @@
       + `<div class="nav-label">นิเทศภายในสถานศึกษา</div>${Store.canWrite() ? a('sv/new', 'clipboard-check', 'นิเทศห้องเรียน') : ''}${a('sv/results', 'chart-column', 'ผลการนิเทศ')}`
       + `<div class="nav-label">ตารางสอน</div>${a('tt', 'calendar-days', 'ตารางสอน')}${a('sub', 'user-round-check', 'จัดสอนแทน')}${a('sub/mine', 'calendar-check', 'สอนแทนของฉัน')}`
       + (Store.isAdmin() ? `<div class="nav-label">ระบบ</div>${a('sv/settings', 'settings', 'ตั้งค่านิเทศ')}${a('admins', 'shield-check', 'ผู้ดูแลเว็บ')}` : '');
+    // phone / tablet bottom bar (Student Life's tab bar): home · supervision · round menu button · bell · my substitute periods
+    const sv = Store.canWrite() ? 'sv/new' : 'sv/results';
+    const t = (href, ic, label, on) => `<a href="#/${href}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}>${icon(ic)}<span>${esc(label)}</span></a>`;
+    $('#tabbar').innerHTML = t('', 'house', 'หน้าแรก', is(''))
+      + t(sv, 'clipboard-check', 'นิเทศ', route.startsWith('sv'))
+      + `<button type="button" class="tb-main" data-action="toggle-nav" aria-label="เมนูทั้งหมด">${icon('layout-grid')}<span>เมนู</span></button>`
+      + `<button type="button" class="tb-bell" data-action="bell" aria-label="การแจ้งเตือน">${icon('bell')}<span class="bell-n"></span><span>แจ้งเตือน</span></button>`
+      + t('sub/mine', 'calendar-check', 'สอนแทน', route.startsWith('sub'));
   }
   function bell() {
     const w = waiting(), btn = $('.bell-btn'), box = $('#bell-box');
     const mySubs = Store.subsToday.filter((r) => r.status === 'assigned' && r.sub_user === Store.profile.id).length;
     const toPick = Store.arranger ? Store.subsToday.filter((r) => r.status === 'waiting').length : 0;
     const total = w.length + (mySubs ? 1 : 0) + (toPick ? 1 : 0);
-    btn.querySelector('.bell-n').textContent = total ? String(total) : '';
+    document.querySelectorAll('.bell-btn .bell-n, #tabbar .bell-n').forEach((n) => { n.textContent = total ? String(total) : ''; });
     if (window.Push) Push.badge(total);
     const subLines = (mySubs ? `<a class="bell-item" href="#/sub/mine">${icon('calendar-check', 'i16')}<span>วันนี้คุณมีคาบสอนแทน ${mySubs} คาบ</span></a>` : '')
       + (toPick ? `<a class="bell-item" href="#/sub">${icon('user-round-check', 'i16')}<span>คาบที่ยังไม่ได้จัดครูสอนแทนวันนี้ ${toPick} คาบ</span></a>` : '');
