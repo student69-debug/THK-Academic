@@ -64,6 +64,12 @@ t('phone bottom bar: inside the shell, filled by nav(), bell count copied, hidde
   assert.ok(app.includes("$('#tabbar').innerHTML") && app.includes('#tabbar .bell-n') && app.includes('data-action="toggle-nav"'));
   assert.ok(/^\.tabbar\{display:none\}/m.test(css) && css.includes('@media print{.tabbar{display:none!important}}'));
 });
+t('bell: opening marks lines seen, a line counts again only when it grows, clear button stops the outside closer', () => {
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes("'acad-bell:'") && app.includes('Math.max(0, lines[k] - (seen[k] || 0))'));
+  assert.ok(app.includes('data-bell-clear') && /\[data-bell-clear\]'\)\) \{ e\.stopPropagation\(\); bellSeen\(true\)/.test(app));
+  assert.ok(app.indexOf("closest('[data-bell-clear]')") < app.indexOf("closest('.bell-wrap')"), 'clear handled before the outside closer');
+});
 t('every css/js/img link of index.html carries the same ?v= stamp', () => {
   const v = [...fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8').matchAll(/(?:css|js|img)\/[\w.-]+\?v=(\w+)/g)].map((m) => m[1]);
   assert.ok(v.length >= 8); assert.equal(new Set(v).size, 1);

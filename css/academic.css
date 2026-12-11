@@ -229,3 +229,7 @@ a.stat.link:hover{transform:translateY(-2px)}
   html.dark .tabbar .tb-main svg{box-shadow:0 6px 16px rgba(0,0,0,.45),0 0 0 4px var(--surf)}
 }
 @media print{.tabbar{display:none!important}}
+/* bell head with "ล้างการแจ้งเตือน" (Student Life's look) */
+.bell-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bell-head [data-bell-clear]{min-height:36px;font-weight:500;color:var(--red-700)}
+@media (max-width:640px){.bell-head [data-bell-clear]{min-height:44px}}

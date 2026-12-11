@@ -94,17 +94,44 @@
       + `<button type="button" class="tb-bell" data-action="bell" aria-label="การแจ้งเตือน">${icon('bell')}<span class="bell-n"></span><span>แจ้งเตือน</span></button>`
       + t('sub/mine', 'calendar-check', 'สอนแทน', route.startsWith('sub'));
   }
-  function bell() {
-    const w = waiting(), btn = $('.bell-btn'), box = $('#bell-box');
+  // bell marks per device (Student Life's bell-seen): a line counts again only when it grows; "ล้าง" hides notices up to now
+  const bellKey = () => 'acad-bell:' + (Store.profile && Store.profile.id);
+  const bellMarks = () => { try { return JSON.parse(ls.get(bellKey()) || '{}'); } catch (e) { return {}; } };
+  function bellLines() {
+    const w = waiting();
     const mySubs = Store.subsToday.filter((r) => r.status === 'assigned' && r.sub_user === Store.profile.id).length;
     const toPick = Store.arranger ? Store.subsToday.filter((r) => r.status === 'waiting').length : 0;
-    const total = w.length + (mySubs ? 1 : 0) + (toPick ? 1 : 0);
+    const lines = {};
+    if (mySubs) lines.sub = mySubs;
+    if (toPick) lines.pick = toPick;
+    w.forEach((c) => { lines['sv:' + c.id] = 1; });
+    return { w, mySubs, toPick, lines };
+  }
+  function bellSeen(clear) {
+    const m = bellMarks(), { lines } = bellLines(), newest = Store.notices.length ? Store.notices[0].at : null;
+    m.seen = lines;
+    if (newest && (!m.at || newest > m.at)) m.at = newest;
+    if (clear) m.cleared = newest || new Date().toISOString();
+    ls.set(bellKey(), JSON.stringify(m));
+  }
+  function bell() {
+    const box = $('#bell-box'), m = bellMarks(), seen = m.seen || {};
+    const { w, mySubs, toPick, lines } = bellLines();
+    const shown = Store.notices.filter((n) => !m.cleared || n.at > m.cleared);
+    let total = shown.filter((n) => !m.at || n.at > m.at).length;
+    Object.keys(lines).forEach((k) => { total += Math.max(0, lines[k] - (seen[k] || 0)); });
+    // a line that dropped lowers its mark, so new work on it counts again
+    let low = false; Object.keys(seen).forEach((k) => { if ((lines[k] || 0) < seen[k]) { seen[k] = lines[k] || 0; low = true; } });
+    if (low) { m.seen = seen; ls.set(bellKey(), JSON.stringify(m)); }
+    const waitN = Object.keys(lines).length;
     document.querySelectorAll('.bell-btn .bell-n, #tabbar .bell-n').forEach((n) => { n.textContent = total ? String(total) : ''; });
     if (window.Push) Push.badge(total);
     const subLines = (mySubs ? `<a class="bell-item" href="#/sub/mine">${icon('calendar-check', 'i16')}<span>วันนี้คุณมีคาบสอนแทน ${mySubs} คาบ</span></a>` : '')
       + (toPick ? `<a class="bell-item" href="#/sub">${icon('user-round-check', 'i16')}<span>คาบที่ยังไม่ได้จัดครูสอนแทนวันนี้ ${toPick} คาบ</span></a>` : '');
-    box.innerHTML = `<div class="bell-head">รอคุณดำเนินการ</div>${total ? subLines + w.slice(0, 30).map((c) => `<a class="bell-item" href="#/sv/${esc(c.id)}">${icon('triangle-alert', 'i16')}<span>ห้อง ${esc(c.room_code)} พบเรื่องที่ต้องปรับปรุง · ${UI.fmtDate(c.at_date)}</span></a>`).join('') : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}
-      ${Store.notices.length ? `<div class="bell-head">ที่ได้รับล่าสุด</div>${Store.notices.map((n) => `<a class="bell-item" href="${/^#\/(sv|sub)\//.test(n.url || '') ? esc(n.url) : '#/'}">${icon('bell', 'i16')}<span>${esc(n.title)} · ${esc(n.body || '')}<span class="muted small"> · ${UI.fmtDate(n.at, true)}</span></span></a>`).join('')}` : ''}`;
+    const clearBtn = (shown.length || total) ? '<button type="button" class="btn ghost sm" data-bell-clear>ล้างการแจ้งเตือน</button>' : '';
+    box.innerHTML = `<div class="bell-head"><span>รอคุณดำเนินการ</span>${clearBtn}</div>${waitN ? subLines + w.slice(0, 30).map((c) => `<a class="bell-item" href="#/sv/${esc(c.id)}">${icon('triangle-alert', 'i16')}<span>ห้อง ${esc(c.room_code)} พบเรื่องที่ต้องปรับปรุง · ${UI.fmtDate(c.at_date)}</span></a>`).join('') : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}
+      ${shown.length ? `<div class="bell-head">ที่ได้รับล่าสุด</div>${shown.map((n) => `<a class="bell-item" href="${/^#\/(sv|sub)\//.test(n.url || '') ? esc(n.url) : '#/'}">${icon('bell', 'i16')}<span>${esc(n.title)} · ${esc(n.body || '')}<span class="muted small"> · ${UI.fmtDate(n.at, true)}</span></span></a>`).join('')}` : ''}`;
+    UI.refreshIcons();
   }
   function setPage(title, html) {
     $('#page-title').textContent = title;
@@ -228,7 +255,8 @@
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-action]');
     if (t && t.dataset.action === 'toggle-nav') document.querySelector('.shell').classList.toggle('nav-open');
-    if (t && t.dataset.action === 'bell') { e.stopPropagation(); $('#bell-box').hidden = !$('#bell-box').hidden; return; }
+    if (t && t.dataset.action === 'bell') { e.stopPropagation(); const b = $('#bell-box'); b.hidden = !b.hidden; if (!b.hidden) { bellSeen(false); bell(); b.hidden = false; } return; }
+    if (e.target.closest('[data-bell-clear]')) { e.stopPropagation(); bellSeen(true); bell(); $('#bell-box').hidden = false; return; }
     if (t && t.dataset.action === 'theme') { const d = document.documentElement.classList.toggle('dark'); ls.set('acad-theme', d ? 'dark' : 'light'); syncTheme(); return; }
     if (t && t.dataset.action === 'logout') { sb.auth.signOut().then(() => location.reload()); return; }
     if (!e.target.closest('.bell-wrap')) $('#bell-box').hidden = true;

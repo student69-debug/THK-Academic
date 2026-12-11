@@ -61,6 +61,12 @@
   const go = async (h, name) => { w.location.hash = h; await wait(700); measure(name || h); };
   if (stop && stop.startsWith('#')) { fr.style.height = (new URLSearchParams(location.search).get('h') || 1600) + 'px'; await go(stop); if (stop === '#/sv/new') ['l2', 'lx', 'a3'].forEach((o) => d.querySelector(`[data-o="${o}"]`).click()); return; }
   for (const h of ['#/', '#/sv/new', '#/sv/results', '#/sv/results?st=none', '#/sv/c1', '#/sv/c3', '#/sv/settings', '#/sv/settings?tab=form', '#/sv/settings?tab=rooms', '#/sv/settings?tab=leaders', '#/tt', '#/admins', '#/sub', '#/sub/mine', '#/sub?tab=leaves', '#/sub?tab=report', '#/sub?tab=settings']) await go(h);
+  { await go('#/', 'bell'); try { w.localStorage.removeItem('acad-bell:u1'); } catch (e) { /* */ } w.App.render(); await wait(400);
+    const n = () => [...d.querySelectorAll('.bell-btn .bell-n, #tabbar .bell-n')].map((x) => x.textContent).join('|'), heads = () => d.querySelectorAll('#bell-box .bell-head').length;
+    const b0 = n(), btn = [...d.querySelectorAll('[data-action=bell]')].find((x) => x.getBoundingClientRect().width);
+    btn.click(); await wait(200); const b1 = n(); measure('bell open'); const c = d.querySelector('[data-bell-clear]');
+    if (c) { c.click(); await wait(200); }
+    out.bell = { before: b0, afterOpen: b1, clearBtn: !!c, afterClear: n(), heads: heads(), open: !d.querySelector('#bell-box').hidden }; d.body.click(); await wait(100); }
   await go('#/sub', 'sub day'); d.querySelector('[data-pick]').click(); await wait(500); measure('pick dialog'); d.querySelector('[data-close]').click(); await wait(100);
   d.querySelector('#ss-leave').click(); await wait(400); measure('leave dialog');
   { const ds = d.querySelector('#ss-dept'), all = d.querySelectorAll('#ss-teacher option').length; ds.value = 'คณิตศาสตร์'; ds.dispatchEvent(new Event('change')); out.deptFilter = [all, d.querySelectorAll('#ss-teacher option').length]; }
