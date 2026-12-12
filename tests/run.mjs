@@ -208,4 +208,11 @@ t('top bar: own staff photo next to the name (staffAvatar + hydratePhotos)', () 
   assert.ok(h.includes('data-action="my-photo"') && a.includes("action === 'my-photo'") && a.includes("upload(path, await UI.squareImage(f)") && a.includes("const path = u.id + '.jpg'") || a.includes("path = u.id + '.jpg'"), 'change own photo: only <own id>.jpg');
   assert.ok(a.includes("Store.forgetUrl('staff-photos', path)") && a.includes("Store.driveSync(path, 'staff-photos')"));
 });
+t('files in Google Drive: sv-photos / lesson-plans open through acad-drive (fallback signed link), move after upload, PDFs open on click only', () => {
+  const a = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), l = fs.readFileSync(new URL('../js/lessonplan.js', import.meta.url), 'utf8');
+  assert.ok(a.includes("ACAD_BUCKETS = ['sv-photos', 'lesson-plans']") && a.includes("'/functions/v1/acad-drive'") && a.includes("action: 'put'") && a.includes('need.push(...miss)'));
+  assert.ok(l.includes("window.open('', '_blank')") && !/signedUrls\(BUCKET, links/.test(l));
+  const f = fs.readFileSync(new URL('../supabase/functions/acad-drive/index.ts', import.meta.url), 'utf8');
+  assert.ok(f.includes('acad_file_read') && f.includes('up !== who.user.id') && /if \(de\) return/.test(f), 'right checked, only the uploader moves, bucket copy kept when the record fails');
+});
 console.log(`${n} pass`);

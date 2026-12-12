@@ -78,9 +78,21 @@
       <a data-f="${esc(f.path)}" target="_blank" rel="noopener">${esc(f.name)}</a><span class="muted small">${mb(f.size)}</span>
       ${del ? `<button type="button" class="icon-btn" data-del="${esc(f.path)}" aria-label="ลบไฟล์ ${esc(f.name)}">${icon('trash-2', 'i16')}</button>` : ''}</li>`).join('')}</ul>`
     : '<div class="muted small">ยังไม่มีไฟล์</div>';
-  async function signLinks(root) {
-    const links = [...root.querySelectorAll('a[data-f]')]; if (!links.length) return;
-    try { const m = await Store.signedUrls(BUCKET, links.map((a) => a.dataset.f)); links.forEach((a) => { const u = m.get(a.dataset.f); if (u) a.href = u; }); } catch (e) { /* links stay inert */ }
+  // PDFs come from Google Drive only when clicked (no download of every file when the list is drawn)
+  function signLinks(root) {
+    root.querySelectorAll('a[data-f]').forEach((a) => {
+      a.href = '#'; a.removeAttribute('target');
+      a.addEventListener('click', async (e) => {
+        e.preventDefault();
+        const w = window.open('', '_blank'); // opened inside the click, so pop-up blockers allow it
+        if (w) w.document.write('<p style="font-family:sans-serif">กำลังเปิดไฟล์…</p>');
+        try {
+          const u = (await Store.signedUrls(BUCKET, [a.dataset.f])).get(a.dataset.f);
+          if (!u) throw new Error('เปิดไฟล์ไม่สำเร็จ');
+          if (w) w.location.href = u; else { const t = document.createElement('a'); t.href = u; t.download = a.textContent; t.click(); }
+        } catch (err) { if (w) w.close(); UI.toast(err.message, 'error'); }
+      });
+    });
   }
   const logHtml = (p) => (p.log || []).length ? `<details class="lp-log"><summary>ประวัติ (${p.log.length})</summary><ul>${p.log.slice().reverse().map((l) =>
     `<li><b>${esc(ACT[l.action] || l.action)}</b> · ${esc(l.by || '')} · ${fmtDate(l.at, true)}${l.note ? `<div class="small">${esc(l.note)}</div>` : ''}</li>`).join('')}</ul></details>` : '';

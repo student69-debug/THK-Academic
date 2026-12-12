@@ -12,7 +12,7 @@
     removeItem(k) { try { localStorage.removeItem(k); } catch (e) { /* */ } try { sessionStorage.removeItem(k); } catch (e) { /* */ } },
   };
   const sb = window.supabase.createClient(SA_CONFIG.supabaseUrl, SA_CONFIG.supabaseKey, { auth: { storage: authStorage } });
-  const urlCache = new Map();
+  const urlCache = new Map(), ACAD_BUCKETS = ['sv-photos', 'lesson-plans'];
   const LIGHT = 'id,room_code,homes,at_date,at_time,status,by_user,by_name,photos,term,created_at';
 
   const Store = window.Store = {
@@ -25,9 +25,30 @@
     room(code) { return this.rooms.find((r) => r.code === code); },
     // signed links for <img data-pic="sv-photos:path">, reused 50 minutes
     forgetUrl(bucket, path) { urlCache.delete(bucket + ':' + path); },
+    // THK-Academic files live in Google Drive (12 Dec 2026): edge function acad-drive checks the right and returns the bytes
+    async acadFile(bucket, path) {
+      const k = bucket + ':' + path, c = urlCache.get(k);
+      if (c && c.t > Date.now()) return c.u;
+      const { data: { session } } = await sb.auth.getSession();
+      const res = await fetch(SA_CONFIG.supabaseUrl + '/functions/v1/acad-drive', { method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: SA_CONFIG.supabaseKey, Authorization: 'Bearer ' + (session ? session.access_token : '') },
+        body: JSON.stringify({ action: 'get', bucket, path }) });
+      if (!res.ok) throw new Error('เปิดไฟล์ไม่สำเร็จ (' + res.status + ')');
+      const u = URL.createObjectURL(await res.blob());
+      urlCache.set(k, { u, t: Date.now() + 50 * 6e4 });
+      return u;
+    },
     async signedUrls(bucket, paths) {
       const now = Date.now(), out = new Map(), need = [];
       paths.forEach((p) => { const c = urlCache.get(bucket + ':' + p); if (c && c.t > now) out.set(p, c.u); else need.push(p); });
+      if (need.length && ACAD_BUCKETS.includes(bucket)) {
+        // from Drive, 4 at a time; a file that fails falls back to a signed link (it may still be in the bucket)
+        const todo = [...new Set(need)], miss = [];
+        await Promise.all(Array.from({ length: Math.min(4, todo.length) }, async () => {
+          for (let p; (p = todo.shift());) { try { out.set(p, await this.acadFile(bucket, p)); } catch (e) { miss.push(p); } }
+        }));
+        need.length = 0; need.push(...miss);
+      }
       if (need.length) {
         const { data } = await sb.storage.from(bucket).createSignedUrls([...new Set(need)], 3600);
         (data || []).forEach((d) => { if (d.signedUrl) { out.set(d.path, d.signedUrl); urlCache.set(bucket + ':' + d.path, { u: d.signedUrl, t: now + 50 * 6e4 }); } });
@@ -78,7 +99,12 @@
       if (error) throw new Error('ส่งรูปไม่สำเร็จ: ' + error.message);
       return path;
     },
-    driveSync(path, bucket = 'sv-photos') { sb.functions.invoke('drive-sync', { body: { bucket, path } }).catch(() => { /* the 15-minute retry copies it */ }); },
+    // THK-Academic files: move into Drive (acad-drive); until its Apps Script is set up, copy as before (drive-sync) and keep the bucket file
+    driveSync(path, bucket = 'sv-photos') {
+      const old = () => sb.functions.invoke('drive-sync', { body: { bucket, path } }).catch(() => { /* the 15-minute retry copies it */ });
+      if (!ACAD_BUCKETS.includes(bucket)) return old();
+      sb.functions.invoke('acad-drive', { body: { action: 'put', bucket, path } }).then(({ data, error }) => { if (error || !data || !data.ok) old(); }, old);
+    },
     lpInbox: null,
     async loadLp() { try { this.lpInbox = await this.rpc('lp_inbox'); } catch (e) { this.lpInbox = null; } },
   };
