@@ -242,3 +242,4 @@ a.stat.link:hover{transform:translateY(-2px)}
 .lp-log{margin-top:14px}.lp-log ul{margin:6px 0 0;padding-left:18px}.lp-log li{margin:4px 0}
 #lp-ck .chip{display:inline-flex;align-items:center;gap:2px;margin:2px 0}
 @media (max-width:640px){.lp-files li .icon-btn{width:44px;height:44px}#lp-set .btn{min-height:44px}}
+.lp-remind{display:flex;align-items:center;gap:8px;min-height:44px;flex-basis:100%}

@@ -29,7 +29,7 @@
 
   async function loadSettings() {
     const [{ data: s, error }, { data: c }] = await Promise.all([
-      Store.sb.from('lp_settings').select('year,due').eq('id', 1).maybeSingle(),
+      Store.sb.from('lp_settings').select('*').eq('id', 1).maybeSingle(),   // * : the remind column may not exist yet
       Store.sb.from('lp_checkers').select('dept,user_id')]);
     if (error) throw error;
     settings = s || { year: 2569, due: null }; checkers = c || [];
@@ -229,8 +229,9 @@
     out('settings', `<div class="card"><div class="card-body"><h4 style="margin:0 0 8px">ปีการศึกษาและกำหนดส่ง</h4>
         <form id="lp-set" class="toolbar"><div class="field"><label>ปีการศึกษา (พ.ศ.)</label><input class="input" name="year" type="number" min="2560" max="2700" required value="${esc(settings.year)}"></div>
           <div class="field"><label>กำหนดส่ง (ไม่บังคับ)</label><input class="input" name="due" type="date" value="${esc(settings.due || '')}"></div>
-          <div class="field"><label>&nbsp;</label><button class="btn primary" type="submit">${icon('save', 'i16')}บันทึก</button></div></form>
-        <div class="muted small">เปลี่ยนปีการศึกษาแล้ว ครูเริ่มส่งแผนของปีใหม่ แผนปีก่อนยังเก็บไว้</div></div></div>
+          <div class="field"><label>&nbsp;</label><button class="btn primary" type="submit">${icon('save', 'i16')}บันทึก</button></div>
+          ${'remind' in settings ? `<label class="lp-remind"><input type="checkbox" name="remind" ${settings.remind ? 'checked' : ''}> เตือนครูที่ยังไม่ส่งแผน 7, 3, 1 วันก่อนกำหนดส่ง และวันกำหนดส่ง (08:00 น.)</label>` : ''}</form>
+        <div class="muted small">เปลี่ยนปีการศึกษาแล้ว ครูเริ่มส่งแผนของปีใหม่ แผนปีก่อนยังเก็บไว้${'remind' in settings && settings.remind && !settings.due ? ' · ตั้งวันกำหนดส่งก่อน ระบบจึงจะเตือนได้' : ''}</div></div></div>
       <div class="card" style="margin-top:12px"><div class="card-body"><h4 style="margin:0 0 4px">ผู้ตรวจของแต่ละกลุ่มสาระ</h4>
         <div class="notice info">${icon('info', 'i16')}<div>แผนของครูไปหาผู้ตรวจของกลุ่มสาระของครูคนนั้น (ผู้ตรวจไม่ตรวจแผนของตัวเอง) · กลุ่มที่ยังไม่มีผู้ตรวจ และครูที่ยังไม่มีกลุ่มสาระ${noDept ? ` (${noDept} คน)` : ''} แผนจะไปหาผู้ดูแลเว็บ · กลุ่มสาระของครูแก้ที่ จัดสอนแทน → ตั้งค่า</div></div>
         <div class="tbl-wrap"><table class="tbl" id="lp-ck" data-no-page><thead><tr><th>กลุ่มสาระ</th><th>ผู้ตรวจ</th><th>เพิ่มผู้ตรวจ</th></tr></thead><tbody>
@@ -241,7 +242,7 @@
         </tbody></table></div></div></div>`);
     $('#lp-set').addEventListener('submit', async (e) => {
       e.preventDefault(); const f = e.target;
-      try { await Store.rpc('lp_settings_save', { p: { year: f.year.value, due: f.due.value } }); UI.toast('บันทึกแล้ว', 'success'); page(new URLSearchParams('tab=settings')); } catch (err) { UI.toast(err.message, 'error'); }
+      try { await Store.rpc('lp_settings_save', { p: { year: f.year.value, due: f.due.value, ...(f.remind ? { remind: f.remind.checked } : {}) } }); UI.toast('บันทึกแล้ว', 'success'); page(new URLSearchParams('tab=settings')); } catch (err) { UI.toast(err.message, 'error'); }
     });
     const t = $('#lp-ck');
     t.addEventListener('change', async (e) => {

@@ -29,7 +29,7 @@
   T.tt_periods = [0, 1, 2, 3, 4, 5, 6].map((p) => ({ year: 2569, term: 2, period: p, starts: '08:' + (10 + p * 5) + ':00', ends: '09:' + (10 + p * 5) + ':00' }));
   T.ss_roles = [{ user_id: 'u1' }];
   const pdf = (n) => ({ path: 'p1/f' + n + '.pdf', name: 'แผนการจัดการเรียนรู้ รายวิชาคณิตศาสตร์พื้นฐาน ม.1 ภาคเรียนที่ ' + n + ' ฉบับปรับปรุงล่าสุด.pdf', size: 2345678 });
-  T.lp_settings = [{ year: 2569, due: today }];
+  T.lp_settings = [{ year: 2569, due: today, remind: true }];
   T.lp_checkers = [{ dept: 'คณิตศาสตร์', user_id: 'u1' }];
   T.lp_plans = [{ id: 'p1', user_id: 'u1', name: 'ผู้ดูแลตัวอย่าง', dept: 'คณิตศาสตร์', year: 2569, files: [pdf(1), pdf(2)], note: 'สอนคณิตศาสตร์ ม.1 และ ม.4', status: 'returned', sent_at: new Date().toISOString(), checked_name: long, checked_at: new Date().toISOString(), check_note: 'เพิ่มแผนหน่วยที่ 3 และการวัดผลประเมินผลให้ครบทุกหน่วย', log: [{ at: new Date().toISOString(), action: 'send', by: 'ผู้ดูแลตัวอย่าง' }, { at: new Date().toISOString(), action: 'return', by: long, note: 'เพิ่มแผนหน่วยที่ 3' }] },
     { id: 'p2', user_id: 'u2', name: long, dept: 'คณิตศาสตร์', year: 2569, files: [pdf(1)], note: null, status: 'sent', sent_at: new Date().toISOString(), log: [] }];
