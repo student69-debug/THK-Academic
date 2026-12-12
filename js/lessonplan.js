@@ -1,10 +1,11 @@
-/* THK-Academic: ส่งแผนการสอน (lp_settings / lp_checkers / lp_plans). One plan per teacher per academic year, PDF files in bucket
-   lesson-plans; the checkers of the teacher's กลุ่มสาระ (chosen by THK-Academic admins) pass it or send it back.
-   Who sees / checks what is decided in the database (RLS + lp_* RPCs); this page only draws it. */
+/* THK-Academic: ส่งแผนการสอน + บันทึกหลังแผน (lp_settings / lp_checkers / lp_plans). Per ภาคเรียน each teacher sends one
+   แผนการสอน and, after it passes, one บันทึกหลังแผน (kind plan | post), PDF files in bucket lesson-plans; the checkers of the
+   teacher's กลุ่มสาระ (chosen by THK-Academic admins) pass or send back. Rights are decided in the database (RLS + lp_* RPCs). */
 (function () {
   const { esc, icon, fmtDate } = UI;
   const $ = (s, r = document) => r.querySelector(s);
   const BUCKET = 'lesson-plans', MAX_MB = 20, MAX_FILES = 10;
+  const KIND = { plan: 'แผนการสอน', post: 'บันทึกหลังแผน' };
   const STATUS = { none: ['ยังไม่ส่ง', 'b-neutral'], draft: ['ยังไม่ส่ง', 'b-neutral'], sent: ['รอตรวจ', 'b-warning'], passed: ['ผ่าน', 'b-success'], returned: ['ส่งกลับให้แก้', 'b-danger'] };
   const ACT = { send: 'ส่งให้ผู้ตรวจ', pass: 'ผ่าน', return: 'ส่งกลับให้แก้', reopen: 'ผู้ดูแลเปิดให้แก้' };
   const today = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);   // Bangkok
@@ -25,29 +26,36 @@
   }
   const canEdit = (p) => !p || p.status === 'draft' || p.status === 'returned';
   const canSend = (p) => !!p && canEdit(p) && (p.files || []).length > 0;
+  const canStartPost = (plan) => !!plan && plan.status === 'passed';
   const late = (p, due) => !!due && (p && p.sent_at ? bkkDay(p.sent_at) > due : today() > due && (!p || ['none', 'draft'].includes(p.status)));
+  // the current term and the three before it (term select of the overview)
+  function terms(cur) {
+    const [t, y] = cur.split('/').map(Number), out = [];
+    for (let i = 0, tt = t, yy = y; i < 4; i++) { out.push(`${tt}/${yy}`); if (tt === 2) tt = 1; else { tt = 2; yy -= 1; } }
+    return out;
+  }
 
   async function loadSettings() {
     const [{ data: s, error }, { data: c }] = await Promise.all([
-      Store.sb.from('lp_settings').select('*').eq('id', 1).maybeSingle(),   // * : the remind column may not exist yet
+      Store.sb.from('lp_settings').select('*').eq('id', 1).maybeSingle(),
       Store.sb.from('lp_checkers').select('dept,user_id')]);
     if (error) throw error;
-    settings = s || { year: 2569, due: null }; checkers = c || [];
+    settings = s || { term: '2/2569', plan_due: null, post_due: null }; checkers = c || [];
   }
+  const dueOf = (k) => settings[k + '_due'];
   const me = () => Store.profile.id;
   const isChecker = () => (checkers || []).some((c) => c.user_id === me());
   const writer = () => !Store.isExec();
   const reader = () => Store.isAdmin() || Store.isExec() || isChecker();
 
   const tabsBar = (cur) => {
-    const t = [].concat(writer() ? [['mine', 'แผนของฉัน']] : [], (isChecker() || Store.isAdmin()) ? [['check', 'รอฉันตรวจ']] : [],
+    const t = [].concat(writer() ? [['mine', 'ของฉัน']] : [], (isChecker() || Store.isAdmin()) ? [['check', 'รอฉันตรวจ']] : [],
       reader() ? [['overview', 'ภาพรวม']] : [], Store.isAdmin() ? [['settings', 'ตั้งค่า']] : []);
     return `<div class="tabs">${t.map(([k, l]) => `<a href="#/lp${k === 'mine' ? '' : '?tab=' + k}" class="${k === cur ? 'on' : ''}">${esc(l)}</a>`).join('')}</div>`;
   };
   const out = (cur, html) => App.setPage('แผนการสอน', `${tabsBar(cur)}<div style="margin-top:12px">${html}</div>`);
-  const loading = (cur) => out(cur, '<div class="card"><div class="card-body">กำลังโหลด…</div></div>');
   const card = (label, v, tone, ic, href, on) => `<a class="stat card${on ? ' on' : ''}" ${href ? `href="${esc(href)}"` : ''}><div class="lbl"><span class="ic ${tone}">${icon(ic, 'i16')}</span>${esc(label)}</div><div class="val">${v}</div></a>`;
-  const dueLine = () => `ปีการศึกษา ${esc(settings.year)}${settings.due ? ` · กำหนดส่ง ${fmtDate(settings.due)}` : ''}`;
+  const dueLine = () => `ภาคเรียน ${esc(settings.term)}${settings.plan_due ? ` · กำหนดส่งแผน ${fmtDate(settings.plan_due)}` : ''}${settings.post_due ? ` · กำหนดส่งบันทึกหลังแผน ${fmtDate(settings.post_due)}` : ''}`;
 
   async function page(q) {
     let tab = q.get('tab') || (writer() ? 'mine' : 'overview');
@@ -74,65 +82,74 @@
   const logHtml = (p) => (p.log || []).length ? `<details class="lp-log"><summary>ประวัติ (${p.log.length})</summary><ul>${p.log.slice().reverse().map((l) =>
     `<li><b>${esc(ACT[l.action] || l.action)}</b> · ${esc(l.by || '')} · ${fmtDate(l.at, true)}${l.note ? `<div class="small">${esc(l.note)}</div>` : ''}</li>`).join('')}</ul></details>` : '';
 
-  /* ---------- แผนของฉัน ---------- */
-  async function mine() {
-    const { data: p, error } = await Store.sb.from('lp_plans').select('*').eq('user_id', me()).eq('year', settings.year).maybeSingle();
-    if (error) throw error;
-    const ed = canEdit(p), st = p ? p.status : 'none';
-    out('mine', `<div class="card"><div class="card-body">
-      <div class="lp-head"><div><div class="muted small">${dueLine()}</div><h3 style="margin:4px 0">แผนการสอนของฉัน</h3></div>
-        <div>${badge(st)} ${late(p, settings.due) ? '<span class="badge b-danger">ส่งช้า</span>' : ''}</div></div>
+  /* ---------- ของฉัน: two boxes (แผนการสอน, บันทึกหลังแผน) ---------- */
+  function box(k, p, locked) {
+    const ed = !locked && canEdit(p), st = p ? p.status : 'none';
+    return `<div class="card lp-box" data-k="${k}"><div class="card-body">
+      <div class="lp-head"><h3 style="margin:0">${KIND[k]}</h3><div>${badge(st)} ${late(p, dueOf(k)) ? '<span class="badge b-danger">ส่งช้า</span>' : ''}</div></div>
+      <div class="muted small">${dueOf(k) ? `กำหนดส่ง ${fmtDate(dueOf(k))}` : 'ยังไม่ได้ตั้งกำหนดส่ง'}</div>
+      ${locked ? `<div class="notice info" style="margin-top:10px">${icon('lock', 'i16')}<div>ส่งบันทึกหลังแผนได้เมื่อแผนการสอนของภาคเรียนนี้ผ่านแล้ว</div></div>` : `
       ${st === 'returned' && p.check_note ? `<div class="notice danger">${icon('message-square-warning', 'i16')}<div><b>ข้อเสนอแนะจากผู้ตรวจ</b> (${esc(p.checked_name || 'ผู้ดูแล')})<div>${esc(p.check_note)}</div></div></div>` : ''}
       ${st === 'passed' ? `<div class="notice success">${icon('circle-check', 'i16')}<div>ผ่านแล้ว โดย ${esc(p.checked_name || '')} · ${fmtDate(p.checked_at, true)}${p.check_note ? `<div>${esc(p.check_note)}</div>` : ''}</div></div>` : ''}
       ${st === 'sent' ? `<div class="notice info">${icon('hourglass', 'i16')}<div>ส่งแล้ว ${fmtDate(p.sent_at, true)} · รอผู้ตรวจของกลุ่มสาระ${p.dept ? ' ' + esc(p.dept) : ''}</div></div>` : ''}
-      <h4 style="margin:16px 0 6px">ไฟล์แผนการสอน (PDF ไม่เกิน ${MAX_MB} MB ต่อไฟล์ สูงสุด ${MAX_FILES} ไฟล์)</h4>
-      <div id="lp-files">${p ? fileList(p, ed) : '<div class="muted small">ยังไม่มีไฟล์</div>'}</div>
-      ${ed ? `<label class="btn secondary" style="margin-top:8px">${icon('file-plus', 'i16')}เพิ่มไฟล์ PDF<input type="file" id="lp-add" accept="application/pdf,.pdf" multiple hidden></label>` : ''}
+      <h4 style="margin:12px 0 6px">ไฟล์ (PDF ไม่เกิน ${MAX_MB} MB ต่อไฟล์ สูงสุด ${MAX_FILES} ไฟล์)</h4>
+      <div class="lp-flist">${p ? fileList(p, ed) : '<div class="muted small">ยังไม่มีไฟล์</div>'}</div>
+      ${ed ? `<label class="btn secondary" style="margin-top:8px">${icon('file-plus', 'i16')}เพิ่มไฟล์ PDF<input type="file" class="lp-add" accept="application/pdf,.pdf" multiple hidden></label>` : ''}
       <div class="field" style="margin-top:14px"><label>หมายเหตุถึงผู้ตรวจ (ไม่บังคับ)</label>
-        <textarea class="input" id="lp-note" rows="3" maxlength="500" ${ed ? '' : 'disabled'} placeholder="เช่น รายวิชาที่สอนปีนี้">${esc((p && p.note) || '')}</textarea></div>
-      ${ed ? `<div class="row-acts" style="margin-top:10px"><button class="btn ghost" id="lp-save-note">${icon('save', 'i16')}บันทึกหมายเหตุ</button>
-        <button class="btn primary" id="lp-send" ${canSend(p) ? '' : 'disabled title="แนบไฟล์ PDF ก่อนส่ง"'}>${icon('send', 'i16')}ส่งให้ผู้ตรวจ</button></div>` : ''}
-      ${p ? logHtml(p) : ''}</div></div>`);
+        <textarea class="input lp-note" rows="3" maxlength="500" ${ed ? '' : 'disabled'} aria-label="หมายเหตุ ${KIND[k]}">${esc((p && p.note) || '')}</textarea></div>
+      ${ed ? `<div class="row-acts" style="margin-top:10px"><button class="btn ghost lp-save-note">${icon('save', 'i16')}บันทึกหมายเหตุ</button>
+        <button class="btn primary lp-send" ${canSend(p) ? '' : 'disabled title="แนบไฟล์ PDF ก่อนส่ง"'}>${icon('send', 'i16')}ส่งให้ผู้ตรวจ</button></div>` : ''}
+      ${p ? logHtml(p) : ''}`}</div></div>`;
+  }
+  async function mine() {
+    const { data, error } = await Store.sb.from('lp_plans').select('*').eq('user_id', me()).eq('term', settings.term);
+    if (error) throw error;
+    const by = { plan: (data || []).find((x) => x.kind === 'plan'), post: (data || []).find((x) => x.kind === 'post') };
+    out('mine', `<div class="muted small" style="margin-bottom:8px">${dueLine()}</div>
+      <div class="lp-boxes">${box('plan', by.plan, false)}${box('post', by.post, !by.post && !canStartPost(by.plan))}</div>`);
     signLinks($('#content'));
-    if (!ed) return;
-    const add = $('#lp-add');
+    document.querySelectorAll('.lp-box').forEach((el) => bindBox(el, el.dataset.k, by[el.dataset.k]));
+  }
+  function bindBox(el, k, p) {
+    const add = el.querySelector('.lp-add'); if (!add) return;
+    const note = () => el.querySelector('.lp-note').value;
     add.addEventListener('change', async () => {
       const files = [...add.files]; add.value = '';
       const errs = fileErrors(files, p ? p.files.length : 0);
       if (errs.length) return UI.toast(errs.join(' · '), 'error');
       UI.toast('กำลังอัปโหลด…');
       try {
-        const plan = p || await Store.rpc('lp_save', { p: {} });
-        const list = (plan.files || []).slice();
+        const row = p || await Store.rpc('lp_save', { p: { kind: k } });
+        const list = (row.files || []).slice();
         for (const f of files) {
-          const path = `${plan.id}/${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.pdf`;
+          const path = `${row.id}/${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.pdf`;
           const { error: ue } = await Store.sb.storage.from(BUCKET).upload(path, f, { contentType: 'application/pdf', upsert: false });
           if (ue) throw new Error('อัปโหลด ' + f.name + ' ไม่สำเร็จ: ' + ue.message);
           list.push({ path, name: f.name.slice(0, 200), size: f.size });
         }
-        await Store.rpc('lp_save', { p: { files: list } });
+        await Store.rpc('lp_save', { p: { kind: k, files: list } });
         list.slice(-files.length).forEach((f) => Store.driveSync(f.path, BUCKET));
         UI.toast('เพิ่มไฟล์แล้ว', 'success'); mine();
       } catch (e) { UI.toast(e.message, 'error'); }
     });
-    $('#lp-files').addEventListener('click', async (e) => {
+    el.querySelector('.lp-flist').addEventListener('click', async (e) => {
       const b = e.target.closest('[data-del]'); if (!b) return;
       const f = p.files.find((x) => x.path === b.dataset.del);
       if (!(await UI.confirm(`ลบไฟล์ ${f.name}?`, { title: 'ลบไฟล์', tone: 'danger', ok: 'ลบไฟล์' }))) return;
       try {
-        await Store.rpc('lp_save', { p: { files: p.files.filter((x) => x.path !== f.path) } });
+        await Store.rpc('lp_save', { p: { kind: k, files: p.files.filter((x) => x.path !== f.path) } });
         await Store.sb.storage.from(BUCKET).remove([f.path]);
         UI.toast('ลบไฟล์แล้ว', 'success'); mine();
       } catch (err) { UI.toast(err.message, 'error'); }
     });
-    $('#lp-save-note').addEventListener('click', async () => {
-      try { await Store.rpc('lp_save', { p: { note: $('#lp-note').value } }); UI.toast('บันทึกหมายเหตุแล้ว', 'success'); } catch (e) { UI.toast(e.message, 'error'); }
+    el.querySelector('.lp-save-note').addEventListener('click', async () => {
+      try { await Store.rpc('lp_save', { p: { kind: k, note: note() } }); UI.toast('บันทึกหมายเหตุแล้ว', 'success'); } catch (e) { UI.toast(e.message, 'error'); }
     });
-    $('#lp-send').addEventListener('click', async () => {
+    el.querySelector('.lp-send').addEventListener('click', async () => {
       if (!canSend(p)) return;
-      if (!(await UI.confirm(`ส่งแผนการสอนปีการศึกษา ${settings.year} (${p.files.length} ไฟล์) ให้ผู้ตรวจ? ระหว่างรอตรวจจะแก้ไขไม่ได้`, { title: 'ส่งแผนการสอน', ok: 'ส่งให้ผู้ตรวจ' }))) return;
+      if (!(await UI.confirm(`ส่ง${KIND[k]} ภาคเรียน ${settings.term} (${p.files.length} ไฟล์) ให้ผู้ตรวจ? ระหว่างรอตรวจจะแก้ไขไม่ได้`, { title: 'ส่ง' + KIND[k], ok: 'ส่งให้ผู้ตรวจ' }))) return;
       try {
-        await Store.rpc('lp_save', { p: { note: $('#lp-note').value } });
+        await Store.rpc('lp_save', { p: { kind: k, note: note() } });
         await Store.rpc('lp_send', { p_id: p.id });
         UI.toast('ส่งให้ผู้ตรวจแล้ว', 'success'); Store.loadLp && Store.loadLp(); mine();
       } catch (e) { UI.toast(e.message, 'error'); }
@@ -141,20 +158,20 @@
 
   /* ---------- รอฉันตรวจ ---------- */
   async function check() {
-    const { data, error } = await Store.sb.from('lp_plans').select('*').eq('year', settings.year).eq('status', 'sent').neq('user_id', me()).order('sent_at');
+    const { data, error } = await Store.sb.from('lp_plans').select('*').eq('term', settings.term).eq('status', 'sent').neq('user_id', me()).order('sent_at');
     if (error) throw error;
     const rows = data || [];
-    out('check', `<div class="card"><div class="card-body"><div class="muted small" style="margin-bottom:8px">${dueLine()} · ${Store.isAdmin() ? 'ผู้ดูแลเห็นแผนที่รอตรวจทุกกลุ่ม' : 'แผนของครูในกลุ่มสาระที่คุณตรวจ'}</div>
-      ${rows.length ? `<div class="tbl-wrap"><table class="tbl" id="lp-check"><thead><tr><th>ครู</th><th>กลุ่มสาระ</th><th>ส่งเมื่อ</th><th>ไฟล์</th><th></th></tr></thead><tbody>
-      ${rows.map((p) => `<tr><td><b>${esc(p.name || '')}</b></td><td>${esc(p.dept || 'ยังไม่ระบุ')}</td><td>${fmtDate(p.sent_at, true)}${late(p, settings.due) ? ' <span class="badge b-danger">ส่งช้า</span>' : ''}</td>
-        <td>${(p.files || []).length}</td><td><button class="btn primary sm" data-open="${esc(p.id)}">${icon('clipboard-check', 'i16')}ตรวจ</button></td></tr>`).join('')}</tbody></table></div>`
-        : UI.empty('ไม่มีแผนที่รอคุณตรวจ', 'circle-check')}</div></div>`);
+    out('check', `<div class="card"><div class="card-body"><div class="muted small" style="margin-bottom:8px">${dueLine()} · ${Store.isAdmin() ? 'ผู้ดูแลเห็นเอกสารที่รอตรวจทุกกลุ่ม' : 'เอกสารของครูในกลุ่มสาระที่คุณตรวจ'}</div>
+      ${rows.length ? `<div class="tbl-wrap"><table class="tbl" id="lp-check"><thead><tr><th>ครู</th><th>เอกสาร</th><th>กลุ่มสาระ</th><th>ส่งเมื่อ</th><th></th></tr></thead><tbody>
+      ${rows.map((p) => `<tr><td><b>${esc(p.name || '')}</b></td><td>${KIND[p.kind] || ''}<div class="muted small">${(p.files || []).length} ไฟล์</div></td><td>${esc(p.dept || 'ยังไม่ระบุ')}</td>
+        <td>${fmtDate(p.sent_at, true)}${late(p, dueOf(p.kind)) ? ' <span class="badge b-danger">ส่งช้า</span>' : ''}</td><td><button class="btn primary sm" data-open="${esc(p.id)}">${icon('clipboard-check', 'i16')}ตรวจ</button></td></tr>`).join('')}</tbody></table></div>`
+        : UI.empty('ไม่มีเอกสารที่รอคุณตรวจ', 'circle-check')}</div></div>`);
     const t = $('#lp-check');
     if (t) t.addEventListener('click', (e) => { const b = e.target.closest('[data-open]'); if (b) checkDialog(rows.find((x) => x.id === b.dataset.open)); });
   }
   function checkDialog(p) {
-    const d = UI.dialog({ title: `ตรวจแผนการสอน · ${p.name || ''}`,
-      body: `<div class="muted small">${esc(p.dept || 'ยังไม่ระบุกลุ่มสาระ')} · ส่งเมื่อ ${fmtDate(p.sent_at, true)}</div>
+    const d = UI.dialog({ title: `ตรวจ${KIND[p.kind] || ''} · ${p.name || ''}`,
+      body: `<div class="muted small">ภาคเรียน ${esc(p.term)} · ${esc(p.dept || 'ยังไม่ระบุกลุ่มสาระ')} · ส่งเมื่อ ${fmtDate(p.sent_at, true)}</div>
         ${fileList(p, false)}${p.note ? `<div class="notice info" style="margin-top:8px">${icon('message-square', 'i16')}<div><b>หมายเหตุจากครู</b><div>${esc(p.note)}</div></div></div>` : ''}
         <div class="field" style="margin-top:12px"><label>ข้อเสนอแนะ (ส่งกลับต้องใส่เหตุผล)</label><textarea class="input" name="note" rows="4" maxlength="1000"></textarea></div>${logHtml(p)}`,
       footer: `<button type="button" class="btn ghost" data-close>ยกเลิก</button>
@@ -171,46 +188,57 @@
     });
   }
 
-  /* ---------- ภาพรวม ---------- */
+  /* ---------- ภาพรวม (term + kind chosen in the address) ---------- */
   async function overview(q) {
-    const rows = (await Store.rpc('lp_overview', { p_year: settings.year })) || [];
+    const term = terms(settings.term).includes(q.get('term')) ? q.get('term') : settings.term;
+    const k = q.get('k') === 'post' ? 'post' : 'plan';
+    const rows = (await Store.rpc('lp_overview', { p_term: term })) || [];
     const st = q.get('st') || '', dp = q.get('dept') || '';
-    const key = (r) => (r.status === 'draft' ? 'none' : r.status);
-    const n = (k) => rows.filter((r) => key(r) === k).length;
+    const stOf = (r, kk) => { const s = kk === 'post' ? r.post_status : r.status; return s === 'draft' ? 'none' : (s || 'none'); };
+    const key = (r) => stOf(r, k);
+    const n = (s) => rows.filter((r) => key(r) === s).length;
     const depts = [...new Set(rows.map((r) => r.dept || 'ยังไม่ระบุกลุ่มสาระ'))];
     const shown = rows.filter((r) => (!st || key(r) === st) && (!dp || (r.dept || 'ยังไม่ระบุกลุ่มสาระ') === dp));
-    const href = (s) => '#/lp?tab=overview' + (s ? '&st=' + s : '') + (dp ? '&dept=' + encodeURIComponent(dp) : '');
+    const base = (o) => { const p = new URLSearchParams({ tab: 'overview', term, k, ...(st ? { st } : {}), ...(dp ? { dept: dp } : {}), ...o });
+      [...p.keys()].forEach((x) => { if (!p.get(x)) p.delete(x); }); return '#/lp?' + p.toString(); };
     const sum = depts.map((d) => { const x = rows.filter((r) => (r.dept || 'ยังไม่ระบุกลุ่มสาระ') === d);
-      const c = (k) => x.filter((r) => key(r) === k).length;
-      return `<tr><td><a href="#/lp?tab=overview&dept=${encodeURIComponent(d)}">${esc(d)}</a></td><td>${x.length}</td><td>${c('none')}</td><td>${c('sent')}</td><td>${c('returned')}</td><td>${c('passed')}</td>
-        <td>${(checkers || []).filter((k) => k.dept === d).length || '<span class="badge b-warning">ยังไม่มีผู้ตรวจ</span>'}</td></tr>`; }).join('');
-    out('overview', `<div class="muted small" style="margin-bottom:8px">${dueLine()}</div>
-      <div class="cards-row">${card('ครูทั้งหมด', rows.length, '', 'users', href(''), !st)}${card('ยังไม่ส่ง', n('none'), 'amber', 'hourglass', href('none'), st === 'none')}
-        ${card('รอตรวจ', n('sent'), 'blue', 'inbox', href('sent'), st === 'sent')}${card('ส่งกลับ', n('returned'), 'red', 'undo-2', href('returned'), st === 'returned')}${card('ผ่าน', n('passed'), 'green', 'circle-check', href('passed'), st === 'passed')}</div>
-      <div class="card" style="margin-top:12px"><div class="card-body"><h4 style="margin:0 0 8px">แยกตามกลุ่มสาระ</h4>
+      const c = (s) => x.filter((r) => key(r) === s).length;
+      return `<tr><td><a href="${esc(base({ dept: d, st: '' }))}">${esc(d)}</a></td><td>${x.length}</td><td>${c('none')}</td><td>${c('sent')}</td><td>${c('returned')}</td><td>${c('passed')}</td>
+        <td>${(checkers || []).filter((kk) => kk.dept === d).length || '<span class="badge b-warning">ยังไม่มีผู้ตรวจ</span>'}</td></tr>`; }).join('');
+    const view = (id, s) => id && s !== 'draft' ? `<button class="btn secondary sm" data-view="${esc(id)}" aria-label="ดู">${icon('eye', 'i16')}</button>` : '';
+    out('overview', `<div class="toolbar">
+        <div class="field"><label>ภาคเรียน</label><select class="input" id="lp-term">${terms(settings.term).map((t) => `<option ${t === term ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
+        <div class="field"><label>เอกสาร</label><div class="lp-seg">${['plan', 'post'].map((kk) => `<a href="${esc(base({ k: kk, st: '' }))}" class="${kk === k ? 'on' : ''}">${KIND[kk]}</a>`).join('')}</div></div></div>
+      <div class="muted small" style="margin-bottom:8px">${KIND[k]} · ภาคเรียน ${esc(term)}${term === settings.term && dueOf(k) ? ` · กำหนดส่ง ${fmtDate(dueOf(k))}` : ''}</div>
+      <div class="cards-row">${card('ครูทั้งหมด', rows.length, '', 'users', base({ st: '' }), !st)}${card('ยังไม่ส่ง', n('none'), 'amber', 'hourglass', base({ st: 'none' }), st === 'none')}
+        ${card('รอตรวจ', n('sent'), 'blue', 'inbox', base({ st: 'sent' }), st === 'sent')}${card('ส่งกลับ', n('returned'), 'red', 'undo-2', base({ st: 'returned' }), st === 'returned')}${card('ผ่าน', n('passed'), 'green', 'circle-check', base({ st: 'passed' }), st === 'passed')}</div>
+      <div class="card" style="margin-top:12px"><div class="card-body"><h4 style="margin:0 0 8px">แยกตามกลุ่มสาระ (${KIND[k]})</h4>
         <div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>กลุ่มสาระ</th><th>ครู</th><th>ยังไม่ส่ง</th><th>รอตรวจ</th><th>ส่งกลับ</th><th>ผ่าน</th><th>ผู้ตรวจ</th></tr></thead><tbody>${sum}</tbody></table></div></div></div>
       <div class="card" style="margin-top:12px"><div class="card-body">
         <div class="toolbar"><div class="field"><label>กลุ่มสาระ</label><select class="input" id="lp-dept"><option value="">ทุกกลุ่มสาระ</option>${depts.map((d) => `<option ${d === dp ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></div>
           <div class="field"><label>&nbsp;</label><button class="btn green" id="lp-xlsx">${icon('file-spreadsheet', 'i16')}ส่งออก Excel</button></div></div>
-        <div class="tbl-wrap"><table class="tbl" id="lp-ov"><thead><tr><th>ครู</th><th>กลุ่มสาระ</th><th>สถานะ</th><th>ส่งเมื่อ</th><th></th></tr></thead><tbody>
-        ${shown.map((r) => `<tr><td>${esc(r.name || '')}</td><td>${esc(r.dept || 'ยังไม่ระบุ')}</td><td>${badge(key(r))}${late(r.plan_id ? r : null, settings.due) && key(r) !== 'passed' ? ' <span class="badge b-danger">ส่งช้า</span>' : ''}</td>
-          <td>${r.sent_at ? fmtDate(r.sent_at, true) : '-'}</td><td>${r.plan_id && r.status !== 'draft' ? `<button class="btn secondary sm" data-view="${esc(r.plan_id)}">${icon('eye', 'i16')}ดู</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="5">${UI.empty('ไม่มีรายชื่อ', 'users')}</td></tr>`}</tbody></table></div></div></div>`);
-    $('#lp-dept').addEventListener('change', (e) => App.go('#/lp?tab=overview' + (st ? '&st=' + st : '') + (e.target.value ? '&dept=' + encodeURIComponent(e.target.value) : '')));
+        <div class="tbl-wrap"><table class="tbl" id="lp-ov"><thead><tr><th>ครู</th><th>กลุ่มสาระ</th><th>แผนการสอน</th><th>บันทึกหลังแผน</th></tr></thead><tbody>
+        ${shown.map((r) => `<tr><td>${esc(r.name || '')}</td><td>${esc(r.dept || 'ยังไม่ระบุ')}</td>
+          <td><div class="lp-st">${badge(stOf(r, 'plan'))}${view(r.plan_id, r.status)}</div></td><td><div class="lp-st">${badge(stOf(r, 'post'))}${view(r.post_id, r.post_status)}</div></td></tr>`).join('') || `<tr><td colspan="4">${UI.empty('ไม่มีรายชื่อ', 'users')}</td></tr>`}</tbody></table></div></div></div>`);
+    $('#lp-term').addEventListener('change', (e) => App.go(base({ term: e.target.value, st: '', dept: '' })));
+    $('#lp-dept').addEventListener('change', (e) => App.go(base({ dept: e.target.value })));
     $('#lp-ov').addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (b) viewDialog(b.dataset.view); });
     $('#lp-xlsx').addEventListener('click', async () => {
       try {
         const XLSX = await UI.loadXlsx(), wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.map((r) => ({ 'ครู': r.name, 'กลุ่มสาระ': r.dept || 'ยังไม่ระบุ', 'สถานะ': STATUS[key(r)][0], 'ส่งเมื่อ': r.sent_at ? bkkDay(r.sent_at) : '', 'ตรวจเมื่อ': r.checked_at ? bkkDay(r.checked_at) : '', 'ไฟล์': r.files }))), 'รายชื่อ');
-        XLSX.writeFile(wb, `แผนการสอน_${settings.year}.xlsx`);
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.map((r) => ({ 'ครู': r.name, 'กลุ่มสาระ': r.dept || 'ยังไม่ระบุ',
+          'แผนการสอน': STATUS[stOf(r, 'plan')][0], 'ส่งแผนเมื่อ': bkkDay(r.sent_at) || '', 'แผนตรวจเมื่อ': bkkDay(r.checked_at) || '',
+          'บันทึกหลังแผน': STATUS[stOf(r, 'post')][0], 'ส่งบันทึกเมื่อ': bkkDay(r.post_sent_at) || '', 'บันทึกตรวจเมื่อ': bkkDay(r.post_checked_at) || '' }))), 'รายชื่อ');
+        XLSX.writeFile(wb, `แผนการสอน_${term.replace('/', '-')}.xlsx`);
       } catch (err) { UI.toast(err.message, 'error'); }
     });
   }
   async function viewDialog(id) {
     const { data: p, error } = await Store.sb.from('lp_plans').select('*').eq('id', id).maybeSingle();
-    if (error || !p) return UI.toast('เปิดแผนนี้ไม่ได้', 'error');
+    if (error || !p) return UI.toast('เปิดเอกสารนี้ไม่ได้', 'error');
     const reopen = Store.isAdmin() && p.status === 'passed';
-    const d = UI.dialog({ title: `แผนการสอน · ${p.name || ''}`, cancelLabel: 'ปิด',
-      body: `<div>${badge(p.status)} <span class="muted small">${esc(p.dept || 'ยังไม่ระบุกลุ่มสาระ')} · ส่งเมื่อ ${fmtDate(p.sent_at, true)}</span></div>
+    const d = UI.dialog({ title: `${KIND[p.kind] || ''} · ${p.name || ''}`, cancelLabel: 'ปิด',
+      body: `<div>${badge(p.status)} <span class="muted small">ภาคเรียน ${esc(p.term)} · ${esc(p.dept || 'ยังไม่ระบุกลุ่มสาระ')} · ส่งเมื่อ ${fmtDate(p.sent_at, true)}</span></div>
         ${fileList(p, false)}${p.note ? `<div class="small" style="margin-top:8px"><b>หมายเหตุจากครู:</b> ${esc(p.note)}</div>` : ''}
         ${p.check_note ? `<div class="small" style="margin-top:6px"><b>ข้อเสนอแนะ (${esc(p.checked_name || '')}):</b> ${esc(p.check_note)}</div>` : ''}
         ${reopen ? `<div class="field" style="margin-top:12px"><label>เหตุผลที่เปิดให้แก้ (ผู้ดูแล)</label><textarea class="input" name="note" rows="3" maxlength="1000"></textarea></div>` : ''}${logHtml(p)}`,
@@ -226,14 +254,15 @@
     const name = new Map((staff || []).map((s) => [s.id, s.name || s.email]));
     const depts = [...new Set((people || []).map((p) => p.dept).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th'));
     const noDept = (people || []).filter((p) => !p.dept).length;
-    out('settings', `<div class="card"><div class="card-body"><h4 style="margin:0 0 8px">ปีการศึกษาและกำหนดส่ง</h4>
-        <form id="lp-set" class="toolbar"><div class="field"><label>ปีการศึกษา (พ.ศ.)</label><input class="input" name="year" type="number" min="2560" max="2700" required value="${esc(settings.year)}"></div>
-          <div class="field"><label>กำหนดส่ง (ไม่บังคับ)</label><input class="input" name="due" type="date" value="${esc(settings.due || '')}"></div>
+    out('settings', `<div class="card"><div class="card-body"><h4 style="margin:0 0 8px">ภาคเรียนและกำหนดส่ง</h4>
+        <form id="lp-set" class="toolbar"><div class="field"><label>ภาคเรียน</label><input class="input" name="term" required pattern="[12]/25[0-9]{2}" placeholder="2/2569" value="${esc(settings.term)}"></div>
+          <div class="field"><label>กำหนดส่งแผนการสอน</label><input class="input" name="plan_due" type="date" value="${esc(settings.plan_due || '')}"></div>
+          <div class="field"><label>กำหนดส่งบันทึกหลังแผน</label><input class="input" name="post_due" type="date" value="${esc(settings.post_due || '')}"></div>
           <div class="field"><label>&nbsp;</label><button class="btn primary" type="submit">${icon('save', 'i16')}บันทึก</button></div>
-          ${'remind' in settings ? `<label class="lp-remind"><input type="checkbox" name="remind" ${settings.remind ? 'checked' : ''}> เตือนครูที่ยังไม่ส่งแผน 7, 3, 1 วันก่อนกำหนดส่ง และวันกำหนดส่ง (08:00 น.)</label>` : ''}</form>
-        <div class="muted small">เปลี่ยนปีการศึกษาแล้ว ครูเริ่มส่งแผนของปีใหม่ แผนปีก่อนยังเก็บไว้${'remind' in settings && settings.remind && !settings.due ? ' · ตั้งวันกำหนดส่งก่อน ระบบจึงจะเตือนได้' : ''}</div></div></div>
+          <label class="lp-remind"><input type="checkbox" name="remind" ${settings.remind !== false ? 'checked' : ''}> เตือนครูที่ยังไม่ส่ง 7, 3, 1 วันก่อนกำหนดส่ง และวันกำหนดส่ง (08:00 น.)</label></form>
+        <div class="muted small">เปลี่ยนภาคเรียนแล้ว ครูเริ่มส่งของภาคใหม่ ของภาคก่อนเก็บไว้ดูในภาพรวม · ไม่ตั้งกำหนดส่ง = ไม่เตือน</div></div></div>
       <div class="card" style="margin-top:12px"><div class="card-body"><h4 style="margin:0 0 4px">ผู้ตรวจของแต่ละกลุ่มสาระ</h4>
-        <div class="notice info">${icon('info', 'i16')}<div>แผนของครูไปหาผู้ตรวจของกลุ่มสาระของครูคนนั้น (ผู้ตรวจไม่ตรวจแผนของตัวเอง) · กลุ่มที่ยังไม่มีผู้ตรวจ และครูที่ยังไม่มีกลุ่มสาระ${noDept ? ` (${noDept} คน)` : ''} แผนจะไปหาผู้ดูแลเว็บ · กลุ่มสาระของครูแก้ที่ จัดสอนแทน → ตั้งค่า</div></div>
+        <div class="notice info">${icon('info', 'i16')}<div>แผนการสอนและบันทึกหลังแผนไปหาผู้ตรวจของกลุ่มสาระของครูคนนั้น (ผู้ตรวจไม่ตรวจของตัวเอง) · กลุ่มที่ยังไม่มีผู้ตรวจ และครูที่ยังไม่มีกลุ่มสาระ${noDept ? ` (${noDept} คน)` : ''} ไปหาผู้ดูแลเว็บ · กลุ่มสาระของครูแก้ที่ จัดสอนแทน → ตั้งค่า</div></div>
         <div class="tbl-wrap"><table class="tbl" id="lp-ck" data-no-page><thead><tr><th>กลุ่มสาระ</th><th>ผู้ตรวจ</th><th>เพิ่มผู้ตรวจ</th></tr></thead><tbody>
         ${depts.map((d) => { const ks = (checkers || []).filter((k) => k.dept === d);
           return `<tr><td><b>${esc(d)}</b><div class="muted small">ครู ${(people || []).filter((p) => p.dept === d).length} คน</div></td>
@@ -242,7 +271,8 @@
         </tbody></table></div></div></div>`);
     $('#lp-set').addEventListener('submit', async (e) => {
       e.preventDefault(); const f = e.target;
-      try { await Store.rpc('lp_settings_save', { p: { year: f.year.value, due: f.due.value, ...(f.remind ? { remind: f.remind.checked } : {}) } }); UI.toast('บันทึกแล้ว', 'success'); page(new URLSearchParams('tab=settings')); } catch (err) { UI.toast(err.message, 'error'); }
+      if (!f.checkValidity()) return f.reportValidity();
+      try { await Store.rpc('lp_settings_save', { p: { term: f.term.value.trim(), plan_due: f.plan_due.value, post_due: f.post_due.value, remind: f.remind.checked } }); UI.toast('บันทึกแล้ว', 'success'); page(new URLSearchParams('tab=settings')); } catch (err) { UI.toast(err.message, 'error'); }
     });
     const t = $('#lp-ck');
     t.addEventListener('change', async (e) => {
@@ -256,5 +286,5 @@
     });
   }
 
-  window.LP = { page, _test: { fileErrors, canSend, canEdit, late, fileList } };
+  window.LP = { page, _test: { fileErrors, canSend, canEdit, canStartPost, late, fileList, terms } };
 })();

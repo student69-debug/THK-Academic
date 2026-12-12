@@ -121,8 +121,11 @@ t('หน้าแรก: checks per week (Monday weeks, cancelled left out) and
   assert.equal(roomsDone(c), 3);
 });
 vm.runInContext(fs.readFileSync(new URL('../js/lessonplan.js', import.meta.url), 'utf8'), ctx);
-t('แผนการสอน: PDF only, 20 MB, 10 files; send only an editable plan with a file; names escaped', () => {
-  const { fileErrors, canSend, late, fileList } = ctx.LP._test, MB = 1048576;
+t('แผนการสอน: PDF only, 20 MB, 10 files; send only an editable plan with a file; บันทึกหลังแผน after the plan passes; terms; names escaped', () => {
+  const { fileErrors, canSend, canStartPost, late, fileList, terms } = ctx.LP._test, MB = 1048576;
+  assert.equal(canStartPost({ status: 'passed' }), true); assert.equal(canStartPost({ status: 'sent' }), false); assert.equal(canStartPost(undefined), false);
+  assert.equal(JSON.stringify(terms('2/2569')), JSON.stringify(['2/2569', '1/2569', '2/2568', '1/2568']));
+  assert.equal(JSON.stringify(terms('1/2570')), JSON.stringify(['1/2570', '2/2569', '1/2569', '2/2568']));
   assert.ok(fileErrors([{ name: 'a.png', type: 'image/png', size: 1 }])[0].includes('PDF'));
   assert.ok(fileErrors([{ name: 'a.pdf', type: 'application/pdf', size: 21 * MB }])[0].includes('20 MB'));
   assert.ok(fileErrors([{ name: 'a.pdf', type: 'application/pdf', size: 1 }], 10)[0].includes('10 ไฟล์'));

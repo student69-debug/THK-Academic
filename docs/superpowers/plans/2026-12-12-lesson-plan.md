@@ -58,3 +58,10 @@
 
 - [ ] help_faq +3 (ส่งแผนยังไง, ใครตรวจ / ผู้ดูแลตั้งผู้ตรวจ, ส่งกลับแล้วแก้ยังไง) ตัวอย่างคำถาม ≥ 0.4
 - [ ] CLAUDE.md "What exists" + push + รอ ?v= ใหม่บนเว็บจริง
+
+### Task 4 (12 Dec 2026): ภาคเรียน + บันทึกหลังแผน (spec §10)
+
+- [ ] migration `lesson_plans_terms`: lp_settings term / plan_due / post_due (drop year, due); lp_plans kind + term (drop year), unique (user_id, term, kind); lp_reminded (day, kind); recreate lp_save (p.kind), lp_send (post needs passed plan), lp_check / lp_reopen (title by kind), lp_settings_save, lp_overview(p_term text) (plan + post per person), lp_inbox, lp_remind_due, drive_sync_target branch (app by kind)
+- [ ] check file `db/checks/lesson_plan_terms_check.sql`: post before plan passes refused, both kinds route to the dept checker, unique per kind, reminder per kind
+- [ ] page: two boxes in แผนของฉัน, kind label in รอฉันตรวจ / dialogs, overview term select + two status columns + Excel, settings term + two due dates; tests `kindLabel`, `canStartPost(plan)`
+- [ ] crawl 375 / 768 / 1280, help answers, CLAUDE.md, deploy

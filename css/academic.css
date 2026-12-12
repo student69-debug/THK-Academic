@@ -243,3 +243,12 @@ a.stat.link:hover{transform:translateY(-2px)}
 #lp-ck .chip{display:inline-flex;align-items:center;gap:2px;margin:2px 0}
 @media (max-width:640px){.lp-files li .icon-btn{width:44px;height:44px}#lp-set .btn{min-height:44px}}
 .lp-remind{display:flex;align-items:center;gap:8px;min-height:44px;flex-basis:100%}
+.lp-boxes{display:grid;grid-template-columns:1fr;gap:12px}
+@media (min-width:1000px){.lp-boxes{grid-template-columns:1fr 1fr;align-items:start}}
+.lp-st{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.lp-st .btn.sm{min-width:36px;padding:0 8px}
+.lp-seg{display:inline-flex;border:1px solid var(--ink-200);border-radius:10px;overflow:hidden}
+.lp-seg a{padding:0 14px;min-height:40px;display:flex;align-items:center;color:var(--ink-700);text-decoration:none}
+.lp-seg a.on{background:var(--navy-800);color:#fff}
+@media (max-width:640px){.lp-seg a{min-height:44px}}
+html.dark .lp-seg a{color:var(--ink-700)}html.dark .lp-seg a.on{color:#fff}
