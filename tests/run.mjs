@@ -190,4 +190,10 @@ t('new-version bar: same stamp = nothing; new stamp = one reload right after ope
   assert.ok(verSame.api && verSame.api.mine === '20261212m');
   assert.ok(/<script src="js\/version\.js\?v=\w+"><\/script>\s*<script src="js\/config\.js/.test(fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8')), 'version.js loads before the app');
 });
+t('notifications stay in THK-Academic: the bell reads acad_notices (Student Life notices only as a fallback before the migration)', () => {
+  const a = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(a.includes("sb.from('acad_notices')") && a.indexOf("from('acad_notices')") < a.indexOf("from('notices')"));
+  const m = fs.readFileSync(new URL('../db/migrations/20261212190000_acad_notices.sql', import.meta.url), 'utf8');
+  assert.ok(/if v_acad then\s+insert into public\.acad_notices/.test(m) && /s\.app = case when v_acad then 'academic' else 'life' end/.test(m), 'academic notices never land in Student Life');
+});
 console.log(`${n} pass`);

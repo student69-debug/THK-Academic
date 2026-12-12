@@ -42,8 +42,11 @@
       this.recent = data || [];
     },
     async loadNotices() {
-      const [{ data }, mk] = await Promise.all([sb.from('notices').select('id,title,body,url,at,read_at').or('tag.like.sv-%,tag.like.sub-%').order('at', { ascending: false }).limit(30), sb.rpc('acad_bell_marks')]);
-      this.notices = data || [];
+      // THK-Academic's own inbox (acad_notices); Student Life's 'notices' only until the acad_notices migration is run
+      const own = () => sb.from('acad_notices').select('id,title,body,url,at,read_at').order('at', { ascending: false }).limit(30);
+      let [n, mk] = await Promise.all([own(), sb.rpc('acad_bell_marks')]);
+      if (n.error) n = await sb.from('notices').select('id,title,body,url,at,read_at').or('tag.like.sv-%,tag.like.sub-%').order('at', { ascending: false }).limit(30);
+      this.notices = n.data || [];
       // marks kept per person in the DB (every device); a missing function leaves the per-device marks
       this.bellSync = !mk.error;
       if (this.bellSync && mk.data && typeof mk.data === 'object' && Object.keys(mk.data).length) ls.set('acad-bell:' + this.profile.id, JSON.stringify(mk.data));
