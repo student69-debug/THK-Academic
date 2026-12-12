@@ -64,12 +64,12 @@
     const feat = days.length ? `<div class="card-body cl-list">${days.map(([d, ts]) => `<section><h3>${fmtDate(d)}</h3><ul>${ts.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></section>`).join('')}</div>`
       : `<div class="card-body">${UI.empty('ยังไม่มีประวัติ', 'history')}</div>`;
     // who did what (acad_history): THK-Academic admins + executives only — the database decides, this only hides the card
-    const audit = canAudit() ? `<div class="card" id="cl-audit" data-menu="${esc(key)}" style="margin-bottom:16px"><div class="card-head"><h3>${icon('list-checks')} ประวัติการเปลี่ยนแปลง · ${esc(key === 'home' ? 'ทุกเมนู' : MENU[key] || key)}<span class="muted small" style="font-weight:400"> · ใคร ทำอะไร เมื่อไร</span></h3>
+    const audit = canAudit() ? `<div class="card" id="cl-audit" data-menu="${esc(key)}" style="margin-bottom:16px"><div class="card-head"><h3>ประวัติการเปลี่ยนแปลง · ${esc(key === 'home' ? 'ทุกเมนู' : MENU[key] || key)}</h3>
         <input class="input cl-q" type="search" placeholder="ค้นหาชื่อ / การกระทำ / รายละเอียด" aria-label="ค้นหาประวัติ"></div><div class="cl-audit-body card-body">กำลังโหลด…</div></div>` : '';
     return `${audit}<div class="card"><div class="card-head"><h3>${icon('sparkles')} ฟีเจอร์ใหม่${key === 'home' ? 'ของเว็บ' : 'ของเมนูนี้'}</h3></div>${feat}</div>`;
   }
 
-  const MENU = { sv: 'นิเทศ', lp: 'แผนการสอน', tt: 'ตารางสอน', sub: 'จัดสอนแทน', admins: 'ผู้ดูแลเว็บ' };
+  const MENU = { sv: 'นิเทศบรรยากาศห้องเรียน', lp: 'แผนการสอน', tt: 'ตารางสอน', sub: 'จัดสอนแทน', admins: 'ผู้ดูแลเว็บ' };
   const canAudit = () => window.Store && (Store.isAdmin() || Store.isExec());
   const when = (ts) => { const d = new Date(Date.parse(ts) + 7 * 36e5).toISOString(); return `${fmtDate(d.slice(0, 10))} · ${d.slice(11, 16)} น.`; };
   // table of acad_history rows (newest first); key 'home' = every menu with a เมนู column
