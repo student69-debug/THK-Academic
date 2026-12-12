@@ -7,6 +7,9 @@
   const canEdit = (x) => !Store.isExec() && (Store.isAdmin() || Store.myHomes.includes(key(x)));
   const okUrl = (u) => /^https:\/\/line\.me\/[A-Za-z0-9/_.~?=&%+-]+$/.test(u) && u.length <= 300;   // same rule as the database
 
+  // computers: open the LINE PC app straight away (line://…); phones keep https (the LINE app takes it). Copy always gives https.
+  const isPhone = () => /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent || ''));
+  const appHref = (u, phone) => { const m = !phone && /^https:\/\/line\.me\/(?:R\/)?(ti\/.+)$/.exec(u || ''); return m ? 'line://' + m[1] : u; };
   async function load(force) {
     if (!rooms || force) rooms = (await Store.rpc('ol_list')) || [];
     return rooms;
@@ -24,7 +27,7 @@
     return `<div class="ol-card${has ? '' : ' off'}" data-k="${esc(key(x))}">
       <div class="ol-top"><b>ม.${esc(key(x))}</b>${mine ? '<span class="badge b-info">ห้องของฉัน</span>' : ''}${has ? '' : '<span class="badge b-neutral">รออัปเดต</span>'}</div>
       <div class="ol-adv muted small">${(x.adv || []).length ? esc(x.adv.join(' · ')) : 'ยังไม่มีครูที่ปรึกษาในระบบ'}</div>
-      <div class="ol-acts">${has ? `<a class="btn green sm" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${icon('message-circle', 'i16')}เข้ากลุ่ม</a>
+      <div class="ol-acts">${has ? `<a class="btn green sm" href="${esc(appHref(x.url, isPhone()))}"${appHref(x.url, isPhone()) === x.url ? ' target="_blank" rel="noopener noreferrer"' : ''}>${icon('message-circle', 'i16')}เข้ากลุ่ม</a>
         <button type="button" class="btn secondary sm" data-copy="${esc(key(x))}" aria-label="คัดลอกลิงก์ ม.${esc(key(x))}">${icon('copy', 'i16')}คัดลอก</button>` : ''}
         ${canEdit(x) ? `<button type="button" class="btn ghost sm" data-edit="${esc(key(x))}" aria-label="แก้ลิงก์ ม.${esc(key(x))}">${icon('pencil', 'i16')}${has ? 'แก้' : 'ใส่ลิงก์'}</button>` : ''}</div></div>`;
   }
@@ -49,7 +52,7 @@
       ${mine.some((x) => !x.url) ? `<div class="notice warn" style="margin-top:12px">ห้องที่ปรึกษาของคุณยังไม่มีลิงก์กลุ่ม LINE กด "ใส่ลิงก์" ที่การ์ดห้องของคุณ</div>` : ''}
       <div class="card" style="margin-top:12px"><div class="card-body">
         <input class="input" id="ol-q" type="search" placeholder="ค้นหาห้อง เช่น 1/4 หรือชื่อครูที่ปรึกษา" aria-label="ค้นหาห้อง">
-        <p class="muted small" style="margin:8px 0 0">ครูคัดลอกลิงก์ไปส่งให้นักเรียนในห้อง · ใส่ / แก้ลิงก์ได้เฉพาะครูที่ปรึกษาของห้องนั้นและผู้ดูแล THK-Academic</p></div></div>
+        <p class="muted small" style="margin:8px 0 0">ครูคัดลอกลิงก์ไปส่งให้นักเรียนในห้อง · ใส่ / แก้ลิงก์ได้เฉพาะครูที่ปรึกษาของห้องนั้นและผู้ดูแล THK-Academic · บนคอมพิวเตอร์ "เข้ากลุ่ม" เปิดโปรแกรม LINE PC (ถ้าไม่ได้ติดตั้ง ให้กดคัดลอกแล้ววางในเบราว์เซอร์)</p></div></div>
       <div class="ol-grid" id="ol-grid" style="margin-top:12px">${cards.length ? cards.map(card).join('') : UI.empty('ไม่มีห้องในรายการนี้', 'school')}</div>`);
     const grid = document.getElementById('ol-grid');
     document.getElementById('ol-q').addEventListener('input', (e) => {
@@ -79,5 +82,5 @@
         await load(true); page(q);
       } });
   }
-  window.OL = { page, match, okUrl, _reset: () => { rooms = null; } };
+  window.OL = { page, match, okUrl, appHref, _reset: () => { rooms = null; } };
 })();

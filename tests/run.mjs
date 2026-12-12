@@ -170,8 +170,12 @@ t('TK Online Classroom: room search, LINE link rule like the database, card esca
   const x = { g: 1, r: 4, adv: ['ครูเอ'] };
   assert.ok(OL.match(x, '1/4') && OL.match(x, 'ม.1/4') && OL.match(x, '4') && !OL.match(x, '1/40') && OL.match(x, 'เอ') && !OL.match(x, 'บี') && OL.match(x, ''));
   assert.ok(OL.okUrl('https://line.me/R/ti/g/AbC_1-2') && !OL.okUrl('http://line.me/x') && !OL.okUrl("https://line.me/x' onclick=1") && !OL.okUrl('javascript:alert(1)') && !OL.okUrl('https://evil.com/line.me/'));
+  assert.equal(OL.appHref('https://line.me/R/ti/g/AbC', false), 'line://ti/g/AbC');
+  assert.equal(OL.appHref('https://line.me/ti/g2/XyZ?utm=1', false), 'line://ti/g2/XyZ?utm=1');
+  assert.equal(OL.appHref('https://line.me/R/ti/g/AbC', true), 'https://line.me/R/ti/g/AbC');
+  assert.equal(OL.appHref('https://line.me/other', false), 'https://line.me/other');
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), src = fs.readFileSync(new URL('../js/online.js', import.meta.url), 'utf8');
-  assert.ok(app.includes("a('ol', ") && app.includes("path === 'ol') return OL.page(q)") && src.includes("rpc('ol_set'") && src.includes('esc(x.url)') && src.includes('rel="noopener noreferrer"'));
+  assert.ok(app.includes("a('ol', ") && app.includes("path === 'ol') return OL.page(q)") && src.includes("rpc('ol_set'") && src.includes('esc(appHref(x.url') && src.includes('rel="noopener noreferrer"'));
 });
 
 // new-version bar: a different ?v= in a fresh index.html → reload once right after opening, else the bar
