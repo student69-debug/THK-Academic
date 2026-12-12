@@ -154,6 +154,6 @@ t('ประวัติการเปลี่ยนแปลง: every menu h
   const h = CL.html('zz'); assert.ok(h.indexOf('&lt;b&gt;new') < h.indexOf('old') && !h.includes('<b>new'));
   const src = (f) => fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8');
   for (const [f, k] of [['lessonplan.js', "CL.html('lp')"], ['substitute.js', "CL.html('sub')"], ['timetable.js', "CL.html('tt')"], ['supervise.js', "CL.html('sv')"], ['app.js', "CL.html('admins')"], ['app.js', "CL.html('home')"]]) assert.ok(src(f).includes(k), f + ' ' + k);
-  assert.ok(src('home.js').includes("CL.bar(['#/', 'ภาพรวม']") && src('supervise.js').includes("CL.bar(['#/sv/new'"));
+  assert.ok(src('home.js').includes("CL.bar(['#/', 'ภาพรวม']") && src('supervise.js').includes("CL.bar(['#/sv/new'") && src('supervise.js').includes("CL.bar(['#/sv/' + c.id"));
 });
 console.log(`${n} pass`);

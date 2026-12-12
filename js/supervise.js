@@ -199,7 +199,7 @@
     if (mineLeft.length && c.by_user === Store.profile.id) btns.push(`<button class="btn amber" data-a="retry">${icon('refresh-cw', 'i16')}ลองส่งรูปใหม่ (${mineLeft.length})</button>`);
     if (Store.isAdmin() && c.status !== 'cancelled') btns.push(`<button class="btn ghost" data-a="cancel">${icon('ban', 'i16')}ยกเลิกใบนี้</button>`);
     const ACT = { save: 'บันทึกผลการนิเทศ', fix: 'แก้ไขแล้ว', cancel: 'ยกเลิก' };
-    App.setPage('ผลการนิเทศห้อง ' + c.room_code, `<div class="page-head acts-only"><div class="actions sv-actions" style="flex-wrap:wrap">${btns.join('')}</div></div>
+    App.setPage('ผลการนิเทศห้อง ' + c.room_code, `${CL.bar(['#/sv/' + c.id, 'ใบนิเทศห้อง ' + c.room_code], '#/sv/results?tab=history', false)}<div class="page-head acts-only" style="margin-top:12px"><div class="actions sv-actions" style="flex-wrap:wrap">${btns.join('')}</div></div>
       ${mineLeft.length ? `<div class="notice warn">${icon('image-off', 'i16')}<div>รูปยังส่งไม่ครบ ${mineLeft.length} รูป · กด "ลองส่งรูปใหม่" (ต้องเปิดหน้านี้ค้างไว้ ถ้าปิดหน้าไปรูปที่ค้างจะหาย)</div></div>` : ''}
       <div class="card" style="margin-top:12px"><div class="card-head"><h3>${icon('door-open')} ห้อง ${esc(c.room_code)}${c.room_name ? ' · ' + esc(c.room_name) : ''}</h3>${badge(c.status)}</div><div class="card-body"><div class="sv-kv">
         ${kv('อาคาร', esc(c.building || ''))}${kv('ห้องประจำ', esc(homesText(c.homes)))}${kv('วันที่ เวลา', fmtDate(c.at_date) + (c.at_time ? ' ' + esc(c.at_time.slice(0, 5)) + ' น.' : ''))}
