@@ -149,11 +149,11 @@ t('แผนการสอน: menu, route and bell lines are wired in app.js',
 vm.runInContext(fs.readFileSync(new URL('../js/changelog.js', import.meta.url), 'utf8'), ctx);
 t('ประวัติการเปลี่ยนแปลง: every menu has entries and a history tab; newest date first; text escaped', () => {
   const CL = ctx.window.CL || ctx.CL;
-  for (const k of ['home', 'sv', 'lp', 'tt', 'sub', 'admins']) assert.ok((CL.LOG[k] || []).length && CL.LOG[k].every(([d, x]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && x), k);
+  for (const k of ['home', 'sv', 'lp', 'tt', 'sub', 'ol', 'admins']) assert.ok((CL.LOG[k] || []).length && CL.LOG[k].every(([d, x]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && x), k);
   CL.LOG.zz = [['2026-01-01', 'old'], ['2026-12-01', '<b>new</b>']];
   const h = CL.html('zz'); assert.ok(h.indexOf('&lt;b&gt;new') < h.indexOf('old') && !h.includes('<b>new'));
   const src = (f) => fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8');
-  for (const [f, k] of [['lessonplan.js', "CL.html('lp')"], ['substitute.js', "CL.html('sub')"], ['timetable.js', "CL.html('tt')"], ['supervise.js', "CL.html('sv')"], ['app.js', "CL.html('admins')"], ['app.js', "CL.html('home')"]]) assert.ok(src(f).includes(k), f + ' ' + k);
+  for (const [f, k] of [['lessonplan.js', "CL.html('lp')"], ['substitute.js', "CL.html('sub')"], ['timetable.js', "CL.html('tt')"], ['supervise.js', "CL.html('sv')"], ['online.js', "CL.html('ol')"], ['app.js', "CL.html('admins')"], ['app.js', "CL.html('home')"]]) assert.ok(src(f).includes(k), f + ' ' + k);
   assert.ok(src('home.js').includes("CL.bar(['#/', 'ภาพรวม']") && src('supervise.js').includes("CL.bar(['#/sv/new'") && src('supervise.js').includes("CL.bar(['#/sv/' + c.id"));
 });
 t('ประวัติการเปลี่ยนแปลง: audit table (who / what / when) escaped, เมนู column only on the home page, fill() wired in setPage', () => {
@@ -162,6 +162,16 @@ t('ประวัติการเปลี่ยนแปลง: audit table 
   const one = CL.auditTable(rows, 'lp'), all = CL.auditTable(rows, 'home');
   assert.ok(!one.includes('<b>d') && !one.includes('<i>x') && one.includes('09:29') && !one.includes('<th>เมนู</th>') && all.includes('<th>เมนู</th>') && all.includes('แผนการสอน'));
   assert.ok(fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8').includes('CL.fill()'));
+});
+
+t('TK Online Classroom: room search, LINE link rule like the database, card escapes, menu + route wired', () => {
+  vm.runInContext(fs.readFileSync(new URL('../js/online.js', import.meta.url), 'utf8'), ctx);
+  const OL = ctx.window.OL || ctx.OL;
+  const x = { g: 1, r: 4, adv: ['ครูเอ'] };
+  assert.ok(OL.match(x, '1/4') && OL.match(x, 'ม.1/4') && OL.match(x, '4') && !OL.match(x, '1/40') && OL.match(x, 'เอ') && !OL.match(x, 'บี') && OL.match(x, ''));
+  assert.ok(OL.okUrl('https://line.me/R/ti/g/AbC_1-2') && !OL.okUrl('http://line.me/x') && !OL.okUrl("https://line.me/x' onclick=1") && !OL.okUrl('javascript:alert(1)') && !OL.okUrl('https://evil.com/line.me/'));
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), src = fs.readFileSync(new URL('../js/online.js', import.meta.url), 'utf8');
+  assert.ok(app.includes("a('ol', ") && app.includes("path === 'ol') return OL.page(q)") && src.includes("rpc('ol_set'") && src.includes('esc(x.url)') && src.includes('rel="noopener noreferrer"'));
 });
 
 // new-version bar: a different ?v= in a fresh index.html → reload once right after opening, else the bar

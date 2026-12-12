@@ -267,3 +267,14 @@ html.dark .cl-list h3{color:#8fc1ee}
 /* ผู้ดูแลเว็บ: tick column for sending a notification (44 px tap area) */
 .pk-l{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;cursor:pointer}
 html.dark .bulk-bar{background:var(--surf2);border-color:var(--ink-200)}
+
+/* TK Online Classroom (js/online.js) */
+.ol-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.ol-card{background:var(--white);border:1px solid var(--ink-100);border-radius:var(--radius-lg,14px);padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.ol-card.off{background:var(--ink-50)}
+.ol-card[hidden]{display:none}
+.ol-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:600 18px var(--font-display)}
+.ol-adv{overflow-wrap:anywhere;min-height:1.4em}
+.ol-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+@media (max-width:640px){.ol-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ol-card{padding:10px}.ol-acts .btn{min-height:44px;flex:1 1 auto}}
+@media screen{html.dark .ol-card{background:var(--surf);border-color:var(--ink-200)}html.dark .ol-card.off{background:var(--surf2)}}
