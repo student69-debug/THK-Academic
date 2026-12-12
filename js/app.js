@@ -150,7 +150,7 @@
   function setPage(title, html) {
     $('#page-title').textContent = title;
     $('#content').innerHTML = html;
-    nav(); bell(); UI.refreshIcons(); UI.hydratePhotos($('#content')); UI.paginate($('#content')); if (window.Push) Push.fillAll($('#content'));
+    nav(); bell(); UI.refreshIcons(); UI.hydratePhotos($('#content')); UI.paginate($('#content')); if (window.Push) Push.fillAll($('#content')); if (window.CL) CL.fill();
     document.querySelector('.shell').classList.remove('nav-open');
     const on = $('#content .tabs a.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });   // phones: the chosen tab stays in sight
   }

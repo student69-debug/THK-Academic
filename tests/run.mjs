@@ -156,4 +156,11 @@ t('ประวัติการเปลี่ยนแปลง: every menu h
   for (const [f, k] of [['lessonplan.js', "CL.html('lp')"], ['substitute.js', "CL.html('sub')"], ['timetable.js', "CL.html('tt')"], ['supervise.js', "CL.html('sv')"], ['app.js', "CL.html('admins')"], ['app.js', "CL.html('home')"]]) assert.ok(src(f).includes(k), f + ' ' + k);
   assert.ok(src('home.js').includes("CL.bar(['#/', 'ภาพรวม']") && src('supervise.js').includes("CL.bar(['#/sv/new'") && src('supervise.js').includes("CL.bar(['#/sv/' + c.id"));
 });
+t('ประวัติการเปลี่ยนแปลง: audit table (who / what / when) escaped, เมนู column only on the home page, fill() wired in setPage', () => {
+  const CL = ctx.window.CL || ctx.CL;
+  const rows = [{ at: '2026-12-12T02:29:00Z', menu: 'lp', by_name: '<i>x</i>', action: 'ผ่าน', detail: '<b>d</b>' }];
+  const one = CL.auditTable(rows, 'lp'), all = CL.auditTable(rows, 'home');
+  assert.ok(!one.includes('<b>d') && !one.includes('<i>x') && one.includes('09:29') && !one.includes('<th>เมนู</th>') && all.includes('<th>เมนู</th>') && all.includes('แผนการสอน'));
+  assert.ok(fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8').includes('CL.fill()'));
+});
 console.log(`${n} pass`);

@@ -15,6 +15,7 @@
       ['2026-12-11', 'กระดิ่ง: เปิดดูแล้วตัวเลขหาย · ปุ่ม "ล้างการแจ้งเตือน" ล้างได้ทุกเครื่อง'],
       ['2026-12-12', 'ทุกเมนูมีแท็บ "ประวัติการเปลี่ยนแปลง"'],
       ['2026-12-12', 'หน้ารายละเอียดใบนิเทศมีแท็บ "ประวัติการเปลี่ยนแปลง" ด้วย'],
+      ['2026-12-12', 'แท็บประวัติการเปลี่ยนแปลงมีตาราง "ใคร ทำอะไร เมื่อไร" ของทุกเมนู (เฉพาะผู้ดูแล THK-Academic และผู้บริหาร)'],
     ],
     sv: [
       ['2026-12-08', 'เปิดเมนูนิเทศห้องเรียน: บันทึกนิเทศ 5 ด้าน แนบรูป ใบรายงาน A4 พิมพ์ / PDF'],
@@ -59,8 +60,40 @@
     const by = new Map();
     (LOG[key] || []).forEach(([d, t]) => by.set(d, [...(by.get(d) || []), t]));
     const days = [...by].sort((a, b) => b[0].localeCompare(a[0]));
-    if (!days.length) return `<div class="card"><div class="card-body">${UI.empty('ยังไม่มีประวัติ', 'history')}</div></div>`;
-    return `<div class="card"><div class="card-body cl-list">${days.map(([d, ts]) => `<section><h3>${fmtDate(d)}</h3><ul>${ts.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></section>`).join('')}</div></div>`;
+    const feat = days.length ? `<div class="card-body cl-list">${days.map(([d, ts]) => `<section><h3>${fmtDate(d)}</h3><ul>${ts.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></section>`).join('')}</div>`
+      : `<div class="card-body">${UI.empty('ยังไม่มีประวัติ', 'history')}</div>`;
+    // who did what (acad_history): THK-Academic admins + executives only — the database decides, this only hides the card
+    const audit = canAudit() ? `<div class="card" id="cl-audit" data-menu="${esc(key)}" style="margin-bottom:16px"><div class="card-head"><h3>${icon('list-checks')} ใคร ทำอะไร เมื่อไร</h3>
+        <input class="input cl-q" type="search" placeholder="ค้นหาชื่อ / การกระทำ / รายละเอียด" aria-label="ค้นหาประวัติ"></div><div class="cl-audit-body card-body">กำลังโหลด…</div></div>` : '';
+    return `${audit}<div class="card"><div class="card-head"><h3>${icon('sparkles')} ฟีเจอร์ใหม่${key === 'home' ? 'ของเว็บ' : 'ของเมนูนี้'}</h3></div>${feat}</div>`;
   }
-  window.CL = { LOG, tab, bar, html };
+
+  const MENU = { sv: 'นิเทศ', lp: 'แผนการสอน', tt: 'ตารางสอน', sub: 'จัดสอนแทน', admins: 'ผู้ดูแลเว็บ' };
+  const canAudit = () => window.Store && (Store.isAdmin() || Store.isExec());
+  const when = (ts) => { const d = new Date(Date.parse(ts) + 7 * 36e5).toISOString(); return `${fmtDate(d.slice(0, 10))} · ${d.slice(11, 16)} น.`; };
+  // table of acad_history rows (newest first); key 'home' = every menu with a เมนู column
+  function auditTable(rows, key) {
+    if (!rows.length) return UI.empty('ยังไม่มีรายการ', 'history');
+    const all = key === 'home';
+    return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>เมื่อ</th><th>ผู้แก้ไข</th>${all ? '<th>เมนู</th>' : ''}<th>การกระทำ</th><th>รายละเอียด</th></tr></thead><tbody>
+      ${rows.map((r) => `<tr><td style="white-space:nowrap">${when(r.at)}</td><td>${esc(r.by_name || 'ระบบ')}</td>${all ? `<td>${esc(MENU[r.menu] || r.menu)}</td>` : ''}
+        <td><span class="badge b-neutral">${esc(r.action)}</span></td><td>${esc(r.detail || '')}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+  async function fill() {
+    const box = document.getElementById('cl-audit'); if (!box || box.dataset.done) return;
+    box.dataset.done = '1';
+    const key = box.dataset.menu, body = box.querySelector('.cl-audit-body');
+    let q = Store.sb.from('acad_history').select('at,menu,by_name,action,detail').order('at', { ascending: false }).limit(1000);
+    if (key !== 'home') q = q.eq('menu', key);
+    const { data, error } = await q;
+    if (error) { body.innerHTML = UI.empty('โหลดไม่สำเร็จ: ' + esc(error.message), 'triangle-alert'); return; }
+    const draw = () => {
+      const s = box.querySelector('.cl-q').value.trim().toLowerCase();
+      body.innerHTML = auditTable(s ? data.filter((r) => [r.by_name, r.action, r.detail].join(' ').toLowerCase().includes(s)) : data, key);
+      UI.refreshIcons();
+    };
+    box.querySelector('.cl-q').addEventListener('input', draw);
+    draw();
+  }
+  window.CL = { LOG, tab, bar, html, fill, auditTable };
 })();
