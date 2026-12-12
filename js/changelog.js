@@ -16,6 +16,7 @@
       ['2026-12-12', 'ทุกเมนูมีแท็บ "ประวัติการเปลี่ยนแปลง"'],
       ['2026-12-12', 'หน้ารายละเอียดใบนิเทศมีแท็บ "ประวัติการเปลี่ยนแปลง" ด้วย'],
       ['2026-12-12', 'แท็บประวัติการเปลี่ยนแปลงมีตาราง "ใคร ทำอะไร เมื่อไร" ของทุกเมนู (เฉพาะผู้ดูแล THK-Academic และผู้บริหาร)'],
+      ['2026-12-12', 'ตารางประวัติ: การลบ / เอาออก / ยกเลิก เป็นป้ายสีแดง · บันทึกการแนบและลบไฟล์แผนการสอน'],
     ],
     sv: [
       ['2026-12-08', 'เปิดเมนูนิเทศห้องเรียน: บันทึกนิเทศ 5 ด้าน แนบรูป ใบรายงาน A4 พิมพ์ / PDF'],
@@ -63,7 +64,7 @@
     const feat = days.length ? `<div class="card-body cl-list">${days.map(([d, ts]) => `<section><h3>${fmtDate(d)}</h3><ul>${ts.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></section>`).join('')}</div>`
       : `<div class="card-body">${UI.empty('ยังไม่มีประวัติ', 'history')}</div>`;
     // who did what (acad_history): THK-Academic admins + executives only — the database decides, this only hides the card
-    const audit = canAudit() ? `<div class="card" id="cl-audit" data-menu="${esc(key)}" style="margin-bottom:16px"><div class="card-head"><h3>${icon('list-checks')} ใคร ทำอะไร เมื่อไร</h3>
+    const audit = canAudit() ? `<div class="card" id="cl-audit" data-menu="${esc(key)}" style="margin-bottom:16px"><div class="card-head"><h3>${icon('list-checks')} ประวัติการเปลี่ยนแปลง · ${esc(key === 'home' ? 'ทุกเมนู' : MENU[key] || key)}<span class="muted small" style="font-weight:400"> · ใคร ทำอะไร เมื่อไร</span></h3>
         <input class="input cl-q" type="search" placeholder="ค้นหาชื่อ / การกระทำ / รายละเอียด" aria-label="ค้นหาประวัติ"></div><div class="cl-audit-body card-body">กำลังโหลด…</div></div>` : '';
     return `${audit}<div class="card"><div class="card-head"><h3>${icon('sparkles')} ฟีเจอร์ใหม่${key === 'home' ? 'ของเว็บ' : 'ของเมนูนี้'}</h3></div>${feat}</div>`;
   }
@@ -77,7 +78,7 @@
     const all = key === 'home';
     return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>เมื่อ</th><th>ผู้แก้ไข</th>${all ? '<th>เมนู</th>' : ''}<th>การกระทำ</th><th>รายละเอียด</th></tr></thead><tbody>
       ${rows.map((r) => `<tr><td style="white-space:nowrap">${when(r.at)}</td><td>${esc(r.by_name || 'ระบบ')}</td>${all ? `<td>${esc(MENU[r.menu] || r.menu)}</td>` : ''}
-        <td><span class="badge b-neutral">${esc(r.action)}</span></td><td>${esc(r.detail || '')}</td></tr>`).join('')}</tbody></table></div>`;
+        <td><span class="badge ${/ลบ|เอาออก|เอาสิทธิ์ออก|ยกเลิก/.test(r.action + ' ' + (r.detail || '').slice(0, 14)) ? 'b-danger' : 'b-neutral'}">${esc(r.action)}</span></td><td>${esc(r.detail || '')}</td></tr>`).join('')}</tbody></table></div>`;
   }
   async function fill() {
     const box = document.getElementById('cl-audit'); if (!box || box.dataset.done) return;
