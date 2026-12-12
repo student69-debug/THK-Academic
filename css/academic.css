@@ -219,6 +219,7 @@ a.stat.link:hover{transform:translateY(-2px)}
   .tabbar .bell-n{position:absolute;top:0;left:calc(50% + 4px);right:auto;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--red-700);color:#fff;font:600 11px/18px var(--font-display);text-align:center}
   .topbar .menu-btn,.topbar .bell-btn{display:none!important}
   .shell:not([hidden]) .content{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+  body:has(>.shell:not([hidden])) .update-bar{bottom:calc(80px + env(safe-area-inset-bottom))}
 }
 @media (min-width:641px) and (max-width:1080px){
   .tabbar{padding-left:max(4px,calc(50% - 300px));padding-right:max(4px,calc(50% - 300px))}
@@ -227,6 +228,7 @@ a.stat.link:hover{transform:translateY(-2px)}
   html.dark .tabbar{background:var(--surf);border-top-color:var(--ink-200);box-shadow:0 -4px 16px rgba(0,0,0,.35)}
   html.dark .tabbar a.on,html.dark .tabbar .tb-main{color:#8fc1ee}
   html.dark .tabbar .tb-main svg{box-shadow:0 6px 16px rgba(0,0,0,.45),0 0 0 4px var(--surf)}
+  html.dark .update-bar{background:var(--surf);color:var(--ink-900);box-shadow:0 10px 30px rgba(0,0,0,.55)}
 }
 @media print{.tabbar{display:none!important}}
 /* bell head with "ล้างการแจ้งเตือน" (Student Life's look) */

@@ -65,6 +65,12 @@
       if (W <= 640 && (el.matches('.page-head .btn, .sv-chip, button[type=submit], .dialog-foot .btn')) && r.height < 43.5) out.small.push(name + ' | ' + el.textContent.trim().slice(0, 30) + ' ' + Math.round(r.height));
     });
   };
+  if (new URLSearchParams(location.search).get('bar')) { // &bar=1: the new-version bar as version.js draws it; must sit above the bottom tab bar
+    const el = d.createElement('div'); el.className = 'update-bar'; el.innerHTML = '<span>มีระบบเวอร์ชันใหม่ · บันทึกงานที่ทำอยู่ก่อน แล้วกดโหลดใหม่</span><button type="button" class="btn primary">โหลดใหม่</button>'; d.body.appendChild(el);
+    const tb = d.querySelector('#tabbar'), r = el.getBoundingClientRect(), tr = tb && tb.getBoundingClientRect();
+    if (tr && tr.height && r.bottom > tr.top + 1) out.outside.push('update-bar covers the tab bar ' + Math.round(r.bottom) + ' > ' + Math.round(tr.top));
+    if (r.right > W + 1 || r.left < -1) out.outside.push('update-bar outside the screen');
+  }
   const stop = new URLSearchParams(location.search).get('stop');
   const go = async (h, name) => { w.location.hash = h; await wait(700); measure(name || h); };
   if (stop && stop.startsWith('#')) { fr.style.height = (new URLSearchParams(location.search).get('h') || 1600) + 'px'; await go(stop); if (stop === '#/sv/new') ['l2', 'lx', 'a3'].forEach((o) => d.querySelector(`[data-o="${o}"]`).click()); return; }

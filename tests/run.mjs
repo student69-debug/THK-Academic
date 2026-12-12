@@ -163,4 +163,31 @@ t('ประวัติการเปลี่ยนแปลง: audit table 
   assert.ok(!one.includes('<b>d') && !one.includes('<i>x') && one.includes('09:29') && !one.includes('<th>เมนู</th>') && all.includes('<th>เมนู</th>') && all.includes('แผนการสอน'));
   assert.ok(fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8').includes('CL.fill()'));
 });
+
+// new-version bar: a different ?v= in a fresh index.html → reload once right after opening, else the bar
+async function verRun(newV, openedAgo, tried) {
+  const store = { 'acad-reloaded-for': tried }, out = { reload: 0, bar: null };
+  const body = { appendChild: (el) => { out.bar = el; } };
+  const el = () => ({ setAttribute() {}, innerHTML: '', querySelector: () => ({ addEventListener() {} }) });
+  const now = Date.now(), c = {
+    document: { currentScript: { src: 'js/version.js?v=20261212m' }, body, createElement: el, addEventListener() {}, visibilityState: 'visible' },
+    location: { pathname: '/THK-Academic/', reload: () => { out.reload++; } },
+    sessionStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } },
+    fetch: async () => ({ ok: true, text: async () => '<script src="js/version.js?v=' + newV + '"></script>' }),
+    setInterval() {}, window: {}, Date: { now: () => now + openedAgo },
+  };
+  c.Date.now = (() => { let first = true; return () => (first ? (first = false, now) : now + openedAgo); })();
+  vm.createContext(c); vm.runInContext(fs.readFileSync(new URL('../js/version.js', import.meta.url), 'utf8'), c);
+  await new Promise((r) => setTimeout(r, 10));
+  return { ...out, store, api: c.window.AcadVersion };
+}
+const verSame = await verRun('20261212m', 0, null), verEarly = await verRun('20261212z', 0, null), verLate = await verRun('20261212z', 60000, null), verLoop = await verRun('20261212z', 0, '20261212z');
+t('new-version bar: same stamp = nothing; new stamp = one reload right after opening, the bar later or after a reload, own sessionStorage key', () => {
+  assert.ok(!verSame.reload && !verSame.bar);
+  assert.ok(verEarly.reload === 1 && !verEarly.bar && verEarly.store['acad-reloaded-for'] === '20261212z');
+  assert.ok(!verLate.reload && verLate.bar && verLate.bar.className === 'update-bar' && verLate.bar.innerHTML.includes('มีระบบเวอร์ชันใหม่'));
+  assert.ok(!verLoop.reload && verLoop.bar, 'no reload loop');
+  assert.ok(verSame.api && verSame.api.mine === '20261212m');
+  assert.ok(/<script src="js\/version\.js\?v=\w+"><\/script>\s*<script src="js\/config\.js/.test(fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8')), 'version.js loads before the app');
+});
 console.log(`${n} pass`);

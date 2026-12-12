@@ -6,7 +6,7 @@ sleep 1
 for W in 375 768 1280; do
   P=$(cygpath -w "${TMP:-/tmp}/thk-academic-crawl-$W"); rm -rf "${TMP:-/tmp}/thk-academic-crawl-$W"
   timeout 120 "$CH" --headless=new --disable-gpu --user-data-dir="$P" --window-size=1400,900 --virtual-time-budget=60000 \
-    --dump-dom "http://127.0.0.1:5181/tools/crawl.html?w=$W" 2>/dev/null | grep -o '<pre id="out">.*</pre>' | sed 's/<pre id="out">//; s/<\/pre>//'
+    --dump-dom "http://127.0.0.1:5181/tools/crawl.html?w=$W$CRAWL_EXTRA" 2>/dev/null | grep -o '<pre id="out">.*</pre>' | sed 's/<pre id="out">//; s/<\/pre>//'
   echo
 done
 kill $SRV
