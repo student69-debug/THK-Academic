@@ -23,7 +23,9 @@
 
   // days × periods grid; cell text depends on the view (class view shows the teacher, teacher view the class)
   function grid(slots, byTeacher) {
-    const used = periods.filter((p) => slots.some((s) => s.period === p.period));
+    // every period of the school day like the printed timetable (owner, 12 Dec 2026: a free first period must still show);
+    // shortcut: day = periods 0–9 (10–11 had no slots in 2/2569), later periods only when this grid uses them
+    const used = periods.filter((p) => p.period <= 9 || slots.some((s) => s.period === p.period));
     const at = new Map(slots.map((s) => [s.day + ':' + s.period, s]));
     const cell = (s) => {
       if (!s) return '<td></td>';
@@ -52,13 +54,16 @@
       let list; try { list = await loadNames(); } catch (e) { return out(UI.empty(e.message, 'triangle-alert')); }
       const mine = list.find((n) => n.confirmed && n.user_id === Store.profile.id);
       const pick = q.get('t') || (mine ? mine.name : '');
-      let html = `${head}<div class="toolbar"><div class="field grow"><label>ชื่อครู (ตามที่พิมพ์ในตาราง)</label><select class="input" id="tt-t"><option value="">— เลือก —</option>${list.map((n) => `<option ${n.name === pick ? 'selected' : ''}>${esc(n.name)}</option>`).join('')}</select></div></div>`;
+      let html = `${head}<div class="toolbar"><div class="field grow"><label>ค้นหาครู (ชื่อตามที่พิมพ์ในตาราง)</label><input class="input" id="tt-t" type="search" list="tt-tl" value="${esc(pick)}" placeholder="พิมพ์ชื่อครู แล้วเลือกจากรายการ" autocomplete="off"><datalist id="tt-tl">${list.map((n) => `<option value="${esc(n.name)}"></option>`).join('')}</datalist></div></div>`;
       if (pick) {
         const { data, error } = await Store.sb.from('tt_slots').select('grade,room,day,period,kind,subject,teacher,place').eq('year', term.year).eq('term', term.term).eq('teacher', pick);
         html += error ? UI.empty(error.message, 'triangle-alert') : `<div class="muted small" style="margin:8px 0">สอน ${(data || []).length} คาบต่อสัปดาห์</div>${grid(data || [], true)}`;
       }
       out(html);
-      document.getElementById('tt-t').addEventListener('change', (e) => App.go('#/tt?tab=teacher&t=' + encodeURIComponent(e.target.value)));
+      const ti = document.getElementById('tt-t'), names = new Set(list.map((n) => n.name));
+      const pickName = () => { const v = ti.value.trim(); if (names.has(v) && v !== pick) App.go('#/tt?tab=teacher&t=' + encodeURIComponent(v)); };
+      ti.addEventListener('input', pickName);   // choosing from the list fires input with the full name
+      ti.addEventListener('change', () => { pickName(); if (ti.value.trim() && !names.has(ti.value.trim())) UI.toast('ไม่พบชื่อนี้ในตารางสอน เลือกจากรายการที่ขึ้นมา', 'error'); });
       return;
     }
 

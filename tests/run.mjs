@@ -75,12 +75,13 @@ t('every css/js/img link of index.html carries the same ?v= stamp', () => {
   const v = [...fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8').matchAll(/(?:css|js|img)\/[\w.-]+\?v=(\w+)/g)].map((m) => m[1]);
   assert.ok(v.length >= 8); assert.equal(new Set(v).size, 1);
 });
-t('timetable grid: only used periods, breaks, class vs teacher view, text escaped', () => {
-  const P = [0, 1, 2, 3].map((p) => ({ period: p, starts: '08:0' + p + ':00', ends: '08:3' + p + ':00' }));
+t('timetable grid: every school-day period (0–9) even when free, later periods only when used, breaks, class vs teacher view, text escaped', () => {
+  const P = [0, 1, 2, 3, 10, 11].map((p) => ({ period: p, starts: '08:0' + p + ':00', ends: '08:3' + p + ':00' }));
   const S = [{ day: 1, period: 1, kind: 'class', subject: 'คณิต', teacher: 'ก', place: '247', grade: 1, room: 2 },
     { day: 1, period: 2, kind: 'break' }, { day: 2, period: 1, kind: 'activity', subject: 'ชุมนุม' }];
   const a = ctx.TT._test.grid(S, false, P), b = ctx.TT._test.grid(S, true, P);
-  assert.ok(!a.includes('>0<div') && !a.includes('>3<div'));      // periods 0 and 3 unused → no column
+  assert.ok(a.includes('>0<div') && a.includes('>3<div') && !a.includes('>10<div'));      // free periods 0 / 3 still shown, unused 10 not
+  assert.ok(ctx.TT._test.grid([{ day: 1, period: 10, kind: 'class', subject: 'x' }], false, P).includes('>10<div'));
   assert.ok(a.includes('ครูก') && a.includes('พัก') && a.includes('tt-activity'));
   assert.ok(b.includes('ม.1/2') && !b.includes('ครูก'));
   assert.ok(!ctx.TT._test.grid([{ day: 1, period: 1, kind: 'class', subject: '<x>' }], false, P).includes('<x>'));

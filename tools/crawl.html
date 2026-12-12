@@ -26,7 +26,9 @@
   const long = 'ครูตัวอย่างที่มีชื่อยาวมากเป็นพิเศษ นามสกุลยาวมาก';
   const ssRows = [1, 2, 3, 4, 5, 6].map((p) => ({ id: 's' + p, leave_id: 'l1', day: today, period: p, grade: 1, room: p, subject: 'คณิตศาสตร์พื้นฐานเพิ่มเติม', place: '247', orig_user: 'u2', orig_name: long,
     sub_user: p < 3 ? 'u1' : null, sub_name: p < 3 ? long : null, status: p < 3 ? 'assigned' : p === 6 ? 'none' : 'waiting', note: p === 6 ? 'นักเรียนทำใบงานที่ห้องสมุดตลอดคาบ' : null }));
-  T.tt_periods = [0, 1, 2, 3, 4, 5, 6].map((p) => ({ year: 2569, term: 2, period: p, starts: '08:' + (10 + p * 5) + ':00', ends: '09:' + (10 + p * 5) + ':00' }));
+  T.tt_slots = [1, 2, 3, 4, 5].flatMap((d) => [2, 3, 6].map((p) => ({ year: 2569, term: 2, grade: 1, room: 1, day: d, period: p, kind: 'class', subject: 'คอมเพิ่ม', teacher: 'ตัวอย่าง', place: '123' })));
+  T.tt_teachers = [{ year: 2569, term: 2, name: 'ตัวอย่าง', user_id: null, confirmed: false }, { year: 2569, term: 2, name: 'สมศรี', user_id: null, confirmed: false }];
+  T.tt_periods = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((p) => ({ year: 2569, term: 2, period: p, starts: '08:' + (10 + p * 5) + ':00', ends: '09:' + (10 + p * 5) + ':00' }));
   T.ss_roles = [{ user_id: 'u1' }];
   const pdf = (n) => ({ path: 'p1/f' + n + '.pdf', name: 'แผนการจัดการเรียนรู้ รายวิชาคณิตศาสตร์พื้นฐาน ม.1 ภาคเรียนที่ ' + n + ' ฉบับปรับปรุงล่าสุด.pdf', size: 2345678 });
   T.lp_settings = [{ term: '2/2569', plan_due: today, post_due: '2027-03-15', remind: true }];
@@ -74,7 +76,7 @@
   const stop = new URLSearchParams(location.search).get('stop');
   const go = async (h, name) => { w.location.hash = h; await wait(700); measure(name || h); };
   if (stop && stop.startsWith('#')) { fr.style.height = (new URLSearchParams(location.search).get('h') || 1600) + 'px'; await go(stop); if (stop === '#/sv/new') ['l2', 'lx', 'a3'].forEach((o) => d.querySelector(`[data-o="${o}"]`).click()); const ck = new URLSearchParams(location.search).get('click'); if (ck) d.querySelector(ck).click(); return; }
-  for (const h of ['#/', '#/sv/new', '#/sv/results', '#/sv/results?st=none', '#/sv/c1', '#/sv/c3', '#/sv/settings', '#/sv/settings?tab=form', '#/sv/settings?tab=rooms', '#/sv/settings?tab=leaders', '#/tt', '#/admins', '#/sub', '#/sub/mine', '#/sub?tab=leaves', '#/sub?tab=report', '#/sub?tab=settings', '#/lp', '#/lp?tab=check', '#/lp?tab=overview', '#/lp?tab=overview&st=none', '#/lp?tab=overview&k=post', '#/lp?tab=settings', '#/ol', '#/ol?tab=2', '#/ol?f=wait', '#/ol?tab=history', '#/?tab=history', '#/sv/results?tab=history', '#/sv/settings?tab=history', '#/tt?tab=history', '#/sub?tab=history', '#/lp?tab=history', '#/admins?tab=history']) await go(h);
+  for (const h of ['#/', '#/sv/new', '#/sv/results', '#/sv/results?st=none', '#/sv/c1', '#/sv/c3', '#/sv/settings', '#/sv/settings?tab=form', '#/sv/settings?tab=rooms', '#/sv/settings?tab=leaders', '#/tt', '#/tt?tab=teacher', '#/admins', '#/sub', '#/sub/mine', '#/sub?tab=leaves', '#/sub?tab=report', '#/sub?tab=settings', '#/lp', '#/lp?tab=check', '#/lp?tab=overview', '#/lp?tab=overview&st=none', '#/lp?tab=overview&k=post', '#/lp?tab=settings', '#/ol', '#/ol?tab=2', '#/ol?f=wait', '#/ol?tab=history', '#/?tab=history', '#/sv/results?tab=history', '#/sv/settings?tab=history', '#/tt?tab=history', '#/sub?tab=history', '#/lp?tab=history', '#/admins?tab=history']) await go(h);
   { await go('#/admins', 'admins'); d.querySelector('#pa').click(); await wait(150); measure('admins all ticked');
     out.pushPick = d.querySelector('#pn').textContent; d.querySelector('#psend').click(); await wait(250); measure('admins send dialog');
     out.pushDlg = !!d.querySelector('.dialog [name=title]'); d.querySelector('.dialog [data-close]').click(); await wait(100); }
