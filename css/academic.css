@@ -233,3 +233,12 @@ a.stat.link:hover{transform:translateY(-2px)}
 .bell-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .bell-head [data-bell-clear]{min-height:36px;font-weight:500;color:var(--red-700)}
 @media (max-width:640px){.bell-head [data-bell-clear]{min-height:44px}}
+/* แผนการสอน */
+.lp-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.lp-files{list-style:none;margin:0;padding:0}
+.lp-files li{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--ink-100,#eef0f4);min-width:0}
+.lp-files li a{flex:1;min-width:0;overflow-wrap:anywhere;min-height:28px}
+.lp-files li .icon-btn{flex:none}
+.lp-log{margin-top:14px}.lp-log ul{margin:6px 0 0;padding-left:18px}.lp-log li{margin:4px 0}
+#lp-ck .chip{display:inline-flex;align-items:center;gap:2px;margin:2px 0}
+@media (max-width:640px){.lp-files li .icon-btn{width:44px;height:44px}#lp-set .btn{min-height:44px}}

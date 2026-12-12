@@ -56,7 +56,7 @@ t('summary: per aspect counts and broken totals, cancelled left out', () => {
   assert.equal(s.broken[0].rooms.join(), '247,246');
 });
 t('no browser pop-ups and no raw confirm/alert in js/', () => {
-  for (const f of ['app.js', 'supervise.js', 'timetable.js', 'push.js', 'substitute.js', 'home.js']) assert.ok(!/(^|[^.\w])(confirm|alert|prompt)\(/m.test(fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8')), f);
+  for (const f of ['app.js', 'supervise.js', 'timetable.js', 'push.js', 'substitute.js', 'home.js', 'lessonplan.js']) assert.ok(!/(^|[^.\w])(confirm|alert|prompt)\(/m.test(fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8')), f);
 });
 t('phone bottom bar: inside the shell, filled by nav(), bell count copied, hidden on computers and in print', () => {
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8'), app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../css/academic.css', import.meta.url), 'utf8');
@@ -119,5 +119,26 @@ t('หน้าแรก: checks per week (Monday weeks, cancelled left out) and
   assert.equal(w.length, 8); assert.equal(w[7].from, '2026-12-07'); assert.equal(w[7].n, 2); assert.equal(w[6].n, 1);
   assert.equal(w.reduce((a, x) => a + x.n, 0), 3);
   assert.equal(roomsDone(c), 3);
+});
+vm.runInContext(fs.readFileSync(new URL('../js/lessonplan.js', import.meta.url), 'utf8'), ctx);
+t('แผนการสอน: PDF only, 20 MB, 10 files; send only an editable plan with a file; names escaped', () => {
+  const { fileErrors, canSend, late, fileList } = ctx.LP._test, MB = 1048576;
+  assert.ok(fileErrors([{ name: 'a.png', type: 'image/png', size: 1 }])[0].includes('PDF'));
+  assert.ok(fileErrors([{ name: 'a.pdf', type: 'application/pdf', size: 21 * MB }])[0].includes('20 MB'));
+  assert.ok(fileErrors([{ name: 'a.pdf', type: 'application/pdf', size: 1 }], 10)[0].includes('10 ไฟล์'));
+  assert.equal(fileErrors([{ name: 'แผน.PDF', type: '', size: MB }]).length, 0);
+  assert.equal(canSend({ status: 'draft', files: [] }), false);
+  assert.equal(canSend({ status: 'returned', files: [{}] }), true);
+  assert.equal(canSend({ status: 'passed', files: [{}] }), false);
+  assert.equal(canSend({ status: 'sent', files: [{}] }), false);
+  assert.equal(late({ sent_at: '2026-06-01T03:00:00Z' }, '2026-05-31'), true);
+  assert.equal(late({ sent_at: '2026-05-30T03:00:00Z' }, '2026-05-31'), false);
+  assert.equal(late(null, null), false);
+  assert.ok(!fileList({ files: [{ path: 'x/a.pdf', name: '<b>x</b>.pdf', size: 1 }] }, false).includes('<b>'));
+});
+t('แผนการสอน: menu, route and bell lines are wired in app.js', () => {
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes("a('lp', 'file-text', 'แผนการสอน')") && app.includes("if (path === 'lp') return LP.page(q);"));
+  assert.ok(app.includes("rpc('lp_inbox')") && app.includes('lines.lp = lpWait') && app.includes('Store.loadLp()]'));
 });
 console.log(`${n} pass`);

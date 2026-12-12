@@ -74,7 +74,9 @@
       if (error) throw new Error('ส่งรูปไม่สำเร็จ: ' + error.message);
       return path;
     },
-    driveSync(path) { sb.functions.invoke('drive-sync', { body: { bucket: 'sv-photos', path } }).catch(() => { /* the 15-minute retry copies it */ }); },
+    driveSync(path, bucket = 'sv-photos') { sb.functions.invoke('drive-sync', { body: { bucket, path } }).catch(() => { /* the 15-minute retry copies it */ }); },
+    lpInbox: null,
+    async loadLp() { try { this.lpInbox = await this.rpc('lp_inbox'); } catch (e) { this.lpInbox = null; } },
   };
 
   /* ---- shell ---- */
@@ -86,6 +88,7 @@
     const a = (href, ic, label) => `<a href="#/${href}" class="${is(href) ? 'active' : ''}">${icon(ic)}<span>${esc(label)}</span></a>`;
     $('#nav').innerHTML = a('', 'layout-dashboard', 'หน้าแรก')
       + `<div class="nav-label">นิเทศภายในสถานศึกษา</div>${Store.canWrite() ? a('sv/new', 'clipboard-check', 'นิเทศบรรยากาศห้องเรียน') : ''}${a('sv/results', 'chart-column', 'ผลการนิเทศ')}`
+      + `<div class="nav-label">งานวิชาการ</div>${a('lp', 'file-text', 'แผนการสอน')}`
       + `<div class="nav-label">ตารางสอน</div>${a('tt', 'calendar-days', 'ตารางสอน')}${a('sub', 'user-round-check', 'จัดสอนแทน')}${a('sub/mine', 'calendar-check', 'สอนแทนของฉัน')}`
       + (Store.isAdmin() ? `<div class="nav-label">ระบบ</div>${a('sv/settings', 'settings', 'ตั้งค่านิเทศ')}${a('admins', 'shield-check', 'ผู้ดูแลเว็บ')}` : '');
     // phone / tablet bottom bar (Student Life's tab bar): home · supervision · round menu button · bell · my substitute periods
@@ -108,7 +111,10 @@
     if (mySubs) lines.sub = mySubs;
     if (toPick) lines.pick = toPick;
     w.forEach((c) => { lines['sv:' + c.id] = 1; });
-    return { w, mySubs, toPick, lines };
+    const lpWait = (Store.lpInbox && Store.lpInbox.wait) || 0, lpBack = !!(Store.lpInbox && Store.lpInbox.returned);
+    if (lpWait) lines.lp = lpWait;
+    if (lpBack) lines.lpr = 1;
+    return { w, mySubs, toPick, lpWait, lpBack, lines };
   }
   function bellSeen(clear) {
     const m = bellMarks(), { lines } = bellLines(), newest = Store.notices.length ? Store.notices[0].at : null;
@@ -122,7 +128,7 @@
   }
   function bell() {
     const box = $('#bell-box'), m = bellMarks(), seen = m.seen || {};
-    const { w, mySubs, toPick, lines } = bellLines();
+    const { w, mySubs, toPick, lpWait, lpBack, lines } = bellLines();
     const shown = Store.notices.filter((n) => !m.cleared || n.at > m.cleared);
     let total = shown.filter((n) => !m.at || n.at > m.at).length;
     Object.keys(lines).forEach((k) => { total += Math.max(0, lines[k] - (seen[k] || 0)); });
@@ -133,6 +139,8 @@
     document.querySelectorAll('.bell-btn .bell-n, #tabbar .bell-n').forEach((n) => { n.textContent = total ? String(total) : ''; });
     if (window.Push) Push.badge(total);
     const subLines = (mySubs ? `<a class="bell-item" href="#/sub/mine">${icon('calendar-check', 'i16')}<span>วันนี้คุณมีคาบสอนแทน ${mySubs} คาบ</span></a>` : '')
+      + (lpWait ? `<a class="bell-item" href="#/lp?tab=check">${icon('file-text', 'i16')}<span>แผนการสอนรอคุณตรวจ ${lpWait} ฉบับ</span></a>` : '')
+      + (lpBack ? `<a class="bell-item" href="#/lp">${icon('undo-2', 'i16')}<span>แผนการสอนของคุณถูกส่งกลับให้แก้</span></a>` : '')
       + (toPick ? `<a class="bell-item" href="#/sub">${icon('user-round-check', 'i16')}<span>คาบที่ยังไม่ได้จัดครูสอนแทนวันนี้ ${toPick} คาบ</span></a>` : '');
     const clearBtn = (shown.length || total) ? '<button type="button" class="btn ghost sm" data-bell-clear>ล้างการแจ้งเตือน</button>' : '';
     box.innerHTML = `<div class="bell-head"><span>รอคุณดำเนินการ</span>${clearBtn}</div>${waitN ? subLines + w.slice(0, 30).map((c) => `<a class="bell-item" href="#/sv/${esc(c.id)}">${icon('triangle-alert', 'i16')}<span>ห้อง ${esc(c.room_code)} พบเรื่องที่ต้องปรับปรุง · ${UI.fmtDate(c.at_date)}</span></a>`).join('') : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}
@@ -182,6 +190,7 @@
       if (path === 'sv/results') return SV.results(q);
       if (path === 'sv/settings') return Store.isAdmin() ? SV.settings(q) : lock('ตั้งค่านิเทศ', 'เฉพาะผู้ดูแล THK-Academic');
       if (path.startsWith('sv/')) return SV.detail(path.slice(3));
+      if (path === 'lp') return LP.page(q);
       if (path === 'tt') return TT.page(q);
       if (path === 'sub' || path === 'sub/mine') return SUB.page(q, path);
       if (path === 'admins') return Store.isAdmin() ? admins() : lock('ผู้ดูแลเว็บ', 'เฉพาะผู้ดูแล THK-Academic');
@@ -250,7 +259,7 @@
       Store.arranger = Store.profile.acad || (sr || []).length > 0;
       Store.settings = st; Store.rooms = rooms || [];
       Store.myHomes = (tr || []).map((t) => `${t.grade}/${t.room}`);
-      await Promise.all([Store.loadRecent(), Store.loadNotices(), Store.loadSubs()]);
+      await Promise.all([Store.loadRecent(), Store.loadNotices(), Store.loadSubs(), Store.loadLp()]);
       $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
       $('#user-name').textContent = Store.profile.name; syncTheme();
       if (window.Push) Push.register(); // installable app + notifications (sw.js)
@@ -270,8 +279,8 @@
   // problems from other people: re-read every 60 s while the tab is shown; redraw only the home page / bell, never a form being filled
   setInterval(async () => {
     if (document.hidden || !Store.profile) return;
-    const sig = () => JSON.stringify([Store.recent.map((c) => [c.id, c.status]), Store.notices.map((n) => n.id), Store.subsToday.map((r) => [r.id, r.status, r.sub_user]), ls.get(bellKey())]), before = sig();
-    try { await Promise.all([Store.loadRecent(), Store.loadNotices(), Store.loadSubs()]); } catch (e) { return; }
+    const sig = () => JSON.stringify([Store.recent.map((c) => [c.id, c.status]), Store.notices.map((n) => n.id), Store.subsToday.map((r) => [r.id, r.status, r.sub_user]), Store.lpInbox, ls.get(bellKey())]), before = sig();
+    try { await Promise.all([Store.loadRecent(), Store.loadNotices(), Store.loadSubs(), Store.loadLp()]); } catch (e) { return; }
     if (sig() === before) return;
     if (!route.split('?')[0] && !$('#dialog-root').innerHTML) render(); else bell();
   }, 60000);

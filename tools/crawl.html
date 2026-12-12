@@ -28,11 +28,17 @@
     sub_user: p < 3 ? 'u1' : null, sub_name: p < 3 ? long : null, status: p < 3 ? 'assigned' : p === 6 ? 'none' : 'waiting', note: p === 6 ? 'นักเรียนทำใบงานที่ห้องสมุดตลอดคาบ' : null }));
   T.tt_periods = [0, 1, 2, 3, 4, 5, 6].map((p) => ({ year: 2569, term: 2, period: p, starts: '08:' + (10 + p * 5) + ':00', ends: '09:' + (10 + p * 5) + ':00' }));
   T.ss_roles = [{ user_id: 'u1' }];
-  const SSR = { ss_list: ssRows, ss_leave_list: [{ id: 'l1', user_id: 'u2', name: long, kind: 'sick', from_date: today, to_date: today, note: 'ไข้หวัดใหญ่ แพทย์ให้พักสามวัน', status: 'active', items: 6, waiting: 3 }],
+  const pdf = (n) => ({ path: 'p1/f' + n + '.pdf', name: 'แผนการจัดการเรียนรู้ รายวิชาคณิตศาสตร์พื้นฐาน ม.1 ภาคเรียนที่ ' + n + ' ฉบับปรับปรุงล่าสุด.pdf', size: 2345678 });
+  T.lp_settings = [{ year: 2569, due: today }];
+  T.lp_checkers = [{ dept: 'คณิตศาสตร์', user_id: 'u1' }];
+  T.lp_plans = [{ id: 'p1', user_id: 'u1', name: 'ผู้ดูแลตัวอย่าง', dept: 'คณิตศาสตร์', year: 2569, files: [pdf(1), pdf(2)], note: 'สอนคณิตศาสตร์ ม.1 และ ม.4', status: 'returned', sent_at: new Date().toISOString(), checked_name: long, checked_at: new Date().toISOString(), check_note: 'เพิ่มแผนหน่วยที่ 3 และการวัดผลประเมินผลให้ครบทุกหน่วย', log: [{ at: new Date().toISOString(), action: 'send', by: 'ผู้ดูแลตัวอย่าง' }, { at: new Date().toISOString(), action: 'return', by: long, note: 'เพิ่มแผนหน่วยที่ 3' }] },
+    { id: 'p2', user_id: 'u2', name: long, dept: 'คณิตศาสตร์', year: 2569, files: [pdf(1)], note: null, status: 'sent', sent_at: new Date().toISOString(), log: [] }];
+  const SSR = { lp_inbox: { wait: 1, returned: true }, lp_overview: [{ user_id: 'u1', name: 'ผู้ดูแลตัวอย่าง', dept: 'คณิตศาสตร์', plan_id: 'p1', status: 'returned', sent_at: today, files: 2 }, { user_id: 'u2', name: long, dept: 'คณิตศาสตร์', plan_id: 'p2', status: 'sent', sent_at: today, files: 1 }, { user_id: 'u3', name: 'ครูตัวอย่าง', dept: 'วิทยาศาสตร์และเทคโนโลยี', plan_id: null, status: 'none', files: 0 }],
+    ss_list: ssRows, ss_leave_list: [{ id: 'l1', user_id: 'u2', name: long, kind: 'sick', from_date: today, to_date: today, note: 'ไข้หวัดใหญ่ แพทย์ให้พักสามวัน', status: 'active', items: 6, waiting: 3 }],
     ss_people: [{ id: 'u1', name: 'ผู้ดูแลตัวอย่าง', dept: null, arranger: false, acad: true, tt: false }, { id: 'u2', name: long, dept: 'คณิตศาสตร์', arranger: true, acad: false }],
     ss_candidates: [{ user_id: 'u3', name: long, dept: 'คณิตศาสตร์', busy: '', daily: 1, total: 0, same_dept: true, score: 100 }, { user_id: 'u4', name: 'ครูไม่ว่าง', dept: null, busy: 'class', daily: 5, total: 2, same_dept: false, score: 10 }, { user_id: 'u5', name: 'ครูยังไม่มีตารางสอน', dept: 'คณิตศาสตร์', busy: '', daily: 0, total: 0, same_dept: true, score: 100, tt: false }] };
   const img = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#c9a227"/></svg>');
-  const q = (t) => { const rows = T[t] || [], b = { _one: false }; ['select', 'eq', 'or', 'order', 'limit', 'like', 'range', 'not', 'in'].forEach((m) => { b[m] = (...a) => { if (m === 'eq' && t === 'sv_room_checks' && a[0] === 'id') b._id = a[1]; return b; }; });
+  const q = (t) => { const rows = T[t] || [], b = { _one: false }; ['select', 'eq', 'neq', 'or', 'order', 'limit', 'like', 'range', 'not', 'in'].forEach((m) => { b[m] = (...a) => { if (m === 'eq' && (t === 'sv_room_checks' || t === 'lp_plans') && a[0] === 'id') b._id = a[1]; return b; }; });
     b.maybeSingle = () => { b._one = true; return b; };
     b.then = (ok) => { const r = b._id ? rows.filter((x) => x.id === b._id) : rows; return Promise.resolve({ data: b._one ? r[0] || null : r, error: null }).then(ok); }; return b; };
   window.FAKE = { createClient: () => ({
@@ -60,13 +66,15 @@
   const stop = new URLSearchParams(location.search).get('stop');
   const go = async (h, name) => { w.location.hash = h; await wait(700); measure(name || h); };
   if (stop && stop.startsWith('#')) { fr.style.height = (new URLSearchParams(location.search).get('h') || 1600) + 'px'; await go(stop); if (stop === '#/sv/new') ['l2', 'lx', 'a3'].forEach((o) => d.querySelector(`[data-o="${o}"]`).click()); return; }
-  for (const h of ['#/', '#/sv/new', '#/sv/results', '#/sv/results?st=none', '#/sv/c1', '#/sv/c3', '#/sv/settings', '#/sv/settings?tab=form', '#/sv/settings?tab=rooms', '#/sv/settings?tab=leaders', '#/tt', '#/admins', '#/sub', '#/sub/mine', '#/sub?tab=leaves', '#/sub?tab=report', '#/sub?tab=settings']) await go(h);
+  for (const h of ['#/', '#/sv/new', '#/sv/results', '#/sv/results?st=none', '#/sv/c1', '#/sv/c3', '#/sv/settings', '#/sv/settings?tab=form', '#/sv/settings?tab=rooms', '#/sv/settings?tab=leaders', '#/tt', '#/admins', '#/sub', '#/sub/mine', '#/sub?tab=leaves', '#/sub?tab=report', '#/sub?tab=settings', '#/lp', '#/lp?tab=check', '#/lp?tab=overview', '#/lp?tab=overview&st=none', '#/lp?tab=settings']) await go(h);
   { await go('#/', 'bell'); try { w.localStorage.removeItem('acad-bell:u1'); } catch (e) { /* */ } w.App.render(); await wait(400);
     const n = () => [...d.querySelectorAll('.bell-btn .bell-n, #tabbar .bell-n')].map((x) => x.textContent).join('|'), heads = () => d.querySelectorAll('#bell-box .bell-head').length;
     const b0 = n(), btn = [...d.querySelectorAll('[data-action=bell]')].find((x) => x.getBoundingClientRect().width);
     btn.click(); await wait(200); const b1 = n(); measure('bell open'); const c = d.querySelector('[data-bell-clear]');
     if (c) { c.click(); await wait(200); }
     out.bell = { before: b0, afterOpen: b1, clearBtn: !!c, afterClear: n(), heads: heads(), open: !d.querySelector('#bell-box').hidden }; d.body.click(); await wait(100); }
+  await go('#/lp?tab=check', 'lp check'); d.querySelector('[data-open]').click(); await wait(400); measure('lp check dialog'); d.querySelector('[data-close]').click(); await wait(100);
+  await go('#/lp?tab=overview', 'lp overview'); d.querySelector('[data-view]').click(); await wait(400); measure('lp view dialog'); d.querySelector('[data-close]').click(); await wait(100);
   await go('#/sub', 'sub day'); d.querySelector('[data-pick]').click(); await wait(500); measure('pick dialog'); d.querySelector('[data-close]').click(); await wait(100);
   d.querySelector('#ss-leave').click(); await wait(400); measure('leave dialog');
   { const ds = d.querySelector('#ss-dept'), all = d.querySelectorAll('#ss-teacher option').length; ds.value = 'คณิตศาสตร์'; ds.dispatchEvent(new Event('change')); out.deptFilter = [all, d.querySelectorAll('#ss-teacher option').length]; }
