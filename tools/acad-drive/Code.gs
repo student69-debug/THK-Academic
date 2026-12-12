@@ -77,5 +77,8 @@ function out_(o) {
 
 /** กดรันฟังก์ชันนี้ 1 ครั้งตอนติดตั้ง เพื่อให้ Google ขออนุญาตเข้าถึง Drive */
 function authorize() {
-  Logger.log('โฟลเดอร์: ' + DriveApp.getFolderById(cfg_().root).getName());
+  const c = cfg_();
+  if (!c.root) throw new Error('ยังไม่ได้ตั้ง ROOT_ID: การตั้งค่าโปรเจกต์ (รูปเฟือง) → คุณสมบัติของสคริปต์ → เพิ่ม ROOT_ID');
+  if (!c.secret) throw new Error('ยังไม่ได้ตั้ง SECRET: การตั้งค่าโปรเจกต์ (รูปเฟือง) → คุณสมบัติของสคริปต์ → เพิ่ม SECRET');
+  Logger.log('โฟลเดอร์: ' + DriveApp.getFolderById(c.root).getName() + ' · พร้อมใช้งาน');
 }
