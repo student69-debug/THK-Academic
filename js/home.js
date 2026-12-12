@@ -73,7 +73,7 @@
       S.arranger || all ? kpi('t2', 'ครูลา / ไปราชการวันนี้', away, 'คน', 'เฉพาะครูที่มีคาบสอน', '#/sub')
         : kpi('t2', 'คาบสอนแทนของฉันวันนี้', mySubs, 'คาบ', mySubs ? 'ดูห้องและเวลาที่ สอนแทนของฉัน' : 'วันนี้ไม่มี', '#/sub/mine'),
     ].join('');
-    App.setPage('หน้าแรก', `${window.Push ? Push.slot() : ''}
+    App.setPage('หน้าแรก', `${CL.bar(['#/', 'ภาพรวม'], '#/?tab=history', false)}<div style="margin-top:12px"></div>${window.Push ? Push.slot() : ''}
       <div class="hm-hello"><div><h2>สวัสดี ${esc(S.profile.name)}</h2><div class="muted">${esc(date)}</div></div>
         ${S.canWrite() ? `<div class="actions"><a class="btn primary" href="#/sv/new">${icon('clipboard-check')}นิเทศบรรยากาศห้องเรียน</a><a class="btn secondary" href="#/sv/results">${icon('chart-column')}ผลการนิเทศ</a></div>` : ''}</div>
       <section class="hm-kpis" aria-label="ตัวเลขสรุป">${cards}</section>

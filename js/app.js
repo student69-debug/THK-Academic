@@ -152,16 +152,19 @@
     $('#content').innerHTML = html;
     nav(); bell(); UI.refreshIcons(); UI.hydratePhotos($('#content')); UI.paginate($('#content')); if (window.Push) Push.fillAll($('#content'));
     document.querySelector('.shell').classList.remove('nav-open');
+    const on = $('#content .tabs a.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });   // phones: the chosen tab stays in sight
   }
   const lock = (title, text) => setPage(title, `<div class="card"><div class="card-body">${UI.empty(text, 'lock')}</div></div>`);
 
   // THK-Academic's own admins (DB: acad_admin_list / acad_admin_set); Student Life admins are NOT admins here unless ticked
-  async function admins() {
+  async function admins(q) {
+    const hb = (on) => CL.bar(['#/admins', 'ผู้ดูแลเว็บ'], '#/admins?tab=history', on);
+    if (q.get('tab') === 'history') return setPage('ผู้ดูแลเว็บ', `${hb(true)}<div style="margin-top:12px">${CL.html('admins')}</div>`);
     setPage('ผู้ดูแลเว็บ', `<div class="card"><div class="card-body">กำลังโหลด…</div></div>`);
     let list;
     try { list = await Store.rpc('acad_admin_list'); } catch (e) { return UI.toast(e.message, 'error'); }
     const me = Store.profile.id;
-    setPage('ผู้ดูแลเว็บ', `<div class="card"><div class="card-body"><div class="notice info">${icon('info', 'i16')}<div>ผู้ดูแล THK-Academic ตั้งค่านิเทศ แก้แบบนิเทศ / ห้อง ให้สิทธิ์ผู้บริหาร (นิเทศ) ยกเลิกใบนิเทศ และจับคู่ชื่อครูในตารางสอนได้ · แยกจากผู้ดูแล Student Life (ผู้ดูแล Student Life ไม่ได้เป็นผู้ดูแลที่นี่ ถ้าไม่ได้ติ๊กให้)</div></div>
+    setPage('ผู้ดูแลเว็บ', `${hb(false)}<div class="card" style="margin-top:12px"><div class="card-body"><div class="notice info">${icon('info', 'i16')}<div>ผู้ดูแล THK-Academic ตั้งค่านิเทศ แก้แบบนิเทศ / ห้อง ให้สิทธิ์ผู้บริหาร (นิเทศ) ยกเลิกใบนิเทศ และจับคู่ชื่อครูในตารางสอนได้ · แยกจากผู้ดูแล Student Life (ผู้ดูแล Student Life ไม่ได้เป็นผู้ดูแลที่นี่ ถ้าไม่ได้ติ๊กให้)</div></div>
       <div class="toolbar"><div class="field grow"><label>ค้นหา</label><input class="input" id="af" placeholder="ชื่อ / อีเมล"></div>
         <div class="field"><label>แสดง</label><select class="input" id="as"><option value="">ทุกคน</option><option value="1">เฉพาะผู้ดูแล</option></select></div></div>
       <div class="tbl-wrap"><table class="tbl" id="at"><thead><tr><th>ชื่อ</th><th>บทบาท (Student Life)</th><th>ผู้ดูแล THK-Academic</th></tr></thead><tbody>
@@ -193,7 +196,8 @@
       if (path === 'lp') return LP.page(q);
       if (path === 'tt') return TT.page(q);
       if (path === 'sub' || path === 'sub/mine') return SUB.page(q, path);
-      if (path === 'admins') return Store.isAdmin() ? admins() : lock('ผู้ดูแลเว็บ', 'เฉพาะผู้ดูแล THK-Academic');
+      if (path === 'admins') return Store.isAdmin() ? admins(q) : lock('ผู้ดูแลเว็บ', 'เฉพาะผู้ดูแล THK-Academic');
+      if (q.get('tab') === 'history') return setPage('หน้าแรก', `${CL.bar(['#/', 'ภาพรวม'], '#/?tab=history', true)}<div style="margin-top:12px">${CL.html('home')}</div>`);
       return Home.render();
     } catch (e) { UI.toast(e.message, 'error'); }
   }

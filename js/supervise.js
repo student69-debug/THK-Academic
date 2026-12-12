@@ -83,7 +83,7 @@
     const t = today(), now = new Date(Date.now() + 7 * 36e5).toISOString().slice(11, 16), pos = S.ls.get('sv-pos') || '';
     const open = t >= st.open_from && t <= st.open_to;
     const active = S.rooms.filter((r) => r.active);
-    App.setPage('นิเทศบรรยากาศห้องเรียน', `<form class="card" id="sv-form" novalidate><div class="card-body">
+    App.setPage('นิเทศบรรยากาศห้องเรียน', `${CL.bar(['#/sv/new', 'บันทึกนิเทศ'], '#/sv/results?tab=history', false)}<form class="card" id="sv-form" novalidate style="margin-top:12px"><div class="card-body">
       ${open ? '' : `<div class="notice warn" style="margin-bottom:12px">${icon('calendar-x', 'i16')}<div>ยังไม่เปิด / ปิดการนิเทศแล้ว (${fmtDate(st.open_from)} – ${fmtDate(st.open_to)})${S.isAdmin() ? ' · ผู้ดูแลบันทึกนอกช่วงได้' : ' · บันทึกไม่ได้'}</div></div>`}
       <div class="form-grid">
         <div class="field full"><label>ห้องที่นิเทศ <span class="req">*</span></label><input class="input" id="sv-room" list="sv-rooms" autocomplete="off" placeholder="พิมพ์เลขห้อง หรือ ม.1/1" required>
@@ -314,6 +314,8 @@
 
   /* ---------- results ---------- */
   async function results(q) {
+    const hb = (on) => CL.bar(['#/sv/results', 'ผลการนิเทศ'], '#/sv/results?tab=history', on);
+    if (q.get('tab') === 'history') return App.setPage('ผลการนิเทศ', `${hb(true)}<div style="margin-top:12px">${CL.html('sv')}</div>`);
     const S = Store, term = q.get('term') || (S.settings ? S.settings.term : '');
     if (!termCache || termCache.term !== term) {
       App.setPage('ผลการนิเทศ', `<div class="card"><div class="card-body">กำลังโหลด…</div></div>`);
@@ -344,7 +346,7 @@
       : (list.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>วันที่</th><th>ห้อง</th><th>ผู้นิเทศ</th><th>ด้านที่พบปัญหา</th><th>สถานะ</th><th></th></tr></thead><tbody>
         ${list.map((c) => `<tr><td>${fmtDate(c.at_date)}</td><td>${esc(c.room_code)}<div class="muted small">${esc(homesText(c.homes))}</div></td><td>${esc(c.by_name)}<div class="muted small">${esc(c.position)}</div></td>
           <td>${(c.items || []).map((it, i) => (it.ok ? '' : 'ด้าน ' + (i + 1))).filter(Boolean).join(', ') || '-'}</td><td>${badge(c.status)}</td><td><a class="btn secondary sm" href="#/sv/${esc(c.id)}">${icon('eye', 'i16')}เปิด</a></td></tr>`).join('')}</tbody></table></div>` : UI.empty('ไม่มีรายการตามตัวกรอง', 'inbox'));
-    App.setPage('ผลการนิเทศ', `<div class="page-head acts-only"><div class="actions"><button class="btn green" id="sv-xlsx">${icon('file-spreadsheet', 'i16')}ส่งออก Excel</button></div></div>
+    App.setPage('ผลการนิเทศ', `${hb(false)}<div class="page-head acts-only"><div class="actions"><button class="btn green" id="sv-xlsx">${icon('file-spreadsheet', 'i16')}ส่งออก Excel</button></div></div>
       ${S.seesAll() ? '' : `<div class="notice info">${icon('info', 'i16')}<div>เห็นเฉพาะใบที่คุณนิเทศ และห้องประจำของคุณ</div></div>`}
       <div class="cards-row" style="margin-top:12px">${cards.join('')}</div>
       <div class="grid g2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px">
@@ -380,7 +382,8 @@
   /* ---------- settings (admin) ---------- */
   async function settings(q) {
     const tab = q.get('tab') || 'general', st = Store.settings;
-    const tabs = `<div class="tabs">${[['general', 'ช่วงเปิดนิเทศ'], ['form', 'แบบนิเทศ'], ['rooms', 'ห้องที่นิเทศ'], ['leaders', 'ผู้บริหาร (นิเทศ)']].map(([k, l]) => `<a href="#/sv/settings?tab=${k}" class="${k === tab ? 'on' : ''}">${l}</a>`).join('')}</div>`;
+    const tabs = `<div class="tabs">${[['general', 'ช่วงเปิดนิเทศ'], ['form', 'แบบนิเทศ'], ['rooms', 'ห้องที่นิเทศ'], ['leaders', 'ผู้บริหาร (นิเทศ)']].map(([k, l]) => `<a href="#/sv/settings?tab=${k}" class="${k === tab ? 'on' : ''}">${l}</a>`).join('')}${CL.tab('#/sv/settings?tab=history', tab === 'history')}</div>`;
+    if (tab === 'history') return App.setPage('ตั้งค่านิเทศ', `${tabs}<div style="margin-top:12px">${CL.html('sv')}</div>`);
     const save = async (patch) => {
       await Store.rpc('sv_settings_save', { p: { open_from: st.open_from, open_to: st.open_to, term: st.term, form: st.form, advice: st.advice, positions: st.positions, ...patch } });
       const { data } = await Store.sb.from('sv_settings').select('*').eq('id', 1).maybeSingle(); Store.settings = data;

@@ -53,7 +53,7 @@
   const tabsBar = (cur) => {
     const t = [].concat(writer() ? [['mine', 'ของฉัน']] : [], (isChecker() || Store.isAdmin()) ? [['check', 'รอฉันตรวจ']] : [],
       reader() ? [['overview', 'ภาพรวม']] : [], isManager() ? [['settings', 'ตั้งค่า']] : []);
-    return `<div class="tabs">${t.map(([k, l]) => `<a href="#/lp${k === 'mine' ? '' : '?tab=' + k}" class="${k === cur ? 'on' : ''}">${esc(l)}</a>`).join('')}</div>`;
+    return `<div class="tabs">${t.map(([k, l]) => `<a href="#/lp${k === 'mine' ? '' : '?tab=' + k}" class="${k === cur ? 'on' : ''}">${esc(l)}</a>`).join('')}${CL.tab('#/lp?tab=history', cur === 'history')}</div>`;
   };
   const out = (cur, html) => App.setPage('แผนการสอน', `${tabsBar(cur)}<div style="margin-top:12px">${html}</div>`);
   const card = (label, v, tone, ic, href, on) => `<a class="stat card${on ? ' on' : ''}" ${href ? `href="${esc(href)}"` : ''}><div class="lbl"><span class="ic ${tone}">${icon(ic, 'i16')}</span>${esc(label)}</div><div class="val">${v}</div></a>`;
@@ -62,6 +62,7 @@
   async function page(q) {
     let tab = q.get('tab') || (writer() ? 'mine' : 'overview');
     out(tab, '<div class="card"><div class="card-body">กำลังโหลด…</div></div>');
+    if (tab === 'history') return out(tab, CL.html('lp'));
     try {
       await loadSettings();
       if (tab === 'check' && (isChecker() || Store.isAdmin())) return check();

@@ -46,13 +46,14 @@
 
   const tabsBar = (cur) => {
     const t = [['day', 'ตารางสอนแทนรายวัน'], ['mine', 'สอนแทนของฉัน']].concat(arranger() ? [['leaves', 'การลา / ไปราชการ'], ['report', 'รายงาน'], ['settings', 'ตั้งค่า']] : []);
-    return `<div class="tabs">${t.map(([k, l]) => `<a href="#/sub${k === 'day' ? '' : k === 'mine' ? '/mine' : '?tab=' + k}" class="${k === cur ? 'on' : ''}">${esc(l)}</a>`).join('')}</div>`;
+    return `<div class="tabs">${t.map(([k, l]) => `<a href="#/sub${k === 'day' ? '' : k === 'mine' ? '/mine' : '?tab=' + k}" class="${k === cur ? 'on' : ''}">${esc(l)}</a>`).join('')}${CL.tab('#/sub?tab=history', cur === 'history')}</div>`;
   };
   const out = (cur, html) => App.setPage('จัดสอนแทน', `${tabsBar(cur)}<div style="margin-top:12px">${html}</div>`);
   const fail = (cur, e) => out(cur, `<div class="card"><div class="card-body">${UI.empty('โหลดไม่สำเร็จ: ' + (e.message || e), 'triangle-alert')}</div></div>`);
 
   async function page(q, path) {
     const tab = path === 'sub/mine' ? 'mine' : (q.get('tab') || 'day');
+    if (tab === 'history') return out(tab, CL.html('sub'));
     out(tab, '<div class="card"><div class="card-body">กำลังโหลด…</div></div>');
     try {
       await loadPeriods();

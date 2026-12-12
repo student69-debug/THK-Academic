@@ -39,7 +39,8 @@
   async function page(q) {
     const tab = q.get('tab') || 'class', admin = Store.isAdmin();
     const tabs = `<div class="tabs">${[['class', 'ตารางเรียนตามห้อง'], ['teacher', 'ตารางสอนตามครู']].concat(admin ? [['match', 'จับคู่ชื่อครู']] : [])
-      .map(([k, l]) => `<a href="#/tt?tab=${k}" class="${k === tab ? 'on' : ''}">${l}</a>`).join('')}</div>`;
+      .map(([k, l]) => `<a href="#/tt?tab=${k}" class="${k === tab ? 'on' : ''}">${l}</a>`).join('')}${CL.tab('#/tt?tab=history', tab === 'history')}</div>`;
+    if (tab === 'history') return App.setPage('ตารางสอน', `${tabs}<div style="margin-top:12px">${CL.html('tt')}</div>`);
     const out = (html) => App.setPage('ตารางสอน', `${tabs}<div class="card" style="margin-top:12px"><div class="card-body">${html}</div></div>`);
     out('กำลังโหลด…');
     try { await base(); } catch (e) { return out(UI.empty('โหลดตารางสอนไม่สำเร็จ: ' + e.message, 'triangle-alert')); }
