@@ -196,4 +196,10 @@ t('notifications stay in THK-Academic: the bell reads acad_notices (Student Life
   const m = fs.readFileSync(new URL('../db/migrations/20261212190000_acad_notices.sql', import.meta.url), 'utf8');
   assert.ok(/if v_acad then\s+insert into public\.acad_notices/.test(m) && /s\.app = case when v_acad then 'academic' else 'life' end/.test(m), 'academic notices never land in Student Life');
 });
+t('ผู้ดูแลเว็บ: send a notification to ticked people (select-all ticks only the rows shown), through acad_push_many', () => {
+  const a = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(a.includes("Store.rpc('acad_push_many'") && a.includes('id="pa"') && a.includes('data-p=') && a.includes('if (shows(tr))'));
+  const m = fs.readFileSync(new URL('../db/migrations/20261212200000_acad_push_many.sql', import.meta.url), 'utf8');
+  assert.ok(m.includes("private.acad_admin()") && m.includes("'#/academic'") && m.includes("not in ('pending', 'parent', 'security')"));
+});
 console.log(`${n} pass`);

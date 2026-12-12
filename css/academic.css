@@ -263,3 +263,7 @@ html.dark .lp-seg a{color:var(--ink-700)}html.dark .lp-seg a.on{color:#fff}
 html.dark .cl-list h3{color:#8fc1ee}
 #cl-audit .card-head{flex-wrap:wrap;gap:8px}#cl-audit .cl-q{flex:1 1 220px;max-width:340px;min-height:44px}
 #cl-audit td:last-child{min-width:260px}#cl-audit td:nth-child(2),#cl-audit td:nth-child(3){min-width:110px}
+
+/* ผู้ดูแลเว็บ: tick column for sending a notification (44 px tap area) */
+.pk-l{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;cursor:pointer}
+html.dark .bulk-bar{background:var(--surf2);border-color:var(--ink-200)}

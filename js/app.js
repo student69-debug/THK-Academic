@@ -170,11 +170,32 @@
     setPage('ผู้ดูแลเว็บ', `${hb(false)}<div class="card" style="margin-top:12px"><div class="card-body"><div class="notice info">${icon('info', 'i16')}<div>ผู้ดูแล THK-Academic ตั้งค่านิเทศ แก้แบบนิเทศ / ห้อง ให้สิทธิ์ผู้บริหาร (นิเทศ) ยกเลิกใบนิเทศ และจับคู่ชื่อครูในตารางสอนได้ · แยกจากผู้ดูแล Student Life (ผู้ดูแล Student Life ไม่ได้เป็นผู้ดูแลที่นี่ ถ้าไม่ได้ติ๊กให้)</div></div>
       <div class="toolbar"><div class="field grow"><label>ค้นหา</label><input class="input" id="af" placeholder="ชื่อ / อีเมล"></div>
         <div class="field"><label>แสดง</label><select class="input" id="as"><option value="">ทุกคน</option><option value="1">เฉพาะผู้ดูแล</option></select></div></div>
-      <div class="tbl-wrap"><table class="tbl" id="at"><thead><tr><th>ชื่อ</th><th>บทบาท (Student Life)</th><th>ผู้ดูแล THK-Academic</th></tr></thead><tbody>
-      ${(list || []).map((u) => `<tr data-s="${esc(((u.name || '') + ' ' + (u.email || '')).toLowerCase())}" data-a="${u.acad ? 1 : ''}"><td>${esc(u.name || u.email)}<div class="muted small">${esc(u.email || '')}</div></td><td>${esc(u.role)}</td>
+      <div class="bulk-bar" id="pb" hidden><span>เลือก <b id="pn">0</b> คน</span><button type="button" class="btn primary" id="psend">${icon('bell', 'i16')} ส่งการแจ้งเตือน</button><button type="button" class="btn ghost" id="pclr">ล้างที่เลือก</button></div>
+      <div class="muted small" style="margin:4px 0 8px">ส่งการแจ้งเตือน: ติ๊กช่องหน้าชื่อ หรือช่องบนหัวตารางเพื่อเลือกทุกคนที่แสดงอยู่ แล้วกด "ส่งการแจ้งเตือน" (ขึ้นในกระดิ่งของ THK-Academic และเด้งที่เครื่องที่เปิดการแจ้งเตือนไว้)</div>
+      <div class="tbl-wrap"><table class="tbl" id="at"><thead><tr><th style="width:52px"><label class="pk-l"><input type="checkbox" id="pa" aria-label="เลือกทุกคนที่แสดงอยู่"></label></th><th>ชื่อ</th><th>บทบาท (Student Life)</th><th>ผู้ดูแล THK-Academic</th></tr></thead><tbody>
+      ${(list || []).map((u) => `<tr data-s="${esc(((u.name || '') + ' ' + (u.email || '')).toLowerCase())}" data-a="${u.acad ? 1 : ''}"><td><label class="pk-l"><input type="checkbox" data-p="${esc(u.id)}" aria-label="เลือก ${esc(u.name || u.email)}"></label></td><td>${esc(u.name || u.email)}<div class="muted small">${esc(u.email || '')}</div></td><td>${esc(u.role)}</td>
         <td>${`<label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" data-u="${esc(u.id)}" ${u.acad ? 'checked' : ''} ${u.acad && u.id === me ? 'disabled title="เอาสิทธิ์ของตัวเองออกไม่ได้"' : ''}> ผู้ดูแล</label>`}</td></tr>`).join('')}</tbody></table></div></div></div>`);
-    const filt = () => { const s = $('#af').value.trim().toLowerCase(), only = $('#as').value;
-      $('#at').querySelectorAll('tbody tr').forEach((tr) => tr.classList.toggle('pg-hide', (!!s && !tr.dataset.s.includes(s)) || (!!only && !tr.dataset.a))); };
+    const shows = (tr) => { const s = $('#af').value.trim().toLowerCase(), only = $('#as').value; return !(s && !tr.dataset.s.includes(s)) && !(only && !tr.dataset.a); };
+    const filt = () => $('#at').querySelectorAll('tbody tr').forEach((tr) => tr.classList.toggle('pg-hide', !shows(tr)));
+    // send a notification to the ticked people (all shown = header tick); DB: acad_push_many (THK-Academic admins only)
+    const picked = new Set(), sync = () => { $('#pn').textContent = picked.size; $('#pb').hidden = !picked.size; };
+    $('#at').addEventListener('change', (e) => {
+      if (e.target.id === 'pa') $('#at').querySelectorAll('tbody tr').forEach((tr) => { const c = tr.querySelector('[data-p]'); if (shows(tr)) { c.checked = e.target.checked; picked[c.checked ? 'add' : 'delete'](c.dataset.p); } });
+      else if (e.target.dataset.p) picked[e.target.checked ? 'add' : 'delete'](e.target.dataset.p);
+      else return;
+      sync();
+    });
+    $('#pclr').addEventListener('click', () => { picked.clear(); $('#at').querySelectorAll('[data-p], #pa').forEach((c) => { c.checked = false; }); sync(); });
+    $('#psend').addEventListener('click', () => UI.dialog({ title: 'ส่งการแจ้งเตือน', submitLabel: 'ส่ง',
+      body: `<p>ส่งถึง <b>${picked.size}</b> คน · ขึ้นในกระดิ่งของ THK-Academic และเด้งที่เครื่องที่เปิดการแจ้งเตือนของ THK-Academic ไว้</p>
+        <div class="field"><label>หัวข้อ <span class="req">*</span></label><input class="input" name="title" required maxlength="80"></div>
+        <div class="field"><label>ข้อความ</label><textarea class="input" name="body" rows="3" maxlength="300"></textarea></div>
+        <p class="muted small">ไม่ใส่ข้อมูลส่วนตัวของนักเรียนในข้อความ</p>`,
+      onSubmit: async (d) => {
+        const r = await Store.rpc('acad_push_many', { p_users: [...picked], p_title: d.title, p_body: d.body || '' });
+        UI.toast(`ส่งแล้ว ${r.people} คน · เด้งที่เครื่อง ${r.with_device} คน (คนที่เหลือเห็นในกระดิ่งของ THK-Academic)`, 'success');
+        $('#pclr').click();
+      } }));
     $('#af').addEventListener('input', filt); $('#as').addEventListener('change', filt);
     $('#at').addEventListener('change', async (e) => {
       const c = e.target.closest('[data-u]'); if (!c) return;
