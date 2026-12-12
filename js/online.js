@@ -82,5 +82,19 @@
         await load(true); page(q);
       } });
   }
-  window.OL = { page, match, okUrl, appHref, _reset: () => { rooms = null; } };
+  // student page (role parent): own class card(s) from ol_my_class()
+  function studentHtml(list) {
+    if (!list || !list.length) return UI.empty('ไม่พบห้องเรียนของบัญชีนี้', 'school');
+    return list.map((x) => `<div class="ol-card${x.url ? '' : ' off'}" style="margin-bottom:10px"><div class="ol-top"><b>ม.${esc(key(x))}</b>${list.length > 1 ? `<span class="muted small">${esc(x.name)}</span>` : ''}</div>
+      ${x.url ? `<div class="ol-acts"><a class="btn green" href="${esc(appHref(x.url, isPhone()))}"${appHref(x.url, isPhone()) === x.url ? ' target="_blank" rel="noopener noreferrer"' : ''}>${icon('message-circle', 'i16')}เข้ากลุ่ม LINE ห้องเรียน</a>
+        <button type="button" class="btn secondary" data-copyurl="${esc(x.url)}">${icon('copy', 'i16')}คัดลอกลิงก์</button></div>`
+        : '<div class="muted">ครูที่ปรึกษายังไม่ได้ใส่ลิงก์กลุ่ม LINE ของห้อง ลองเข้ามาดูใหม่ภายหลัง</div>'}</div>`).join('');
+  }
+  function bindCopy(root) {
+    root.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-copyurl]'); if (!b) return;
+      try { await navigator.clipboard.writeText(b.dataset.copyurl); UI.toast('คัดลอกลิงก์แล้ว', 'success'); } catch (err) { UI.toast('คัดลอกไม่ได้', 'error'); }
+    });
+  }
+  window.OL = { studentHtml, bindCopy, page, match, okUrl, appHref, _reset: () => { rooms = null; } };
 })();

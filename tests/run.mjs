@@ -174,8 +174,12 @@ t('TK Online Classroom: room search, LINE link rule like the database, card esca
   assert.equal(OL.appHref('https://line.me/ti/g2/XyZ?utm=1', false), 'line://ti/g2/XyZ?utm=1');
   assert.equal(OL.appHref('https://line.me/R/ti/g/AbC', true), 'https://line.me/R/ti/g/AbC');
   assert.equal(OL.appHref('https://line.me/other', false), 'https://line.me/other');
+  ctx.navigator = { userAgent: 'Windows', maxTouchPoints: 0 };
+  const U = ctx.UI || ctx.window.UI; if (!U.empty) U.empty = (x) => x;
+  const sh = OL.studentHtml([{ name: '<b>x</b>', g: 1, r: 4, url: "https://line.me/R/ti/g/A" }, { name: 'y', g: 2, r: 1, url: null }]);
+  assert.ok(!sh.includes('<b>x') && sh.includes('ม.1/4') && sh.includes('ยังไม่ได้ใส่ลิงก์') && OL.studentHtml([]).includes('ไม่พบห้องเรียน'));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), src = fs.readFileSync(new URL('../js/online.js', import.meta.url), 'utf8');
-  assert.ok(app.includes("a('ol', ") && app.includes("path === 'ol') return OL.page(q)") && src.includes("rpc('ol_set'") && src.includes('esc(appHref(x.url') && src.includes('rel="noopener noreferrer"'));
+  assert.ok(app.includes("a('ol', ") && app.includes("path === 'ol') return OL.page(q)") && app.includes("p.role === 'parent') return studentScreen(p)") && app.includes("rpc('ol_my_class')") && app.includes('/functions/v1/parent-activate') && src.includes("rpc('ol_set'") && src.includes('esc(appHref(x.url') && src.includes('rel="noopener noreferrer"'));
 });
 
 // new-version bar: a different ?v= in a fresh index.html → reload once right after opening, else the bar

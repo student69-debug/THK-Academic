@@ -29,3 +29,24 @@ begin
   r := r || case when not has_function_privilege('anon', 'public.ol_list()', 'execute') and not has_function_privilege('anon', 'public.ol_set(int,int,text)', 'execute') then 'PASS' else 'FAIL' end || ' no anon' || E'\n';
   raise exception 'ROLLED BACK%', E'\n' || r;
 end $$;
+
+-- student side (ol_my_class): run separately
+do $$
+declare r text := ''; par uuid; g int; rm int; t uuid; j jsonb; n int;
+begin
+  select pl.user_id, s.grade, s.room into par, g, rm from public.parent_links pl join public.students s on s.id = pl.student_id and s.status = 'studying'
+   join public.profiles p on p.id = pl.user_id and p.role = 'parent' limit 1;
+  select id into t from public.profiles where role = 'teacher' limit 1;
+  insert into public.ol_rooms (grade, room, url) values (g, rm, 'https://line.me/R/ti/g/Mine1'), (case when g = 1 then 2 else 1 end, 1, 'https://line.me/R/ti/g/Other1');
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', par, 'role', 'authenticated')::text, true);
+  j := public.ol_my_class();
+  r := r || case when jsonb_array_length(j) >= 1 and j->0->>'url' = 'https://line.me/R/ti/g/Mine1' and not j::text like '%Other1%' then 'PASS' else 'FAIL' end || ' parent sees own class only' || E'\n';
+  begin perform public.ol_list(); r := r || 'FAIL parent ol_list' || E'\n'; exception when others then r := r || 'PASS parent ol_list refused' || E'\n'; end;
+  select count(*) into n from public.ol_rooms; r := r || case when n = 0 then 'PASS' else 'FAIL' end || ' parent reads 0 table rows' || E'\n';
+  perform set_config('request.jwt.claims', json_build_object('sub', t, 'role', 'authenticated')::text, true);
+  begin perform public.ol_my_class(); r := r || 'FAIL teacher my_class' || E'\n'; exception when others then r := r || 'PASS teacher refused' || E'\n'; end;
+  perform set_config('role', 'postgres', true);
+  r := r || case when not has_function_privilege('anon', 'public.ol_my_class()', 'execute') then 'PASS' else 'FAIL' end || ' no anon' || E'\n';
+  raise exception 'ROLLED BACK%', E'\n' || r;
+end $$;

@@ -264,14 +264,21 @@
     const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dark ? '#11151c' : '#2c5a86';
     UI.refreshIcons();
   }
-  function signInScreen(msg) {
+  function signInScreen(msg, stu) {
+    stu = stu ?? ls.get('acad-si') === 'stu';
     const g = $('#gate');
     g.hidden = false; document.querySelector('.shell').hidden = true;
     const field = (ic, inner, eye) => `<div class="input-ic">${icon(ic, 'i16')}${inner}${eye ? `<button type="button" class="eye" data-eye aria-label="แสดงรหัสผ่าน">${icon('eye', 'i16')}</button>` : ''}</div>`;
     g.innerHTML = `${themeBtn()}<div class="card" style="max-width:460px;width:100%;margin:auto;padding:28px">
       <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261209b" alt="AcademicAffairs" width="220"><h2 style="margin:8px 0 0">THK-Academic</h2><div class="muted">งานวิชาการ · ใช้บัญชีเดียวกับ Student Life</div></div>
-      <form class="login auth-form" id="si" novalidate style="margin:16px auto 0">
-      ${msg ? `<div class="notice warn">${esc(msg)}</div>` : ''}
+      <div class="seg si-tabs" role="tablist" style="display:flex;margin:16px 0 0"><button type="button" class="${stu ? '' : 'on'}" data-si="staff" role="tab" aria-selected="${!stu}">${icon('user-round', 'i16')}ครู / บุคลากร</button><button type="button" class="${stu ? 'on' : ''}" data-si="stu" role="tab" aria-selected="${stu}">${icon('graduation-cap', 'i16')}นักเรียน</button></div>
+      ${msg ? `<div class="notice warn" style="margin-top:12px">${esc(msg)}</div>` : ''}
+      <form class="login auth-form" id="si-s" novalidate style="margin:16px auto 0"${stu ? '' : ' hidden'}>
+      <div class="field"><label>รหัสนักเรียน <span class="req">*</span></label>${field('id-card', `<input class="input" name="sid" required ${UI.numAttrs('sid')}>`)}</div>
+      <div class="field"><label>เลขประจำตัวประชาชน <span class="req">*</span></label>${field('lock', `<input class="input" name="cid" required ${UI.numAttrs('cid')}>`)}</div>
+      <button class="btn primary" type="submit">เข้าสู่ระบบ ${icon('arrow-right', 'i16')}</button>
+      <p class="muted small" style="text-align:center;margin:0">ใช้รหัสเดียวกับการเข้าหน้านักเรียนใน Student Life · นักเรียนเห็นลิงก์กลุ่ม LINE ห้องเรียนของตัวเอง</p></form>
+      <form class="login auth-form" id="si" novalidate style="margin:16px auto 0"${stu ? ' hidden' : ''}>
       <div class="field"><label>อีเมล <span class="req">*</span></label>${field('mail', '<input class="input" type="email" name="email" required autocomplete="email" placeholder="name@thk.ac.th">')}</div>
       <div class="field"><div class="field-head"><label>รหัสผ่าน <span class="req">*</span></label><a href="../Student-Affairs---Thk/">ลืมรหัสผ่าน?</a></div>${field('lock', '<input class="input" type="password" name="password" required autocomplete="current-password" placeholder="••••••••">', true)}</div>
       <label class="auth-remember" title="ถ้าปิดไว้ จะออกจากระบบเมื่อปิดเบราว์เซอร์ (เหมาะกับเครื่องที่ใช้ร่วมกัน)"><input type="checkbox" name="remember" ${remembers() ? 'checked' : ''}><span class="sw" aria-hidden="true"></span><span>จดจำฉัน 30 วัน</span></label>
@@ -294,7 +301,49 @@
       if (error) return UI.toast('อีเมลหรือรหัสผ่านไม่ถูกต้อง', 'error');
       ls.set('sa-login-at', String(Date.now())); boot();
     });
+    g.querySelectorAll('[data-si]').forEach((b) => b.addEventListener('click', () => { ls.set('acad-si', b.dataset.si); signInScreen('', b.dataset.si === 'stu'); }));
+    $('#si-s').addEventListener('submit', async (e) => {
+      e.preventDefault(); const f = e.target, b = f.querySelector('button[type=submit]');
+      if (!f.checkValidity()) { f.reportValidity(); return; } b.disabled = true; b.textContent = 'กำลังเข้าสู่ระบบ…';
+      try { await studentSignIn(f.sid.value.trim(), f.cid.value.trim().toUpperCase()); ls.set('sa-login-at', String(Date.now())); boot(); }
+      catch (err) { b.disabled = false; b.innerHTML = 'เข้าสู่ระบบ ' + icon('arrow-right', 'i16'); UI.refreshIcons(); UI.toast(err.message, 'error'); }
+    });
     $('#si-g').addEventListener('click', () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } }));
+  }
+  // students: the same hidden account as Student Life's นักเรียน tab (edge function parent-activate checks student id + national id)
+  async function studentSignIn(studentId, cid) {
+    let last;
+    for (let n = 0; n < 3; n++) {
+      try {
+        const res = await fetch(SA_CONFIG.supabaseUrl + '/functions/v1/parent-activate', { method: 'POST', headers: { apikey: SA_CONFIG.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ studentId, cid }) });
+        const body = await res.json().catch(() => ({}));
+        if (res.ok && body.token) {
+          ls.set('sa-remember', '1');
+          const r = await sb.auth.verifyOtp({ token_hash: body.token, type: 'email' });
+          if (!r.error) return;
+          last = new Error('เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง');
+        } else if (res.status === 429) throw Object.assign(new Error('ใส่ผิดหลายครั้ง ระบบล็อกไว้ชั่วคราว ลองใหม่ภายหลัง'), { final: true });
+        else if (res.status === 403) throw Object.assign(new Error('บัญชีนี้ใช้ไม่ได้ (ไม่ได้อยู่ในสถานะกำลังศึกษา)'), { final: true });
+        else if (res.status < 500) throw Object.assign(new Error('รหัสนักเรียนหรือเลขประจำตัวประชาชนไม่ถูกต้อง'), { final: true });
+        else last = new Error('ระบบไม่ว่าง ลองอีกครั้ง');
+      } catch (e) { if (e.final) throw e; last = last || new Error('เชื่อมต่อไม่ได้ ลองอีกครั้ง'); }
+      await new Promise((r) => setTimeout(r, 1500 + Math.random() * 2500));
+    }
+    throw last;
+  }
+  // a student / parent account sees only its class LINE link (no staff menu)
+  async function studentScreen(p) {
+    const g = $('#gate');
+    g.hidden = false; document.querySelector('.shell').hidden = true;
+    g.innerHTML = `${themeBtn()}<div class="card" style="max-width:520px;width:100%;margin:auto;padding:24px">
+      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261209b" alt="AcademicAffairs" width="180"><h2 style="margin:8px 0 0">TK Online Classroom</h2><div class="muted">กลุ่ม LINE ห้องเรียนของฉัน</div></div>
+      <div id="ol-me" style="margin-top:16px">กำลังโหลด…</div>
+      <button type="button" class="btn ghost" id="si-out" style="width:100%;margin-top:12px">${icon('log-out', 'i16')}ออกจากระบบ</button></div>`;
+    UI.refreshIcons(); syncTheme();
+    $('#si-out').addEventListener('click', () => sb.auth.signOut().then(() => { ls.set('acad-si', 'stu'); location.reload(); }));
+    try { $('#ol-me').innerHTML = OL.studentHtml(await Store.rpc('ol_my_class')); OL.bindCopy($('#ol-me')); }
+    catch (e) { $('#ol-me').innerHTML = UI.empty('โหลดไม่สำเร็จ: ' + esc(e.message), 'triangle-alert'); }
+    UI.refreshIcons();
   }
   async function boot() {
     try {
@@ -309,7 +358,8 @@
         sb.from('teacher_rooms').select('grade,room').eq('user_id', uid),
         sb.from('ss_roles').select('user_id').eq('user_id', uid)]);
       if (error) throw error;
-      if (!p || ['pending', 'parent', 'security', 'none'].includes(p.role)) return signInScreen(p && p.role === 'pending' ? 'บัญชีนี้รอผู้ดูแลอนุมัติใน Student Life' : 'ใช้ได้เฉพาะครู / บุคลากรที่อนุมัติแล้ว');
+      if (p && p.role === 'parent') return studentScreen(p);
+      if (!p || ['pending', 'security', 'none'].includes(p.role)) return signInScreen(p && p.role === 'pending' ? 'บัญชีนี้รอผู้ดูแลอนุมัติใน Student Life' : 'ใช้ได้เฉพาะครู / บุคลากรที่อนุมัติแล้ว');
       Store.profile = { ...p, name: p.name || p.email, acad: !!(p.app_access && p.app_access.acad_admin === true) };
       Store.leader = Store.profile.acad || (rr || []).length > 0;
       Store.arranger = Store.profile.acad || (sr || []).length > 0;
