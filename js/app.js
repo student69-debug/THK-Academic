@@ -290,6 +290,8 @@
       await Promise.all([Store.loadRecent(), Store.loadNotices(), Store.loadSubs(), Store.loadLp()]);
       $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
       $('#user-name').textContent = Store.profile.name; syncTheme();
+      // the teacher's own profile photo (staff-photos/<id>.jpg, set in Student Life); none = the initial
+      $('#user-av').innerHTML = UI.staffAvatar(Store.profile.id, Store.profile.name); UI.hydratePhotos($('#user-av'));
       if (window.Push) Push.register(); // installable app + notifications (sw.js)
       render();
     } catch (e) { signInScreen('เชื่อมต่อฐานข้อมูลไม่ได้: ' + (e.message || e)); }

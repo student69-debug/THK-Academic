@@ -202,4 +202,8 @@ t('ผู้ดูแลเว็บ: send a notification to ticked people (sele
   const m = fs.readFileSync(new URL('../db/migrations/20261212200000_acad_push_many.sql', import.meta.url), 'utf8');
   assert.ok(m.includes("private.acad_admin()") && m.includes("'#/academic'") && m.includes("not in ('pending', 'parent', 'security')"));
 });
+t('top bar: own staff photo next to the name (staffAvatar + hydratePhotos)', () => {
+  const a = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), h = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(h.includes('id="user-av"') && a.includes("UI.staffAvatar(Store.profile.id, Store.profile.name)") && a.includes("UI.hydratePhotos($('#user-av'))"));
+});
 console.log(`${n} pass`);
