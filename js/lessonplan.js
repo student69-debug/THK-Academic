@@ -273,7 +273,7 @@
         ${depts.map((d) => { const ks = (checkers || []).filter((k) => k.dept === d);
           return `<tr><td><b>${esc(d)}</b><div class="muted small">ครู ${(people || []).filter((p) => p.dept === d).length} คน</div></td>
             <td>${ks.length ? ks.map((k) => `<span class="chip">${esc(name.get(k.user_id) || 'บัญชีที่ถูกลบ')}<button type="button" class="icon-btn" data-rm="${esc(k.user_id)}" data-d="${esc(d)}" aria-label="เอาออก">${icon('x', 'i16')}</button></span>`).join(' ') : '<span class="badge b-warning">ยังไม่มีผู้ตรวจ</span>'}</td>
-            <td><select class="input" data-add="${esc(d)}" aria-label="เพิ่มผู้ตรวจ ${esc(d)}"><option value="">+ เลือกครู</option>${(staff || []).filter((s) => !ks.some((k) => k.user_id === s.id)).map((s) => `<option value="${esc(s.id)}">${esc(s.name || s.email)}</option>`).join('')}</select></td></tr>`; }).join('')}
+            <td><select class="input" data-add="${esc(d)}" aria-label="เพิ่มผู้ตรวจ ${esc(d)}"><option value="">+ เลือกครูกลุ่ม${esc(d)}</option>${(people || []).filter((p) => p.dept === d && !ks.some((k) => k.user_id === p.id)).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'th')).map((p) => `<option value="${esc(p.id)}">${esc(p.name || '')}</option>`).join('')}</select></td></tr>`; }).join('')}
         </tbody></table></div></div></div>`);
     $('#lp-set').addEventListener('submit', async (e) => {
       e.preventDefault(); const f = e.target;
