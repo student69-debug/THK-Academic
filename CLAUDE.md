@@ -3,6 +3,10 @@
 Read this first. It records what the owner (the user) asked for and decided, and the rules this site shares with Student Life.
 Started 8 Dec 2026. UI text is Thai; notes are English. **First real menu built 8 Dec 2026: นิเทศบรรยากาศห้องเรียน** (see "What exists"). The old clickable page is mockup.html.
 
+## Scope rule (owner, 12 Dec 2026)
+
+This folder is THK-Academic only. Student Life is developed separately; the two share the Supabase database and nothing else. Do not work on, check or ask about Student Life features here. Still keep shared-database care: never break Student Life tables / functions, and run the security checks.
+
 ## What it is
 
 - A separate website for โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม: teachers keep **scores** of their classes and students **hand in work online**.
