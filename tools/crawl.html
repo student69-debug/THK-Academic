@@ -73,11 +73,12 @@
   }
   const stop = new URLSearchParams(location.search).get('stop');
   const go = async (h, name) => { w.location.hash = h; await wait(700); measure(name || h); };
-  if (stop && stop.startsWith('#')) { fr.style.height = (new URLSearchParams(location.search).get('h') || 1600) + 'px'; await go(stop); if (stop === '#/sv/new') ['l2', 'lx', 'a3'].forEach((o) => d.querySelector(`[data-o="${o}"]`).click()); return; }
+  if (stop && stop.startsWith('#')) { fr.style.height = (new URLSearchParams(location.search).get('h') || 1600) + 'px'; await go(stop); if (stop === '#/sv/new') ['l2', 'lx', 'a3'].forEach((o) => d.querySelector(`[data-o="${o}"]`).click()); const ck = new URLSearchParams(location.search).get('click'); if (ck) d.querySelector(ck).click(); return; }
   for (const h of ['#/', '#/sv/new', '#/sv/results', '#/sv/results?st=none', '#/sv/c1', '#/sv/c3', '#/sv/settings', '#/sv/settings?tab=form', '#/sv/settings?tab=rooms', '#/sv/settings?tab=leaders', '#/tt', '#/admins', '#/sub', '#/sub/mine', '#/sub?tab=leaves', '#/sub?tab=report', '#/sub?tab=settings', '#/lp', '#/lp?tab=check', '#/lp?tab=overview', '#/lp?tab=overview&st=none', '#/lp?tab=overview&k=post', '#/lp?tab=settings', '#/?tab=history', '#/sv/results?tab=history', '#/sv/settings?tab=history', '#/tt?tab=history', '#/sub?tab=history', '#/lp?tab=history', '#/admins?tab=history']) await go(h);
   { await go('#/admins', 'admins'); d.querySelector('#pa').click(); await wait(150); measure('admins all ticked');
     out.pushPick = d.querySelector('#pn').textContent; d.querySelector('#psend').click(); await wait(250); measure('admins send dialog');
     out.pushDlg = !!d.querySelector('.dialog [name=title]'); d.querySelector('.dialog [data-close]').click(); await wait(100); }
+  { d.querySelector('#user-av').click(); await wait(250); measure('my photo dialog'); out.photoDlg = !!d.querySelector('.dialog [name=pic]'); d.querySelector('.dialog [data-close]').click(); await wait(100); }
   { await go('#/', 'bell'); try { w.localStorage.removeItem('acad-bell:u1'); } catch (e) { /* */ } w.App.render(); await wait(400);
     const n = () => [...d.querySelectorAll('.bell-btn .bell-n, #tabbar .bell-n')].map((x) => x.textContent).join('|'), heads = () => d.querySelectorAll('#bell-box .bell-head').length;
     const b0 = n(), btn = [...d.querySelectorAll('[data-action=bell]')].find((x) => x.getBoundingClientRect().width);

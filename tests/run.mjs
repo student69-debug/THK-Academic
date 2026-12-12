@@ -205,5 +205,7 @@ t('ผู้ดูแลเว็บ: send a notification to ticked people (sele
 t('top bar: own staff photo next to the name (staffAvatar + hydratePhotos)', () => {
   const a = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), h = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(h.includes('id="user-av"') && a.includes("UI.staffAvatar(Store.profile.id, Store.profile.name)") && a.includes("UI.hydratePhotos($('#user-av'))"));
+  assert.ok(h.includes('data-action="my-photo"') && a.includes("action === 'my-photo'") && a.includes("upload(path, await UI.squareImage(f)") && a.includes("const path = u.id + '.jpg'") || a.includes("path = u.id + '.jpg'"), 'change own photo: only <own id>.jpg');
+  assert.ok(a.includes("Store.forgetUrl('staff-photos', path)") && a.includes("Store.driveSync(path, 'staff-photos')"));
 });
 console.log(`${n} pass`);

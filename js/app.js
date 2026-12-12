@@ -24,6 +24,7 @@
     canWrite() { return !this.isExec() || this.leader; },
     room(code) { return this.rooms.find((r) => r.code === code); },
     // signed links for <img data-pic="sv-photos:path">, reused 50 minutes
+    forgetUrl(bucket, path) { urlCache.delete(bucket + ':' + path); },
     async signedUrls(bucket, paths) {
       const now = Date.now(), out = new Map(), need = [];
       paths.forEach((p) => { const c = urlCache.get(bucket + ':' + p); if (c && c.t > now) out.set(p, c.u); else need.push(p); });
@@ -290,11 +291,37 @@
       await Promise.all([Store.loadRecent(), Store.loadNotices(), Store.loadSubs(), Store.loadLp()]);
       $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
       $('#user-name').textContent = Store.profile.name; syncTheme();
-      // the teacher's own profile photo (staff-photos/<id>.jpg, set in Student Life); none = the initial
-      $('#user-av').innerHTML = UI.staffAvatar(Store.profile.id, Store.profile.name); UI.hydratePhotos($('#user-av'));
+      myAvatar();
       if (window.Push) Push.register(); // installable app + notifications (sw.js)
       render();
     } catch (e) { signInScreen('เชื่อมต่อฐานข้อมูลไม่ได้: ' + (e.message || e)); }
+  }
+  // the teacher's own profile photo: staff-photos/<id>.jpg, the same file Student Life uses (storage: only the owner writes it); none = the initial
+  function myAvatar() { $('#user-av').innerHTML = UI.staffAvatar(Store.profile.id, Store.profile.name); UI.hydratePhotos($('#user-av')); }
+  function myPhotoDialog() {
+    const u = Store.profile, path = u.id + '.jpg', st = sb.storage.from('staff-photos');
+    const after = async (txt) => { Store.forgetUrl('staff-photos', path); myAvatar(); UI.toast(txt, 'success'); };
+    const d = UI.dialog({ title: 'รูปโปรไฟล์ของฉัน', size: 'sm', submitLabel: 'บันทึกรูป',
+      body: `<div class="my-photo">${UI.staffAvatar(u.id, u.name, 'xl')}<div><b>${esc(u.name)}</b></div></div>
+        <div class="field"><label>เลือกรูป (ถ่ายใหม่หรือจากคลังภาพ)</label><input class="input" type="file" name="pic" accept="image/*"></div>
+        <div class="muted small">ระบบตัดเป็นสี่เหลี่ยมจัตุรัสตรงกลางภาพ · รูปเดียวกับใน Student Life · บุคลากรในระบบเห็นรูปนี้ (นักเรียน / ผู้ปกครองไม่เห็น) · สำเนาเก็บใน Google Drive ของโรงเรียน</div>
+        <button type="button" class="btn ghost" data-my-photo-remove style="margin-top:10px">${icon('trash-2', 'i16')} ลบรูปของฉัน</button>`,
+      onSubmit: async (v, form) => {
+        const f = form.querySelector('[name=pic]').files[0];
+        if (!f) { UI.toast('เลือกรูปก่อน'); return false; }
+        const { error } = await st.upload(path, await UI.squareImage(f), { contentType: 'image/jpeg', upsert: true, cacheControl: '60' });
+        if (error) throw error;
+        Store.driveSync(path, 'staff-photos'); await after('บันทึกรูปโปรไฟล์แล้ว');
+      } });
+    UI.hydratePhotos(d.form);
+    const pic = d.form.querySelector('[name=pic]'), prev = d.form.querySelector('.my-photo .avatar');
+    pic.addEventListener('change', () => { const f = pic.files[0]; if (!f) return; let im = prev.querySelector('img'); if (!im) { im = document.createElement('img'); im.className = 'staff-pic'; prev.appendChild(im); } im.src = URL.createObjectURL(f); });
+    d.form.querySelector('[data-my-photo-remove]').addEventListener('click', async () => {
+      if (!(await UI.confirm('รูปของคุณจะหายจากระบบ ทั้ง THK-Academic และ Student Life (กลับไปใช้ตัวอักษรแรกของชื่อ)', { title: 'ลบรูปโปรไฟล์?', tone: 'danger', ok: 'ลบรูป' }))) return;
+      const { error } = await st.remove([path]);
+      if (error) return UI.toast(error.message, 'error');
+      d.form.querySelector('[data-close]').click(); await after('ลบรูปโปรไฟล์แล้ว');
+    });
   }
   window.addEventListener('hashchange', render);
   document.addEventListener('click', (e) => {
@@ -303,6 +330,7 @@
     if (t && t.dataset.action === 'bell') { e.stopPropagation(); const b = $('#bell-box'); b.hidden = !b.hidden; if (!b.hidden) { bellSeen(false); bell(); b.hidden = false; } return; }
     if (e.target.closest('[data-bell-clear]')) { e.stopPropagation(); bellSeen(true); bell(); $('#bell-box').hidden = false; return; }
     if (t && t.dataset.action === 'theme') { const d = document.documentElement.classList.toggle('dark'); ls.set('acad-theme', d ? 'dark' : 'light'); syncTheme(); return; }
+    if (t && t.dataset.action === 'my-photo') { myPhotoDialog(); return; }
     if (t && t.dataset.action === 'logout') { sb.auth.signOut().then(() => location.reload()); return; }
     if (!e.target.closest('.bell-wrap')) $('#bell-box').hidden = true;
   });
