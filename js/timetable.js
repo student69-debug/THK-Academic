@@ -20,6 +20,7 @@
     return (names = data || []);
   }
   const hm = (t) => String(t || '').slice(0, 5);
+  const HR_ACT = ['ลส.นน.', 'ประชุมระดับ', 'ชุมนุม'];
 
   // days × periods grid; cell text depends on the view (class view shows the teacher, teacher view the class)
   function grid(slots, byTeacher) {
@@ -30,8 +31,8 @@
     const cell = (s) => {
       if (!s) return '<td></td>';
       if (s.kind === 'break') return '<td class="tt-break">พัก</td>';
-      if (s.kind === 'homeroom') return '<td class="tt-break">โฮมรูม</td>';
-      const who = byTeacher ? `ม.${s.grade}/${s.room}` : (s.teacher ? 'ครู' + s.teacher : '');
+      if (s.kind === 'homeroom') return `<td class="tt-break">โฮมรูม${byTeacher && s.grade ? `<div class="small">ม.${s.grade}/${s.room}</div>` : ''}</td>`;
+      const who = byTeacher ? (s.grade ? `ม.${s.grade}/${s.room}` : '') : (s.teacher ? 'ครู' + s.teacher : '');
       return `<td class="tt-${s.kind}"><b>${esc(s.subject || '')}</b>${who ? `<div class="small">${esc(who)}</div>` : ''}${s.place ? `<div class="muted small">${esc(s.place)}</div>` : ''}</td>`;
     };
     return `<div class="tbl-wrap"><table class="tbl tt-grid" data-no-page><thead><tr><th>วัน</th>${used.map((p) => `<th>${p.period}<div class="muted small">${hm(p.starts)}–${hm(p.ends)}</div></th>`).join('')}</tr></thead>
@@ -56,8 +57,26 @@
       const pick = q.get('t') || (mine ? mine.name : '');
       let html = `${head}<div class="toolbar"><div class="field grow"><label>ค้นหาครู (ชื่อตามที่พิมพ์ในตาราง)</label><input class="input" id="tt-t" type="search" list="tt-tl" value="${esc(pick)}" placeholder="พิมพ์ชื่อครู แล้วเลือกจากรายการ" autocomplete="off"><datalist id="tt-tl">${list.map((n) => `<option value="${esc(n.name)}"></option>`).join('')}</datalist></div></div>`;
       if (pick) {
-        const { data, error } = await Store.sb.from('tt_slots').select('grade,room,day,period,kind,subject,teacher,place').eq('year', term.year).eq('term', term.term).eq('teacher', pick);
-        html += error ? UI.empty(error.message, 'triangle-alert') : `<div class="muted small" style="margin:8px 0">สอน ${(data || []).length} คาบต่อสัปดาห์</div>${grid(data || [], true)}`;
+        const cols = 'grade,room,day,period,kind,subject,teacher,place';
+        const { data, error } = await Store.sb.from('tt_slots').select(cols).eq('year', term.year).eq('term', term.term).eq('teacher', pick);
+        let extra = [], homes = [];
+        if (!error) {
+          // activities have no teacher in the printed timetable: add the homeroom class's homeroom / scouts / grade meeting / clubs,
+          // and clubs (all classes at once) for everyone. shortcut: HR_ACT is the list a homeroom teacher leads; change it if the school differs
+          try { homes = (await Store.rpc('tt_teacher_homerooms', { p_year: term.year, p_term: term.term, p_name: pick })) || []; } catch (e) { homes = []; }
+          const ors = homes.map((h) => { const [g, r] = h.split('/'); return `and(grade.eq.${+g},room.eq.${+r})`; });
+          let qa = Store.sb.from('tt_slots').select(cols).eq('year', term.year).eq('term', term.term).in('kind', ['homeroom', 'activity']);
+          qa = ors.length ? qa.or(ors.join(',') + ',subject.eq.ชุมนุม') : qa.eq('subject', 'ชุมนุม');
+          const { data: act } = await qa.limit(2000);
+          const taken = new Set((data || []).map((x) => x.day + ':' + x.period));
+          (act || []).filter((x) => x.kind === 'homeroom' || HR_ACT.includes(x.subject)).forEach((x) => {
+            const k = x.day + ':' + x.period, mine = homes.includes(x.grade + '/' + x.room);
+            if (taken.has(k) || (!mine && x.subject !== 'ชุมนุม')) return;
+            taken.add(k); extra.push(mine ? x : { ...x, grade: null, room: null, place: null });
+          });
+        }
+        const nAct = extra.length;
+        html += error ? UI.empty(error.message, 'triangle-alert') : `<div class="muted small" style="margin:8px 0">สอน ${(data || []).length} คาบ · กิจกรรม / โฮมรูม ${nAct} คาบต่อสัปดาห์${homes.length ? ` · ห้องที่ปรึกษา ม.${homes.map(esc).join(', ม.')}` : ' · ไม่พบห้องที่ปรึกษา (ชื่อยังไม่ได้ยืนยันในจับคู่ชื่อครู หรือไม่ได้เป็นครูที่ปรึกษา)'}</div>${grid((data || []).concat(extra), true)}`;
       }
       out(html);
       const ti = document.getElementById('tt-t'), names = new Set(list.map((n) => n.name));

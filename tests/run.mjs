@@ -85,6 +85,9 @@ t('timetable grid: every school-day period (0–9) even when free, later periods
   assert.ok(a.includes('ครูก') && a.includes('พัก') && a.includes('tt-activity'));
   assert.ok(b.includes('ม.1/2') && !b.includes('ครูก'));
   assert.ok(!ctx.TT._test.grid([{ day: 1, period: 1, kind: 'class', subject: '<x>' }], false, P).includes('<x>'));
+  const tsrc = fs.readFileSync(new URL('../js/timetable.js', import.meta.url), 'utf8');   // teacher view adds homeroom-class activities + clubs
+  assert.ok(tsrc.includes("rpc('tt_teacher_homerooms'") && tsrc.includes("HR_ACT = ['ลส.นน.', 'ประชุมระดับ', 'ชุมนุม']") && tsrc.includes('taken.has(k)'));
+  assert.ok(ctx.TT._test.grid([{ day: 1, period: 0, kind: 'homeroom', grade: 2, room: 1 }], true, P).includes('ม.2/1'));
 });
 t('installable app: own cache names (one origin with Student Life), manifest icons exist, devices saved as academic', () => {
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
