@@ -252,3 +252,5 @@ a.stat.link:hover{transform:translateY(-2px)}
 .lp-seg a.on{background:var(--navy-800);color:#fff}
 @media (max-width:640px){.lp-seg a{min-height:44px}}
 html.dark .lp-seg a{color:var(--ink-700)}html.dark .lp-seg a.on{color:#fff}
+#lp-mg .chip{display:inline-flex;align-items:center;gap:2px;margin:2px 0}
+@media (max-width:640px){#lp-due .btn{min-height:44px}}

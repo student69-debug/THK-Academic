@@ -143,5 +143,7 @@ t('แผนการสอน: menu, route and bell lines are wired in app.js',
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.ok(app.includes("a('lp', 'file-text', 'แผนการสอน')") && app.includes("if (path === 'lp') return LP.page(q);"));
   assert.ok(app.includes("rpc('lp_inbox')") && app.includes('lines.lp = lpWait') && app.includes('Store.loadLp()]'));
+  const lp = fs.readFileSync(new URL('../js/lessonplan.js', import.meta.url), 'utf8');
+  assert.ok(lp.includes("isManager() ? [['settings'") && lp.includes("Store.isAdmin() ? settingsPage() : duePage()") && lp.includes("rpc('lp_due_save'") && lp.includes("rpc('lp_manager_set'"), 'ผู้กำหนดเวลาส่ง: due dates only');
 });
 console.log(`${n} pass`);

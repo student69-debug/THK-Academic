@@ -12,7 +12,7 @@
   const bkkDay = (ts) => ts ? new Date(Date.parse(ts) + 7 * 36e5).toISOString().slice(0, 10) : null;
   const mb = (n) => (Number(n || 0) / 1048576).toFixed(1) + ' MB';
   const badge = (s) => { const [t, c] = STATUS[s] || [s, 'b-neutral']; return `<span class="badge ${c}">${esc(t)}</span>`; };
-  let settings = null, checkers = null;
+  let settings = null, checkers = null, managers = null;
 
   // pure helpers (tests)
   function fileErrors(files, have = 0) {
@@ -36,21 +36,23 @@
   }
 
   async function loadSettings() {
-    const [{ data: s, error }, { data: c }] = await Promise.all([
+    const [{ data: s, error }, { data: c }, { data: m }] = await Promise.all([
       Store.sb.from('lp_settings').select('*').eq('id', 1).maybeSingle(),
-      Store.sb.from('lp_checkers').select('dept,user_id')]);
+      Store.sb.from('lp_checkers').select('dept,user_id'),
+      Store.sb.from('lp_managers').select('user_id')]);
     if (error) throw error;
-    settings = s || { term: '2/2569', plan_due: null, post_due: null }; checkers = c || [];
+    settings = s || { term: '2/2569', plan_due: null, post_due: null }; checkers = c || []; managers = m || [];
   }
   const dueOf = (k) => settings[k + '_due'];
   const me = () => Store.profile.id;
   const isChecker = () => (checkers || []).some((c) => c.user_id === me());
+  const isManager = () => Store.isAdmin() || (managers || []).some((m) => m.user_id === me());   // DB: private.lp_manager()
   const writer = () => !Store.isExec();
   const reader = () => Store.isAdmin() || Store.isExec() || isChecker();
 
   const tabsBar = (cur) => {
     const t = [].concat(writer() ? [['mine', 'ของฉัน']] : [], (isChecker() || Store.isAdmin()) ? [['check', 'รอฉันตรวจ']] : [],
-      reader() ? [['overview', 'ภาพรวม']] : [], Store.isAdmin() ? [['settings', 'ตั้งค่า']] : []);
+      reader() ? [['overview', 'ภาพรวม']] : [], isManager() ? [['settings', 'ตั้งค่า']] : []);
     return `<div class="tabs">${t.map(([k, l]) => `<a href="#/lp${k === 'mine' ? '' : '?tab=' + k}" class="${k === cur ? 'on' : ''}">${esc(l)}</a>`).join('')}</div>`;
   };
   const out = (cur, html) => App.setPage('แผนการสอน', `${tabsBar(cur)}<div style="margin-top:12px">${html}</div>`);
@@ -64,7 +66,7 @@
       await loadSettings();
       if (tab === 'check' && (isChecker() || Store.isAdmin())) return check();
       if (tab === 'overview' && reader()) return overview(q);
-      if (tab === 'settings' && Store.isAdmin()) return settingsPage();
+      if (tab === 'settings' && isManager()) return Store.isAdmin() ? settingsPage() : duePage();
       if (!writer()) { tab = 'overview'; return overview(q); }
       return mine();
     } catch (e) { out(tab, `<div class="card"><div class="card-body">${UI.empty('โหลดไม่สำเร็จ: ' + (e.message || e), 'triangle-alert')}</div></div>`); }
@@ -261,6 +263,10 @@
           <div class="field"><label>&nbsp;</label><button class="btn primary" type="submit">${icon('save', 'i16')}บันทึก</button></div>
           <label class="lp-remind"><input type="checkbox" name="remind" ${settings.remind !== false ? 'checked' : ''}> เตือนครูที่ยังไม่ส่ง 7, 3, 1 วันก่อนกำหนดส่ง และวันกำหนดส่ง (08:00 น.)</label></form>
         <div class="muted small">เปลี่ยนภาคเรียนแล้ว ครูเริ่มส่งของภาคใหม่ ของภาคก่อนเก็บไว้ดูในภาพรวม · ไม่ตั้งกำหนดส่ง = ไม่เตือน</div></div></div>
+      <div class="card" style="margin-top:12px"><div class="card-body"><h4 style="margin:0 0 4px">ผู้กำหนดเวลาส่ง</h4>
+        <div class="muted small" style="margin-bottom:8px">คนที่เลือกไว้ตั้งกำหนดส่งแผนการสอน / บันทึกหลังแผนได้ (ภาคเรียน การเตือน และผู้ตรวจยังเป็นของผู้ดูแลเว็บ)</div>
+        <div id="lp-mg">${(managers || []).map((m) => `<span class="chip">${esc(name.get(m.user_id) || 'บัญชีที่ถูกลบ')}<button type="button" class="icon-btn" data-mrm="${esc(m.user_id)}" aria-label="เอาสิทธิ์ออก">${icon('x', 'i16')}</button></span>`).join(' ') || '<span class="muted small">ยังไม่มี</span>'}</div>
+        <select class="input" id="lp-mg-add" style="margin-top:8px;max-width:420px" aria-label="เพิ่มผู้กำหนดเวลาส่ง"><option value="">+ เลือกครู</option>${(staff || []).filter((s) => !(managers || []).some((m) => m.user_id === s.id)).map((s) => `<option value="${esc(s.id)}">${esc(s.name || s.email)}</option>`).join('')}</select></div></div>
       <div class="card" style="margin-top:12px"><div class="card-body"><h4 style="margin:0 0 4px">ผู้ตรวจของแต่ละกลุ่มสาระ</h4>
         <div class="notice info">${icon('info', 'i16')}<div>แผนการสอนและบันทึกหลังแผนไปหาผู้ตรวจของกลุ่มสาระของครูคนนั้น (ผู้ตรวจไม่ตรวจของตัวเอง) · กลุ่มที่ยังไม่มีผู้ตรวจ และครูที่ยังไม่มีกลุ่มสาระ${noDept ? ` (${noDept} คน)` : ''} ไปหาผู้ดูแลเว็บ · กลุ่มสาระของครูแก้ที่ จัดสอนแทน → ตั้งค่า</div></div>
         <div class="tbl-wrap"><table class="tbl" id="lp-ck" data-no-page><thead><tr><th>กลุ่มสาระ</th><th>ผู้ตรวจ</th><th>เพิ่มผู้ตรวจ</th></tr></thead><tbody>
@@ -274,6 +280,15 @@
       if (!f.checkValidity()) return f.reportValidity();
       try { await Store.rpc('lp_settings_save', { p: { term: f.term.value.trim(), plan_due: f.plan_due.value, post_due: f.post_due.value, remind: f.remind.checked } }); UI.toast('บันทึกแล้ว', 'success'); page(new URLSearchParams('tab=settings')); } catch (err) { UI.toast(err.message, 'error'); }
     });
+    $('#lp-mg-add').addEventListener('change', async (e) => {
+      if (!e.target.value) return;
+      try { await Store.rpc('lp_manager_set', { p_user: e.target.value, p_on: true }); UI.toast('ให้สิทธิ์แล้ว', 'success'); page(new URLSearchParams('tab=settings')); } catch (err) { e.target.value = ''; UI.toast(err.message, 'error'); }
+    });
+    $('#lp-mg').addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-mrm]'); if (!b) return;
+      if (!(await UI.confirm(`เอาสิทธิ์ผู้กำหนดเวลาส่งของ ${name.get(b.dataset.mrm) || ''} ออก?`, { title: 'ผู้กำหนดเวลาส่ง', tone: 'danger', ok: 'เอาสิทธิ์ออก' }))) return;
+      try { await Store.rpc('lp_manager_set', { p_user: b.dataset.mrm, p_on: false }); UI.toast('เอาสิทธิ์ออกแล้ว', 'success'); page(new URLSearchParams('tab=settings')); } catch (err) { UI.toast(err.message, 'error'); }
+    });
     const t = $('#lp-ck');
     t.addEventListener('change', async (e) => {
       const s = e.target.closest('[data-add]'); if (!s || !s.value) return;
@@ -283,6 +298,19 @@
       const b = e.target.closest('[data-rm]'); if (!b) return;
       if (!(await UI.confirm(`เอา ${name.get(b.dataset.rm) || ''} ออกจากผู้ตรวจกลุ่ม ${b.dataset.d}?`, { title: 'ผู้ตรวจแผนการสอน', tone: 'danger', ok: 'เอาออก' }))) return;
       try { await Store.rpc('lp_checker_set', { p_dept: b.dataset.d, p_user: b.dataset.rm, p_on: false }); UI.toast('เอาออกแล้ว', 'success'); page(new URLSearchParams('tab=settings')); } catch (err) { UI.toast(err.message, 'error'); }
+    });
+  }
+
+  /* ---------- ตั้งค่า (ผู้กำหนดเวลาส่ง: due dates only) ---------- */
+  function duePage() {
+    out('settings', `<div class="card"><div class="card-body"><h4 style="margin:0 0 8px">กำหนดส่ง · ภาคเรียน ${esc(settings.term)}</h4>
+        <form id="lp-due" class="toolbar"><div class="field"><label>กำหนดส่งแผนการสอน</label><input class="input" name="plan_due" type="date" value="${esc(settings.plan_due || '')}"></div>
+          <div class="field"><label>กำหนดส่งบันทึกหลังแผน</label><input class="input" name="post_due" type="date" value="${esc(settings.post_due || '')}"></div>
+          <div class="field"><label>&nbsp;</label><button class="btn primary" type="submit">${icon('save', 'i16')}บันทึก</button></div></form>
+        <div class="muted small">ระบบเตือนครูที่ยังไม่ส่ง 7, 3, 1 วันก่อนกำหนด และวันกำหนดส่ง (08:00 น.)${settings.remind === false ? ' · ตอนนี้ผู้ดูแลปิดการเตือนไว้' : ''} · เว้นว่าง = ไม่มีกำหนดส่ง</div></div></div>`);
+    $('#lp-due').addEventListener('submit', async (e) => {
+      e.preventDefault(); const f = e.target;
+      try { await Store.rpc('lp_due_save', { p: { plan_due: f.plan_due.value, post_due: f.post_due.value } }); UI.toast('บันทึกกำหนดส่งแล้ว', 'success'); page(new URLSearchParams('tab=settings')); } catch (err) { UI.toast(err.message, 'error'); }
     });
   }
 
