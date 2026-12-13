@@ -1,4 +1,4 @@
-// THK-Academic files in Google Drive only (owner, 12 Dec 2026). Buckets sv-photos / lesson-plans are a short stop.
+// THK-Academic files in Google Drive only (owner, 12 Dec 2026). Buckets sv-photos / lesson-plans / acad-news are a short stop.
 //  POST {action:'put', bucket, path}  (user token) — copy the file to Drive through THK-Academic's OWN Apps Script, then remove the bucket copy
 //  POST {action:'get', bucket, path}  (user token) — return the file bytes (from Drive, or from the bucket while it is still there)
 //  POST with header x-acad-secret      (pg_cron, private.acad_drive_kick) — move leftovers (≤ 10 per run, one by one)
@@ -8,7 +8,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2.45.4";
 import { decodeBase64, encodeBase64 } from "jsr:@std/encoding@1/base64";
 
-const BUCKETS = ["sv-photos", "lesson-plans"];
+const BUCKETS = ["sv-photos", "lesson-plans", "acad-news"];
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -88,7 +88,7 @@ async function move(admin: ReturnType<typeof createClient>, cfg: { script_url: s
   const t = Array.isArray(target) ? target[0] : null;
   if (!t) return { ok: false, status: 404, error: "no_target" };
   const folders = [t.app, t.year, t.room];
-  const mime = file.type || (bucket === "lesson-plans" ? "application/pdf" : "image/jpeg");
+  const mime = file.type || (bucket === "lesson-plans" || path.endsWith(".pdf") ? "application/pdf" : "image/jpeg");
   const out = await script(cfg, {
     action: "put", folders, name: t.file_name, numbered: t.numbered, replace: !t.numbered, source: `${bucket}/${path}`, mime,
     data: encodeBase64(new Uint8Array(await file.arrayBuffer())),

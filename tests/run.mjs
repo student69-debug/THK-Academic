@@ -56,7 +56,7 @@ t('summary: per aspect counts and broken totals, cancelled left out', () => {
   assert.equal(s.broken[0].rooms.join(), '247,246');
 });
 t('no browser pop-ups and no raw confirm/alert in js/', () => {
-  for (const f of ['app.js', 'supervise.js', 'timetable.js', 'push.js', 'substitute.js', 'home.js', 'lessonplan.js']) assert.ok(!/(^|[^.\w])(confirm|alert|prompt)\(/m.test(fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8')), f);
+  for (const f of ['app.js', 'supervise.js', 'timetable.js', 'push.js', 'substitute.js', 'home.js', 'lessonplan.js', 'news.js']) assert.ok(!/(^|[^.\w])(confirm|alert|prompt)\(/m.test(fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8')), f);
 });
 t('phone bottom bar: inside the shell, filled by nav(), bell count copied, hidden on computers and in print', () => {
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8'), app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../css/academic.css', import.meta.url), 'utf8');
@@ -160,14 +160,30 @@ t('แผนการสอน: menu, route and bell lines are wired in app.js',
   const lp = fs.readFileSync(new URL('../js/lessonplan.js', import.meta.url), 'utf8');
   assert.ok(lp.includes("isManager() ? [['settings'") && lp.includes("Store.isAdmin() ? settingsPage() : duePage()") && lp.includes("rpc('lp_due_save'") && lp.includes("rpc('lp_manager_set'"), 'ผู้กำหนดเวลาส่ง: due dates only');
 });
+vm.runInContext(fs.readFileSync(new URL('../js/news.js', import.meta.url), 'utf8'), ctx);
+t('ข่าวสาร / ปฏิทิน: Monday-first month grid, multi-day events on every day, month shift across years, writes only through RPCs', () => {
+  const { onDay, monthGrid, shiftMonth, monthTh } = (ctx.window.News || ctx.News)._test;
+  const g = monthGrid('2026-12');
+  assert.equal(g[0][0], ''); assert.equal(g[0][1], '2026-12-01');           // 1 Dec 2026 = Tuesday
+  assert.ok(g.every((w) => w.length === 7)); assert.equal(g.flat().filter(Boolean).length, 31);
+  assert.equal(monthGrid('2027-02').flat().filter(Boolean).length, 28);
+  const ev = [{ id: 'a', start_date: '2026-12-30', end_date: '2027-01-02' }, { id: 'b', start_date: '2026-12-31', end_date: '2026-12-31' }];
+  assert.equal(onDay(ev, '2027-01-01').length, 1); assert.equal(onDay(ev, '2026-12-31').length, 2); assert.equal(onDay(ev, '2027-01-03').length, 0);
+  assert.equal(shiftMonth('2026-12', 1), '2027-01'); assert.equal(shiftMonth('2027-01', -1), '2026-12');
+  assert.equal(monthTh('2026-12'), 'ธันวาคม 2569');
+  const src = fs.readFileSync(new URL('../js/news.js', import.meta.url), 'utf8');
+  for (const k of ["'acad_news_save'", "'acad_news_delete'", "'acad_event_save'", "'acad_event_delete'", "'acad_editor_set'"]) assert.ok(src.includes(k), k);
+  assert.ok(!/\.from\('acad_(news|events|editors)'\)\.(insert|update|delete|upsert)/.test(src), 'no direct writes');
+  assert.ok(fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8').includes("'acad-news'"), 'acad-news goes through acad-drive');
+});
 vm.runInContext(fs.readFileSync(new URL('../js/changelog.js', import.meta.url), 'utf8'), ctx);
 t('ประวัติการเปลี่ยนแปลง: every menu has entries and a history tab; newest date first; text escaped', () => {
   const CL = ctx.window.CL || ctx.CL;
-  for (const k of ['home', 'sv', 'lp', 'tt', 'sub', 'ol', 'admins']) assert.ok((CL.LOG[k] || []).length && CL.LOG[k].every(([d, x]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && x), k);
+  for (const k of ['home', 'sv', 'lp', 'tt', 'sub', 'ol', 'news', 'cal', 'admins']) assert.ok((CL.LOG[k] || []).length && CL.LOG[k].every(([d, x]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && x), k);
   CL.LOG.zz = [['2026-01-01', 'old'], ['2026-12-01', '<b>new</b>']];
   const h = CL.html('zz'); assert.ok(h.indexOf('&lt;b&gt;new') < h.indexOf('old') && !h.includes('<b>new'));
   const src = (f) => fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8');
-  for (const [f, k] of [['lessonplan.js', "CL.html('lp')"], ['substitute.js', "CL.html('sub')"], ['timetable.js', "CL.html('tt')"], ['supervise.js', "CL.html('sv')"], ['online.js', "CL.html('ol')"], ['app.js', "CL.html('admins')"], ['app.js', "CL.html('home')"]]) assert.ok(src(f).includes(k), f + ' ' + k);
+  for (const [f, k] of [['lessonplan.js', "CL.html('lp')"], ['substitute.js', "CL.html('sub')"], ['timetable.js', "CL.html('tt')"], ['supervise.js', "CL.html('sv')"], ['online.js', "CL.html('ol')"], ['news.js', "CL.html('news')"], ['news.js', "CL.html('cal')"], ['app.js', "CL.html('admins')"], ['app.js', "CL.html('home')"]]) assert.ok(src(f).includes(k), f + ' ' + k);
   assert.ok(src('home.js').includes("CL.bar(['#/', 'ภาพรวม']") && src('supervise.js').includes("CL.bar(['#/sv/new'") && src('supervise.js').includes("CL.bar(['#/sv/' + c.id"));
 });
 t('ประวัติการเปลี่ยนแปลง: audit table (who / what / when) escaped, เมนู column only on the home page, fill() wired in setPage', () => {
@@ -242,7 +258,7 @@ t('top bar: own staff photo next to the name (staffAvatar + hydratePhotos)', () 
 });
 t('files in Google Drive: sv-photos / lesson-plans open through acad-drive (fallback signed link), move after upload, PDFs open on click only', () => {
   const a = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), l = fs.readFileSync(new URL('../js/lessonplan.js', import.meta.url), 'utf8');
-  assert.ok(a.includes("ACAD_BUCKETS = ['sv-photos', 'lesson-plans']") && a.includes("'/functions/v1/acad-drive'") && a.includes("action: 'put'") && a.includes('need.push(...miss)'));
+  assert.ok(a.includes("ACAD_BUCKETS = ['sv-photos', 'lesson-plans', 'acad-news']") && a.includes("'/functions/v1/acad-drive'") && a.includes("action: 'put'") && a.includes('need.push(...miss)'));
   assert.ok(l.includes("window.open('', '_blank')") && !/signedUrls\(BUCKET, links/.test(l));
   const f = fs.readFileSync(new URL('../supabase/functions/acad-drive/index.ts', import.meta.url), 'utf8');
   assert.ok(f.includes('acad_file_read') && f.includes('up !== who.user.id') && /if \(de\) return/.test(f), 'right checked, only the uploader moves, bucket copy kept when the record fails');

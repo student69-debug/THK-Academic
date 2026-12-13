@@ -12,7 +12,7 @@
     removeItem(k) { try { localStorage.removeItem(k); } catch (e) { /* */ } try { sessionStorage.removeItem(k); } catch (e) { /* */ } },
   };
   const sb = window.supabase.createClient(SA_CONFIG.supabaseUrl, SA_CONFIG.supabaseKey, { auth: { storage: authStorage } });
-  const urlCache = new Map(), ACAD_BUCKETS = ['sv-photos', 'lesson-plans'];
+  const urlCache = new Map(), ACAD_BUCKETS = ['sv-photos', 'lesson-plans', 'acad-news'];
   const LIGHT = 'id,room_code,homes,at_date,at_time,status,by_user,by_name,photos,term,created_at';
 
   const Store = window.Store = {
@@ -116,7 +116,7 @@
   function nav() {
     const is = (p) => route === p || route.startsWith(p + '?');
     const a = (href, ic, label) => `<a href="#/${href}" class="${is(href) ? 'active' : ''}">${icon(ic)}<span>${esc(label)}</span></a>`;
-    $('#nav').innerHTML = a('', 'layout-dashboard', 'หน้าแรก')
+    $('#nav').innerHTML = a('', 'layout-dashboard', 'หน้าแรก') + a('news', 'megaphone', 'ข่าวสารและประกาศ') + a('cal', 'calendar', 'ปฏิทิน')
       + `<div class="nav-label">นิเทศภายในสถานศึกษา</div>${Store.canWrite() ? a('sv/new', 'clipboard-check', 'นิเทศบรรยากาศห้องเรียน') : ''}${a('sv/results', 'chart-column', 'ผลการนิเทศ')}`
       + `<div class="nav-label">งานวิชาการ</div>${a('lp', 'file-text', 'แผนการสอน')}${a('ol', 'message-circle', 'TK Online Classroom')}`
       + `<div class="nav-label">ตารางสอน</div>${a('tt', 'calendar-days', 'ตารางสอน')}${a('sub', 'user-round-check', 'จัดสอนแทน')}${a('sub/mine', 'calendar-check', 'สอนแทนของฉัน')}`
@@ -247,6 +247,8 @@
       if (path === 'lp') return LP.page(q);
       if (path === 'tt') return TT.page(q);
       if (path === 'ol') return OL.page(q);
+      if (path === 'news') return News.newsPage(q);
+      if (path === 'cal') return News.calPage(q);
       if (path === 'sub' || path === 'sub/mine') return SUB.page(q, path);
       if (path === 'admins') return Store.isAdmin() ? admins(q) : lock('ผู้ดูแลเว็บ', 'เฉพาะผู้ดูแล THK-Academic');
       if (q.get('tab') === 'history') return setPage('หน้าแรก', `${CL.bar(['#/', 'ภาพรวม'], '#/?tab=history', true)}<div style="margin-top:12px">${CL.html('home')}</div>`);

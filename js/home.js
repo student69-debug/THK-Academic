@@ -82,11 +82,13 @@
             <button type="button" class="btn ghost sm hm-pos-edit" data-hm-pos aria-label="แก้ไขตำแหน่งของฉัน" title="แก้ไขตำแหน่งของฉัน">${icon('pencil', 'i16')}${S.profile.position ? '' : 'ตั้งตำแหน่ง'}</button></div>
           <div class="hm-school">โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div><div class="muted small">${esc(date)}</div></div></div>
         ${S.canWrite() ? `<div class="actions"><a class="btn primary" href="#/sv/new">${icon('clipboard-check')}นิเทศบรรยากาศห้องเรียน</a><a class="btn secondary" href="#/sv/results">${icon('chart-column')}ผลการนิเทศ</a></div>` : ''}</div>
+      ${News.homeHtml()}
       <section class="hm-kpis" aria-label="ตัวเลขสรุป">${cards}</section>
       <section class="hm-charts" id="hm-charts"><div class="card hm-chart"><div class="card-body muted">กำลังโหลดกราฟ…</div></div></section>
       ${subsCard(subs)}
       ${SV.homeParts()}`);
     UI.hydratePhotos($('.hm-me'));
+    News.homeFill();
     $('[data-hm-pos]').addEventListener('click', positionDialog);
     if (!st) return void ($('#hm-charts').innerHTML = '');
     const seq = (render.seq = (render.seq || 0) + 1);
