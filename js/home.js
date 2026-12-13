@@ -55,11 +55,10 @@
       </tbody></table></div>${list.length > 8 ? `<div class="muted small" style="margin-top:8px">และอีก ${list.length - 8} คาบ</div>` : ''}` : UI.empty('วันนี้ไม่มีคาบสอนแทน', 'calendar-check')}</div></div>`;
   }
 
-  /* ---------- the slider (owner, 13 Dec 2026: THK-Repair's banner; replaces the news / calendar cards and the 4 number cards) ---------- */
-  const stat = (n, label, href) => `<a class="hs-stat" href="${esc(href)}"><b>${esc(n)}</b><span>${esc(label)}</span></a>`;
+  /* ---------- the news slider (owner, 13 Dec 2026: THK-Repair's banner, news only) ---------- */
   const slide = (id, ic, pill, title, sub, btns, stats) => `<article class="hs-slide" id="${id}" aria-roledescription="slide">
     <div class="hs-text"><span class="hs-pill">${icon(ic, 'i16')}${esc(pill)}</span><h2 class="hs-title">${title}</h2><p class="hs-sub">${sub}</p><div class="hs-btns">${btns}</div></div>
-    <div class="hs-stats">${stats}</div></article>`;
+    ${stats ? `<div class="hs-stats">${stats}</div>` : ''}</article>`;
   // one slide shown; dots / › / swipe change it; turns by itself every 7 s unless the person points at it, uses it, or asked for less motion
   function carousel(root) {
     if (!root) return;
@@ -83,22 +82,20 @@
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const t = setInterval(() => { if (!root.isConnected) return clearInterval(t); if (!hold && !document.hidden) show(i + 1); }, 7000);
   }
-  // slides 1 and 2 from the news / calendar tables (RLS = staff); removed while those tables are not installed
+  // owner, 13 Dec 2026: "ขอแค่เป็นข่าวสารและประกาศ" — one slide per news item (newest 5, pinned first); the section goes away while the tables are missing
   async function fillNews() {
-    const d = await News.homeData();
-    const n = $('#hs-news'), c = $('#hs-cal'), root = $('.hs');
+    const d = await News.homeData(), root = $('.hs');
     if (!root) return;
-    if (!d) { if (n) n.remove(); if (c) c.remove(); return root.hsShow(); }
-    const top = d.news[0], pic = top && (top.files || []).find((f) => f.type !== 'pdf');
-    if (n) n.outerHTML = slide('hs-news', 'megaphone', 'ข่าวสารและประกาศ', top ? esc(top.title) : 'ยังไม่มีข่าวสารและประกาศ',
-      top ? `${esc(UI.fmtDate(String(top.at).slice(0, 10)))} · ${esc(top.by_name || '')}` : 'ข่าวที่ลงใหม่จะแสดงที่นี่',
-      (top ? `<a class="hs-btn main" href="#/news?id=${esc(top.id)}">${icon('book-open', 'i16')}อ่านข่าวนี้</a>` : '') + `<a class="hs-btn${top ? '' : ' main'}" href="#/news">${icon('list', 'i16')}ข่าวทั้งหมด</a>`,
-      stat(d.week, 'ข่าวใหม่ 7 วัน', '#/news') + stat(d.pinned, 'ปักหมุด', '#/news')).replace('</article>', pic ? `<div class="hs-bg">${UI.picImg('acad-news', pic.path, 'alt=""')}</div></article>` : '</article>');
-    const e = d.events[0];
-    if (c) c.outerHTML = slide('hs-cal', 'calendar-days', 'ปฏิทิน', e ? esc(e.title) : 'ไม่มีกิจกรรมใน 30 วันข้างหน้า',
-      e ? esc(News.when(e) + (e.place ? ' · ' + e.place : '')) : 'กิจกรรมที่ลงในปฏิทินจะแสดงที่นี่',
-      `<a class="hs-btn main" href="#/cal${e ? '?m=' + esc(e.start_date.slice(0, 7)) : ''}">${icon('calendar', 'i16')}ดูปฏิทิน</a>`,
-      stat(d.soon, 'กิจกรรม 7 วัน', '#/cal') + stat(d.events.length, 'ใน 30 วัน', '#/cal'));
+    if (!d) return root.remove();
+    const list = d.news.slice(0, 5), track = root.querySelector('.hs-track');
+    track.innerHTML = list.length ? list.map((n) => {
+      const pic = (n.files || []).find((f) => f.type !== 'pdf');
+      return slide('hs-n-' + n.id, n.pinned ? 'pin' : 'megaphone', n.pinned ? 'ประกาศสำคัญ' : 'ข่าวสารและประกาศ', esc(n.title),
+        `${esc(UI.fmtDate(String(n.at).slice(0, 10)))} · ${esc(n.by_name || '')}`,
+        `<a class="hs-btn main" href="#/news?id=${esc(n.id)}">${icon('book-open', 'i16')}อ่านข่าวนี้</a><a class="hs-btn" href="#/news">${icon('list', 'i16')}ข่าวทั้งหมด</a>`, '')
+        .replace('</article>', pic ? `<div class="hs-bg">${UI.picImg('acad-news', pic.path, 'alt=""')}</div></article>` : '</article>');
+    }).join('') : slide('hs-none', 'megaphone', 'ข่าวสารและประกาศ', 'ยังไม่มีข่าวสารและประกาศ', 'ข่าวที่ลงใหม่จะแสดงที่นี่', `<a class="hs-btn main" href="#/news">${icon('list', 'i16')}ข่าวทั้งหมด</a>`, '');
+    root.classList.toggle('one', list.length < 2);
     root.hsShow(); UI.refreshIcons(); UI.hydratePhotos(root);
   }
 
@@ -110,28 +107,15 @@
     const mySubs = subs.filter((r) => r.status === 'assigned' && r.sub_user === me).length;
     const away = new Set(subs.map((r) => r.orig_user)).size, toPick = subs.filter((r) => r.status === 'waiting').length;
     const date = new Date().toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-    const btn = (href, ic, label, main) => `<a class="hs-btn${main ? ' main' : ''}" href="${esc(href)}">${icon(ic, 'i16')}${esc(label)}</a>`;
-    const slides = [
-      slide('hs-news', 'megaphone', 'ข่าวสารและประกาศ', 'กำลังโหลดข่าว…', '', btn('#/news', 'list', 'ข่าวทั้งหมด', true), ''),
-      slide('hs-cal', 'calendar-days', 'ปฏิทิน', 'กำลังโหลดกิจกรรม…', '', btn('#/cal', 'calendar', 'ดูปฏิทิน', true), ''),
-      slide('hs-sv', 'clipboard-check', 'นิเทศบรรยากาศห้องเรียน',
-        all ? `นิเทศแล้ว <span id="hm-done">…</span> / ${S.rooms.filter((r) => r.active).length} ห้อง` : 'ใบนิเทศของฉัน <span id="hm-mine">…</span> ใบ',
-        `ภาคเรียน ${esc(st ? st.term : '-')}${all ? '' : S.myHomes.length ? ' · ห้องประจำของฉันรอแก้ไข ' + wait.length + ' เรื่อง' : ''}`,
-        (S.canWrite() ? btn('#/sv/new', 'clipboard-check', 'นิเทศบรรยากาศห้องเรียน', true) : '') + btn('#/sv/results', 'chart-column', 'ผลการนิเทศ', !S.canWrite()),
-        all ? stat(openAll, 'พบปัญหา ยังไม่แก้', '#/sv/results?st=open') : stat(wait.length, 'ห้องประจำรอแก้ไข', '#/sv/results?st=open')),
-      slide('hs-sub', 'user-round-check', 'สอนแทนวันนี้', subs.length ? `วันนี้มีคาบสอนแทน ${subs.length} คาบ` : 'วันนี้ไม่มีคาบสอนแทน',
-        S.arranger || all ? `ครูลา / ไปราชการ ${away} คน${toPick ? ` · รอจัดครูแทน ${toPick} คาบ` : subs.length ? ' · จัดครบแล้ว' : ''}` : mySubs ? `คุณมีคาบสอนแทน ${mySubs} คาบ` : 'วันนี้คุณไม่มีคาบสอนแทน',
-        btn('#/sub', 'calendar-days', 'ตารางสอนแทน', true) + btn('#/sub/mine', 'calendar-check', 'สอนแทนของฉัน'),
-        (S.arranger || all ? stat(toPick, 'รอจัดครูแทน', '#/sub') : '') + stat(mySubs, 'ของฉันวันนี้', '#/sub/mine')),
-    ].join('');
+    const slides = slide('hs-load', 'megaphone', 'ข่าวสารและประกาศ', 'กำลังโหลดข่าว…', '', '', '');
     App.setPage('หน้าแรก', `${CL.bar(['#/', 'ภาพรวม'], '#/?tab=history', false)}<div style="margin-top:12px"></div>${window.Push ? Push.slot() : ''}
       <div class="hm-hello"><div class="hm-me"><button type="button" class="hm-avbtn" data-action="my-photo" aria-label="เปลี่ยนรูปโปรไฟล์">${UI.staffAvatar(me, S.profile.name, 'hm-av')}</button>
         <div class="hm-me-t"><h2>สวัสดี, ${esc(S.profile.name)}</h2>
           <div class="hm-pos">${roleLine(S.profile) ? `<span>${esc(roleLine(S.profile))}</span>` : '<span class="muted">ยังไม่ได้ตั้งตำแหน่ง</span>'}
             <button type="button" class="btn ghost sm hm-pos-edit" data-hm-pos aria-label="แก้ไขตำแหน่งของฉัน" title="แก้ไขตำแหน่งของฉัน">${icon('pencil', 'i16')}${S.profile.position ? '' : 'ตั้งตำแหน่ง'}</button></div>
           <div class="hm-school">โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div><div class="muted small">${esc(date)}</div></div></div>
-</div>
-      <section class="hs" aria-roledescription="carousel" aria-label="สรุปวันนี้"><div class="hs-track" aria-live="polite">${slides}</div>
+        ${S.canWrite() ? `<div class="actions"><a class="btn primary" href="#/sv/new">${icon('clipboard-check')}นิเทศบรรยากาศห้องเรียน</a><a class="btn secondary" href="#/sv/results">${icon('chart-column')}ผลการนิเทศ</a></div>` : ''}</div>
+      <section class="hs" aria-roledescription="carousel" aria-label="ข่าวสารและประกาศ"><div class="hs-track" aria-live="polite">${slides}</div>
         <div class="hs-dots" role="group" aria-label="เลือกสไลด์"></div>
         <button type="button" class="hs-next" aria-label="สไลด์ถัดไป">${icon('chevron-right')}</button></section>
       <section class="hm-charts" id="hm-charts"><div class="card hm-chart"><div class="card-body muted">กำลังโหลดกราฟ…</div></div></section>

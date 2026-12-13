@@ -369,3 +369,5 @@ html.dark .hs-title{color:#eaf2fa}html.dark .hs-sub,html.dark .hs-stat span{colo
 html.dark .hs-pill,html.dark .hs-stat{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.12);color:#dbe7f3}
 html.dark .hs-btn{color:#dbe7f3;border-color:rgba(219,231,243,.35);background:transparent}html.dark .hs-btn.main{background:#8fc1ee;border-color:#8fc1ee;color:#11151c}
 html.dark .hs-dots button{background:rgba(219,231,243,.3)}html.dark .hs-dots button.on{background:#8fc1ee}html.dark .hs-next{background:#2a3a4d;color:#dbe7f3}
+.hs.one .hs-dots,.hs.one .hs-next{display:none}
+.hs.one .hs-slide{padding-bottom:26px}
