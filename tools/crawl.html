@@ -30,6 +30,7 @@
   T.tt_teachers = [{ year: 2569, term: 2, name: 'ตัวอย่าง', user_id: null, confirmed: false }, { year: 2569, term: 2, name: 'สมศรี', user_id: null, confirmed: false }];
   T.tt_periods = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((p) => ({ year: 2569, term: 2, period: p, starts: '08:' + (10 + p * 5) + ':00', ends: '09:' + (10 + p * 5) + ':00' }));
   T.ss_roles = [{ user_id: 'u1' }];
+  T.ss_people = [{ dept: 'คณิตศาสตร์' }]; T.acad_profiles = [{ position: 'รองผู้อำนวยการกลุ่มบริหารวิชาการ' }];
   const pdf = (n) => ({ path: 'p1/f' + n + '.pdf', name: 'แผนการจัดการเรียนรู้ รายวิชาคณิตศาสตร์พื้นฐาน ม.1 ภาคเรียนที่ ' + n + ' ฉบับปรับปรุงล่าสุด.pdf', size: 2345678 });
   T.lp_settings = [{ term: '2/2569', plan_due: today, post_due: '2027-03-15', remind: true }];
   T.lp_checkers = [{ dept: 'คณิตศาสตร์', user_id: 'u1' }];

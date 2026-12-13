@@ -350,17 +350,20 @@
       const { data: { session } } = await sb.auth.getSession();
       if (!session) return signInScreen();
       const uid = session.user.id;
-      const [{ data: p, error }, { data: rr }, { data: st }, { data: rooms }, { data: tr }, { data: sr }] = await Promise.all([
+      const [{ data: p, error }, { data: rr }, { data: st }, { data: rooms }, { data: tr }, { data: sr }, { data: sp }, { data: ap }] = await Promise.all([
         sb.from('profiles').select('id,name,email,role,app_access').eq('id', uid).maybeSingle(),
         sb.from('sv_roles').select('role').eq('user_id', uid),
         sb.from('sv_settings').select('*').eq('id', 1).maybeSingle(),
         sb.from('sv_rooms').select('code,building,name,homes,active').order('code'),
         sb.from('teacher_rooms').select('grade,room').eq('user_id', uid),
-        sb.from('ss_roles').select('user_id').eq('user_id', uid)]);
+        sb.from('ss_roles').select('user_id').eq('user_id', uid),
+        sb.from('ss_people').select('dept').eq('user_id', uid).maybeSingle(),
+        sb.from('acad_profiles').select('position').eq('user_id', uid).maybeSingle()]);
       if (error) throw error;
       if (p && p.role === 'parent') return studentScreen(p);
       if (!p || ['pending', 'security', 'none'].includes(p.role)) return signInScreen(p && p.role === 'pending' ? 'บัญชีนี้รอผู้ดูแลอนุมัติใน Student Life' : 'ใช้ได้เฉพาะครู / บุคลากรที่อนุมัติแล้ว');
-      Store.profile = { ...p, name: p.name || p.email, acad: !!(p.app_access && p.app_access.acad_admin === true) };
+      Store.profile = { ...p, name: p.name || p.email, acad: !!(p.app_access && p.app_access.acad_admin === true),
+        dept: (sp && sp.dept) || '', position: (ap && ap.position) || '' };
       Store.leader = Store.profile.acad || (rr || []).length > 0;
       Store.arranger = Store.profile.acad || (sr || []).length > 0;
       Store.settings = st; Store.rooms = rooms || [];
@@ -377,7 +380,7 @@
   function myAvatar() { $('#user-av').innerHTML = UI.staffAvatar(Store.profile.id, Store.profile.name); UI.hydratePhotos($('#user-av')); }
   function myPhotoDialog() {
     const u = Store.profile, path = u.id + '.jpg', st = sb.storage.from('staff-photos');
-    const after = async (txt) => { Store.forgetUrl('staff-photos', path); myAvatar(); UI.toast(txt, 'success'); };
+    const after = async (txt) => { Store.forgetUrl('staff-photos', path); myAvatar(); if (!route.split('?')[0]) render(); UI.toast(txt, 'success'); };
     const d = UI.dialog({ title: 'รูปโปรไฟล์ของฉัน', size: 'sm', submitLabel: 'บันทึกรูป',
       body: `<div class="my-photo">${UI.staffAvatar(u.id, u.name, 'xl')}<div><b>${esc(u.name)}</b></div></div>
         <div class="field"><label>เลือกรูป (ถ่ายใหม่หรือจากคลังภาพ)</label><input class="input" type="file" name="pic" accept="image/*"></div>

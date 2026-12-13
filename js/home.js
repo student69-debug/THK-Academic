@@ -19,6 +19,8 @@
     });
     return out;
   }
+  // header line "แผนก <กลุ่มสาระ> - <ตำแหน่ง>": executives = ผู้บริหาร; either part may be missing
+  const roleLine = (p) => [(p.role === 'executive' ? 'ผู้บริหาร' : p.dept) ? 'แผนก ' + (p.role === 'executive' ? 'ผู้บริหาร' : p.dept) : '', p.position || ''].filter(Boolean).join(' - ');
   // distinct rooms with at least one live check
   const roomsDone = (checks) => new Set(checks.filter((c) => c.status !== 'cancelled').map((c) => c.room_code)).size;
 
@@ -74,12 +76,18 @@
         : kpi('t2', 'คาบสอนแทนของฉันวันนี้', mySubs, 'คาบ', mySubs ? 'ดูห้องและเวลาที่ สอนแทนของฉัน' : 'วันนี้ไม่มี', '#/sub/mine'),
     ].join('');
     App.setPage('หน้าแรก', `${CL.bar(['#/', 'ภาพรวม'], '#/?tab=history', false)}<div style="margin-top:12px"></div>${window.Push ? Push.slot() : ''}
-      <div class="hm-hello"><div><h2>สวัสดี ${esc(S.profile.name)}</h2><div class="muted">${esc(date)}</div></div>
+      <div class="hm-hello"><div class="hm-me"><button type="button" class="hm-avbtn" data-action="my-photo" aria-label="เปลี่ยนรูปโปรไฟล์">${UI.staffAvatar(me, S.profile.name, 'hm-av')}</button>
+        <div class="hm-me-t"><h2>สวัสดี, ${esc(S.profile.name)}</h2>
+          <div class="hm-pos">${roleLine(S.profile) ? `<span>${esc(roleLine(S.profile))}</span>` : '<span class="muted">ยังไม่ได้ตั้งตำแหน่ง</span>'}
+            <button type="button" class="btn ghost sm hm-pos-edit" data-hm-pos aria-label="แก้ไขตำแหน่งของฉัน" title="แก้ไขตำแหน่งของฉัน">${icon('pencil', 'i16')}${S.profile.position ? '' : 'ตั้งตำแหน่ง'}</button></div>
+          <div class="hm-school">โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div><div class="muted small">${esc(date)}</div></div></div>
         ${S.canWrite() ? `<div class="actions"><a class="btn primary" href="#/sv/new">${icon('clipboard-check')}นิเทศบรรยากาศห้องเรียน</a><a class="btn secondary" href="#/sv/results">${icon('chart-column')}ผลการนิเทศ</a></div>` : ''}</div>
       <section class="hm-kpis" aria-label="ตัวเลขสรุป">${cards}</section>
       <section class="hm-charts" id="hm-charts"><div class="card hm-chart"><div class="card-body muted">กำลังโหลดกราฟ…</div></div></section>
       ${subsCard(subs)}
       ${SV.homeParts()}`);
+    UI.hydratePhotos($('.hm-me'));
+    $('[data-hm-pos]').addEventListener('click', positionDialog);
     if (!st) return void ($('#hm-charts').innerHTML = '');
     const seq = (render.seq = (render.seq || 0) + 1);
     SV.termList(st.term).then((checks) => {
@@ -91,5 +99,19 @@
     }).catch((e) => { if ($('#hm-charts')) $('#hm-charts').innerHTML = `<div class="card hm-chart"><div class="card-body">${UI.empty('โหลดกราฟไม่สำเร็จ: ' + (e.message || e), 'triangle-alert')}</div></div>`; });
   }
 
-  window.Home = { render, _test: { weekCounts, roomsDone } };
+  // each person sets their own position (acad_position_set: own row only, ≤ 100 characters, logged)
+  function positionDialog() {
+    const P = Store.profile;
+    UI.dialog({ title: 'ตำแหน่งของฉัน', size: 'sm', submitLabel: 'บันทึก',
+      body: `<div class="field"><label>ตำแหน่ง (แสดงที่หน้าแรกต่อจากกลุ่มสาระ)</label>
+        <input class="input" name="position" maxlength="100" value="${esc(P.position)}" placeholder="เช่น ครูผู้สอน, หัวหน้ากลุ่มสาระ…, รองผู้อำนวยการกลุ่มบริหารวิชาการ"></div>
+        <div class="muted small">กลุ่มสาระมาจากเมนู จัดสอนแทน → ตั้งค่า · เว้นว่างแล้วบันทึก = ลบตำแหน่ง</div>`,
+      onSubmit: async (v) => {
+        const r = await Store.rpc('acad_position_set', { p_position: v.position || '' });
+        P.position = (r && r.position) || '';
+        render();
+      } });
+  }
+
+  window.Home = { render, _test: { weekCounts, roomsDone, roleLine } };
 })();

@@ -124,6 +124,16 @@ t('หน้าแรก: checks per week (Monday weeks, cancelled left out) and
   assert.equal(w.reduce((a, x) => a + x.n, 0), 3);
   assert.equal(roomsDone(c), 3);
 });
+t('หน้าแรก: header line แผนก <กลุ่มสาระ> - <ตำแหน่ง>, executives = ผู้บริหาร; position dialog calls the own-row RPC', () => {
+  const { roleLine } = ctx.Home._test;
+  assert.equal(roleLine({ role: 'teacher', dept: 'คณิตศาสตร์', position: 'ครูผู้สอน' }), 'แผนก คณิตศาสตร์ - ครูผู้สอน');
+  assert.equal(roleLine({ role: 'executive', dept: '', position: 'รองผู้อำนวยการกลุ่มบริหารวิชาการ' }), 'แผนก ผู้บริหาร - รองผู้อำนวยการกลุ่มบริหารวิชาการ');
+  assert.equal(roleLine({ role: 'teacher', dept: '', position: '' }), '');
+  assert.equal(roleLine({ role: 'teacher', dept: 'ภาษาไทย', position: '' }), 'แผนก ภาษาไทย');
+  const src = fs.readFileSync(new URL('../js/home.js', import.meta.url), 'utf8');
+  assert.ok(src.includes("acad_position_set") && src.includes('esc(roleLine(') && src.includes('esc(S.profile.name)'));
+  assert.ok(fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8').includes("from('acad_profiles')"));
+});
 vm.runInContext(fs.readFileSync(new URL('../js/lessonplan.js', import.meta.url), 'utf8'), ctx);
 t('แผนการสอน: PDF only, 20 MB, 10 files; send only an editable plan with a file; บันทึกหลังแผน after the plan passes; terms; names escaped', () => {
   const { fileErrors, canSend, canStartPost, late, fileList, terms } = ctx.LP._test, MB = 1048576;
