@@ -18,6 +18,7 @@ This folder is THK-Academic only. Student Life is developed separately; the two 
 - Round-1 mockup (8 Dec 2026, plans + weekly reports, role switch ครู / หัวหน้ากลุ่มสาระ / รองวิชาการ / ผอ., fake data, not connected): https://claude.ai/artifact/DQtKGGjuuw2dMYkM1Dgxiq · design doc docs/superpowers/specs/2026-12-08-academic-documents-design.md (waiting for approval).
 - First mockup (scores + hand-in, before the scope changed): https://claude.ai/artifact/XpEzkS5etcLFEKo9mMUPUG — teacher view (my classes, score table with red "not handed in" cells, assignments) and student view (cards per subject, status per assignment, ส่งงาน button).
 
+- **Logo = the school emblem since 13 Dec 2026** (owner sent the round ธรรมศาสตร์คลองหลวงวิทยาคม emblem, 2380 px transparent PNG, "เปลี่ยนโลโก้เป็นที่แนบ"; ?v=20261213j): favicon 64, logo 256, logo-full 400 (sign-in, round white tile 150 px) transparent; apple-touch-icon 180 / icon-192 / icon-512 on white with a margin (installed apps may keep the old icon until the phone refreshes it). Made with PowerShell System.Drawing; original not in the repo. Print headers (supervision / substitute) use logo.png too. Old entry below:
 - Logo (owner, 8 Dec 2026, sent an "AcademicAffairs" logo: "ใช้โลโก้นี้"): img/favicon.png 64 / apple-touch-icon.png 180 / logo.png 256 = the emblem only (word mark cut off, white margin; sidebar circle), img/logo-full.png 400×307 = whole logo for a sign-in card later. Original not in the repo. Linked in index.html with ?v=20261208a.
 
 ## What exists (8 Dec 2026)

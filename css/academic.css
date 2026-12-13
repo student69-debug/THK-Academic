@@ -131,7 +131,7 @@ body{background:#f3f6f9}
 
 /* sign-in: the same soft background as the site */
 .gate{background:transparent}
-.gate-logo{display:block;margin:auto;width:220px;max-width:70%;height:auto;border-radius:16px;background:#fff;padding:6px;box-shadow:0 6px 20px rgba(30,50,80,.12)}
+.gate-logo{display:block;margin:auto;width:150px;max-width:60%;height:auto;border-radius:50%;background:#fff;padding:4px;box-shadow:0 6px 20px rgba(30,50,80,.12)}
 .theme-btn{flex:none}
 .topbar>.bell-wrap{margin-left:0}
 .gate .theme-btn{position:fixed;top:14px;right:14px;z-index:5}
