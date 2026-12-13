@@ -33,7 +33,7 @@
   T.ss_people = [{ dept: 'คณิตศาสตร์' }];
   { const td = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10), dd = (n) => new Date(Date.parse(td) + n * 864e5).toISOString().slice(0, 10);
     T.acad_editors = [{ user_id: 'u2' }];
-    T.acad_news = [{ id: 'n1', title: 'ประกาศ: กำหนดการสอบกลางภาคเรียนที่ 2/2569 และการส่งคะแนนเก็บของทุกกลุ่มสาระ', body: 'ขอให้ครูทุกท่านส่งคะแนนเก็บภายในวันศุกร์\nรายละเอียดตามไฟล์แนบ <b>ทดสอบ</b>', pinned: true, files: [{ path: 'n1/a.jpg', name: 'ประกาศ.jpg', type: 'image' }, { path: 'n1/b.pdf', name: 'กำหนดการสอบกลางภาคเรียนที่สองฉบับเต็ม.pdf', type: 'pdf' }], by_name: 'ผู้ดูแลตัวอย่าง', at: new Date().toISOString() },
+    T.acad_news = [{ id: 'n1', title: 'ประกาศ: กำหนดการสอบกลางภาคเรียนที่ 2/2569 และการส่งคะแนนเก็บของทุกกลุ่มสาระ', body: 'ขอให้ครูทุกท่านส่งคะแนนเก็บภายในวันศุกร์\nรายละเอียดตามไฟล์แนบ <b>ทดสอบ</b>', aud_staff: true, aud_grades: [4, 5, 6], pinned: true, files: [{ path: 'n1/a.jpg', name: 'ประกาศ.jpg', type: 'image' }, { path: 'n1/b.pdf', name: 'กำหนดการสอบกลางภาคเรียนที่สองฉบับเต็ม.pdf', type: 'pdf' }], by_name: 'ผู้ดูแลตัวอย่าง', at: new Date().toISOString() },
       { id: 'n2', title: 'ประชุมครูประจำเดือน', body: 'x'.repeat(400), pinned: false, files: [], by_name: 'ครูตัวอย่าง', at: new Date(Date.now() - 864e5).toISOString() }];
     T.acad_events = [{ id: 'e1', title: 'สอบกลางภาคเรียนที่ 2', start_date: td, end_date: dd(2), kind: 'exam', place: 'ทุกห้องเรียน', detail: 'ตามตารางสอบ', by_name: 'ผู้ดูแลตัวอย่าง' },
       { id: 'e2', title: 'ประชุมกลุ่มบริหารวิชาการ ครั้งที่ 5 ประจำภาคเรียนที่สอง', start_date: dd(1), end_date: dd(1), start_time: '15:30:00', end_time: '16:30:00', kind: 'meeting', by_name: 'ครูตัวอย่าง' },

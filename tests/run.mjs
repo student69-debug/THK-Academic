@@ -174,6 +174,13 @@ t('ข่าวสาร / ปฏิทิน: Monday-first month grid, multi-da
   assert.equal(shiftMonth('2026-12', 1), '2027-01'); assert.equal(shiftMonth('2027-01', -1), '2026-12');
   assert.equal(monthTh('2026-12'), 'ธันวาคม 2569');
   const { norm } = (ctx.window.News || ctx.News)._test;
+  const { audText } = (ctx.window.News || ctx.News)._test;
+  assert.equal(audText({ aud_staff: true, aud_grades: [] }), 'ครูและบุคลากร');
+  assert.equal(audText({ aud_staff: false, aud_grades: [4, 5, 6] }), 'นักเรียน ม.ปลาย');
+  assert.equal(audText({ aud_staff: true, aud_grades: [3, 1, 2] }), 'ครูและบุคลากร · นักเรียน ม.ต้น');
+  assert.equal(audText({ aud_staff: false, aud_grades: [1, 2, 3, 4, 5, 6] }), 'นักเรียนทุกระดับ');
+  assert.equal(audText({ aud_staff: false, aud_grades: [2, 5] }), 'นักเรียน ม.2 ม.5');
+  assert.equal(audText({}), 'ครูและบุคลากร');
   assert.equal(norm('นางสาวกรกมล  มงคล'), 'กรกมลมงคล'); assert.equal(norm('นายธนพล สังข์'), 'ธนพลสังข์'); assert.ok(norm('นางรุ่งตะวัน ส').includes('รุ่งตะวัน'));
   const src = fs.readFileSync(new URL('../js/news.js', import.meta.url), 'utf8');
   for (const k of ["'acad_news_save'", "'acad_news_delete'", "'acad_event_save'", "'acad_event_delete'", "'acad_editor_set'"]) assert.ok(src.includes(k), k);

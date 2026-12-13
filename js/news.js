@@ -31,6 +31,14 @@
     return (e.start_date === e.end_date ? UI.fmtDate(e.start_date) : `${UI.fmtDate(e.start_date)} – ${UI.fmtDate(e.end_date)}`) + t;
   }
 
+  // who sees a news: aud_staff (ครูและบุคลากร) + aud_grades (นักเรียน ม.x); old rows without the columns = staff only
+  const gradesText = (gs) => { const g = [...(gs || [])].map(Number).sort((x, y) => x - y);
+    if (g.length === 6) return 'นักเรียนทุกระดับ'; if (g.join() === '1,2,3') return 'นักเรียน ม.ต้น'; if (g.join() === '4,5,6') return 'นักเรียน ม.ปลาย';
+    return g.length ? 'นักเรียน ' + g.map((x) => 'ม.' + x).join(' ') : ''; };
+  const audText = (n) => [n.aud_staff !== false ? 'ครูและบุคลากร' : '', gradesText(n.aud_grades)].filter(Boolean).join(' · ');
+  const audHtml = (n) => `<div class="nw-aud">${['1', '2', '3', '4', '5', '6'].map((g) => `<label class="nw-g"><input type="checkbox" name="g${g}" value="${g}"${(n ? n.aud_grades || [] : []).map(String).includes(g) ? ' checked' : ''}> ม.${g}</label>`).join('')}
+    <span class="nw-quick"><button type="button" class="btn ghost sm" data-aud="1,2,3,4,5,6">ทุกระดับ</button><button type="button" class="btn ghost sm" data-aud="1,2,3">ม.ต้น</button><button type="button" class="btn ghost sm" data-aud="4,5,6">ม.ปลาย</button><button type="button" class="btn ghost sm" data-aud="">ไม่ให้นักเรียนเห็น</button></span></div>`;
+
   /* ---------- data ---------- */
   const norm = (x) => String(x || '').replace(/^(นางสาว|นาง|นาย|น\.ส\.|ดร\.)\s*/, '').replace(/\s+/g, '').toLowerCase();
   const canPost = () => Store.isAdmin() || (editors || []).some((e) => e.user_id === Store.profile.id);   // DB: private.acad_editor()
@@ -58,12 +66,12 @@
     const body = full || (n.body || '').length <= 280 ? n.body || '' : (n.body || '').slice(0, 280) + '…';
     return `<article class="card nw-card${n.pinned ? ' pin' : ''}" id="nw-${esc(n.id)}"><div class="card-body">
       <div class="nw-head">${n.pinned ? `<span class="badge b-warning">${icon('pin', 'i16')}ปักหมุด</span>` : ''}<h3>${esc(n.title)}</h3></div>
-      <div class="muted small">${esc(UI.fmtDate(String(n.at).slice(0, 10)))} · ${esc(n.by_name || '')}</div>
+      <div class="muted small">${esc(UI.fmtDate(String(n.at).slice(0, 10)))} · ${esc(n.by_name || '')}${full === 'stu' ? '' : ` · ${icon('eye', 'i16')} ${esc(audText(n))}`}</div>
       ${body ? `<div class="nw-body">${esc(body)}</div>` : ''}
       ${full || (n.body || '').length <= 280 ? '' : `<a class="small" href="#/news?id=${esc(n.id)}">อ่านต่อ</a>`}
       ${imgs.length ? `<div class="nw-imgs">${imgs.map((f) => `<button type="button" class="nw-img" data-nw-pic="${esc(f.path)}" aria-label="ดูรูป ${esc(f.name)}">${UI.picImg(BUCKET, f.path, `alt="${esc(f.name)}" loading="lazy"`)}</button>`).join('')}</div>` : ''}
       ${pdfs.length ? `<div class="nw-files">${pdfs.map((f) => `<a class="btn secondary sm" data-nw-f="${esc(f.path)}" href="#">${icon('file-text', 'i16')}${esc(f.name)}</a>`).join('')}</div>` : ''}
-      ${canPost() && !full ? `<div class="nw-acts"><button type="button" class="btn ghost sm" data-nw-edit="${esc(n.id)}">${icon('pencil', 'i16')}แก้ไข</button>
+      ${!full && canPost() ? `<div class="nw-acts"><button type="button" class="btn ghost sm" data-nw-edit="${esc(n.id)}">${icon('pencil', 'i16')}แก้ไข</button>
         <button type="button" class="btn ghost sm" data-nw-del="${esc(n.id)}">${icon('trash-2', 'i16')}ลบ</button></div>` : ''}
     </div></article>`;
   }
@@ -120,8 +128,11 @@
     const d = UI.dialog({ title: n ? 'แก้ไขข่าว' : 'ลงข่าวสารและประกาศ', submitLabel: n ? 'บันทึก' : 'ลงข่าว',
       body: `<div class="field"><label>หัวข้อ</label><input class="input" name="title" required maxlength="150" value="${esc(n ? n.title : '')}"></div>
         <div class="field"><label>เนื้อหา</label><textarea class="input" name="body" rows="7" maxlength="5000">${esc(n ? n.body : '')}</textarea></div>
+        <fieldset class="nw-fs"><legend>ใครเห็นประกาศนี้</legend>
+          <label class="nw-check"><input type="checkbox" name="aud_staff"${!n || n.aud_staff !== false ? ' checked' : ''}> ครูและบุคลากร</label>
+          <div class="muted small">นักเรียน (เห็นเมื่อเข้า THK-Academic ด้วยรหัสนักเรียน)</div>${audHtml(n)}</fieldset>
         <label class="nw-check"><input type="checkbox" name="pinned"${n && n.pinned ? ' checked' : ''}> ปักหมุดไว้บนสุด</label>
-        ${n ? '' : '<label class="nw-check"><input type="checkbox" name="notify" checked> ส่งแจ้งเตือนครูทุกคน</label>'}
+        ${n ? '' : '<label class="nw-check"><input type="checkbox" name="notify" checked> ส่งแจ้งเตือนครูทุกคน (เมื่อเลือกให้ครูเห็น)</label>'}
         <div class="field" style="margin-top:10px"><label>แนบรูป (JPG / PNG) หรือ PDF ได้ไม่เกิน 5 ไฟล์ · PDF ไม่เกิน 10 MB</label>
           <input class="input" type="file" name="files" multiple accept="image/*,application/pdf"><div id="nw-kept" style="margin-top:6px">${keptHtml()}</div>
           <div class="muted small">ไฟล์แนบเก็บใน Google Drive ของโรงเรียน ครูทุกคนในระบบเปิดดูได้</div></div>`,
@@ -138,11 +149,15 @@
           if (error) throw new Error('อัปโหลด ' + f.name + ' ไม่สำเร็จ: ' + error.message);
           added.push({ path, name: f.name.slice(0, 120) });
         }
-        await Store.rpc('acad_news_save', { p: { id, title: v.title, body: v.body || '', pinned: !!v.pinned, notify: !!v.notify, files: keep.concat(added).map((f) => ({ path: f.path, name: f.name })) } });
+        const grades = [...form.querySelectorAll('.nw-g input:checked')].map((x) => Number(x.value));
+        if (!v.aud_staff && !grades.length) { UI.toast('เลือกผู้เห็นประกาศอย่างน้อย 1 กลุ่ม'); return false; }
+        await Store.rpc('acad_news_save', { p: { id, title: v.title, body: v.body || '', pinned: !!v.pinned, notify: !!v.notify, aud_staff: !!v.aud_staff, aud_grades: grades, files: keep.concat(added).map((f) => ({ path: f.path, name: f.name })) } });
         added.forEach((f) => Store.driveSync(f.path, BUCKET));
         App.render();
       } });
     d.form.addEventListener('click', (e) => {
+      const q = e.target.closest('[data-aud]');
+      if (q) { const on = q.dataset.aud.split(','); d.form.querySelectorAll('.nw-g input').forEach((x) => { x.checked = on.includes(x.value); }); return; }
       const b = e.target.closest('[data-nw-rm]'); if (!b) return;
       keep.splice(Number(b.dataset.nwRm), 1); $('#nw-kept', d.form).innerHTML = keptHtml(); UI.refreshIcons();
     });
@@ -244,5 +259,15 @@
     } catch (e) { return missing(e) ? null : { news: [], events: [], week: 0, pinned: 0, soon: 0 }; }
   }
 
-  window.News = { newsPage, calPage, homeData, when, _test: { onDay, monthGrid, shiftMonth, monthTh, when, newsCard, norm } };
+  /* ---------- student screen (role parent): news for the student's grade, read through RLS ---------- */
+  async function studentFill(root) {
+    if (!root) return;
+    let list;
+    try { list = await loadNews(20); } catch (e) { root.innerHTML = ''; return; }   // tables missing / offline: the LINE card still shows
+    if (!list.length) { root.innerHTML = ''; return; }
+    root.innerHTML = `<h3 class="nw-stu-h">${icon('megaphone')} ข่าวสารและประกาศ</h3><div class="nw-list">${list.map((n) => newsCard(n, 'stu')).join('')}</div>`;
+    bindFiles(root); UI.refreshIcons();
+  }
+
+  window.News = { newsPage, calPage, homeData, when, studentFill, audText, _test: { onDay, monthGrid, shiftMonth, monthTh, when, newsCard, norm, audText, gradesText } };
 })();
