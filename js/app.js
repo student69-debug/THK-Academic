@@ -339,12 +339,14 @@
     g.hidden = false; document.querySelector('.shell').hidden = true;
     g.innerHTML = `${themeBtn()}<div class="card" style="max-width:520px;width:100%;margin:auto;padding:24px">
       <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261213j" alt="ตราโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม" width="180"><h2 style="margin:8px 0 0">THK-Academic</h2><div class="muted">ข่าวสารและกลุ่ม LINE ห้องเรียนของฉัน</div></div>
+      <div style="margin-top:16px">${window.Push ? Push.slot('แจ้งเมื่อมีข่าวสารและประกาศใหม่สำหรับระดับชั้นของคุณ') : ''}</div>
       <div id="nw-me" style="margin-top:16px"></div>
       <div id="ol-me" style="margin-top:16px">กำลังโหลด…</div>
       <button type="button" class="btn ghost" id="si-out" style="width:100%;margin-top:12px">${icon('log-out', 'i16')}ออกจากระบบ</button></div>`;
     UI.refreshIcons(); syncTheme();
     $('#si-out').addEventListener('click', () => sb.auth.signOut().then(() => { ls.set('acad-si', 'stu'); location.reload(); }));
-    News.studentFill($('#nw-me'));
+    if (window.Push) { Push.register(); Push.fillAll(g); }   // students: THK-Academic news notifications (push_subscribe allows role parent)
+    News.studentFill($('#nw-me'), (/[?&]id=([0-9a-f-]{36})/.exec(location.hash) || [])[1]);
     try { $('#ol-me').innerHTML = OL.studentHtml(await Store.rpc('ol_my_class')); OL.bindCopy($('#ol-me')); }
     catch (e) { $('#ol-me').innerHTML = UI.empty('โหลดไม่สำเร็จ: ' + esc(e.message), 'triangle-alert'); }
     UI.refreshIcons();

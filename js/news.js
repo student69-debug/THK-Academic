@@ -132,7 +132,7 @@
           <label class="nw-check"><input type="checkbox" name="aud_staff"${!n || n.aud_staff !== false ? ' checked' : ''}> ครูและบุคลากร</label>
           <div class="muted small">นักเรียน (เห็นเมื่อเข้า THK-Academic ด้วยรหัสนักเรียน)</div>${audHtml(n)}</fieldset>
         <label class="nw-check"><input type="checkbox" name="pinned"${n && n.pinned ? ' checked' : ''}> ปักหมุดไว้บนสุด</label>
-        ${n ? '' : '<label class="nw-check"><input type="checkbox" name="notify" checked> ส่งแจ้งเตือนครูทุกคน (เมื่อเลือกให้ครูเห็น)</label>'}
+        ${n ? '' : '<label class="nw-check"><input type="checkbox" name="notify" checked> ส่งแจ้งเตือนถึงทุกคนที่เลือก (ครู / นักเรียนระดับที่เลือก)</label>'}
         <div class="field" style="margin-top:10px"><label>แนบรูป (JPG / PNG) หรือ PDF ได้ไม่เกิน 5 ไฟล์ · PDF ไม่เกิน 10 MB</label>
           <input class="input" type="file" name="files" multiple accept="image/*,application/pdf"><div id="nw-kept" style="margin-top:6px">${keptHtml()}</div>
           <div class="muted small">ไฟล์แนบเก็บใน Google Drive ของโรงเรียน ครูทุกคนในระบบเปิดดูได้</div></div>`,
@@ -260,13 +260,15 @@
   }
 
   /* ---------- student screen (role parent): news for the student's grade, read through RLS ---------- */
-  async function studentFill(root) {
+  async function studentFill(root, id) {
     if (!root) return;
     let list;
     try { list = await loadNews(20); } catch (e) { root.innerHTML = ''; return; }   // tables missing / offline: the LINE card still shows
     if (!list.length) { root.innerHTML = ''; return; }
     root.innerHTML = `<h3 class="nw-stu-h">${icon('megaphone')} ข่าวสารและประกาศ</h3><div class="nw-list">${list.map((n) => newsCard(n, 'stu')).join('')}</div>`;
     bindFiles(root); UI.refreshIcons();
+    const el = id && document.getElementById('nw-' + id);   // opened from a notification: show that news
+    if (el) { el.classList.add('hl'); el.scrollIntoView({ block: 'start' }); }
   }
 
   window.News = { newsPage, calPage, homeData, when, studentFill, audText, _test: { onDay, monthGrid, shiftMonth, monthTh, when, newsCard, norm, audText, gradesText } };

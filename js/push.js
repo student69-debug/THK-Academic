@@ -53,7 +53,8 @@
     await rpc('push_subscribe', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_ua: navigator.userAgent, p_app: 'academic' });
   }
 
-  const slot = () => '<div class="push-slot" data-push-slot></div>';
+  // desc = what this page's notifications are about (students: news of their grade)
+  const slot = (desc) => `<div class="push-slot" data-push-slot${desc ? ` data-push-desc="${esc(desc)}"` : ''}></div>`;
   async function fill(box) {
     if (!box) return;
     const st = await state().catch(() => 'unsupported');
@@ -61,7 +62,7 @@
     const btn = (k, label, cls = 'secondary') => `<button type="button" class="btn ${cls} sm" data-push="${k}">${label}</button>`;
     // turned on = nothing shown; the line stays until the person allows notifications (same as Student Life)
     if (st === 'unsupported' || st === 'on') { box.innerHTML = ''; return; }
-    box.innerHTML = st === 'off' ? line('bell', 'info', `<b>รับการแจ้งเตือนบนเครื่องนี้</b> · ${esc('แจ้งเมื่อห้องที่ปรึกษาของคุณถูกนิเทศพบเรื่องต้องปรับปรุง หรือมีการแก้ไขแล้ว')} แม้ไม่ได้เปิดเว็บ`, btn('on', 'เปิดการแจ้งเตือน', 'primary'))
+    box.innerHTML = st === 'off' ? line('bell', 'info', `<b>รับการแจ้งเตือนบนเครื่องนี้</b> · ${esc(box.dataset.pushDesc || 'แจ้งเมื่อห้องที่ปรึกษาของคุณถูกนิเทศพบเรื่องต้องปรับปรุง หรือมีการแก้ไขแล้ว')} แม้ไม่ได้เปิดเว็บ`, btn('on', 'เปิดการแจ้งเตือน', 'primary'))
       : st === 'framed' ? line('bell', 'info', '<b>การแจ้งเตือน</b> เปิดได้เมื่อเข้าระบบจากลิงก์หลัก', `<a class="btn primary sm" href="${MAIN}" target="_blank" rel="noopener">เปิดลิงก์หลัก</a>`)
       : st === 'ios' ? line('smartphone', 'info', `<b>iPhone / iPad:</b> กดปุ่มแชร์ ${icon('share', 'i16')} → <b>เพิ่มไปยังหน้าจอโฮม</b> แล้วเปิด THK-Academic จากไอคอนนั้น จึงเปิดการแจ้งเตือนได้ (iOS 16.4 ขึ้นไป)`)
       : line('bell-off', 'warn', '<b>เบราว์เซอร์บล็อกการแจ้งเตือนไว้</b> · เปิดได้ที่การตั้งค่าเว็บไซต์ (รูปแม่กุญแจข้างที่อยู่เว็บ) → การแจ้งเตือน → อนุญาต แล้วโหลดหน้าใหม่');
