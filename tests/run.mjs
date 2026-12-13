@@ -171,6 +171,8 @@ t('ข่าวสาร / ปฏิทิน: Monday-first month grid, multi-da
   assert.equal(onDay(ev, '2027-01-01').length, 1); assert.equal(onDay(ev, '2026-12-31').length, 2); assert.equal(onDay(ev, '2027-01-03').length, 0);
   assert.equal(shiftMonth('2026-12', 1), '2027-01'); assert.equal(shiftMonth('2027-01', -1), '2026-12');
   assert.equal(monthTh('2026-12'), 'ธันวาคม 2569');
+  const { norm } = (ctx.window.News || ctx.News)._test;
+  assert.equal(norm('นางสาวกรกมล  มงคล'), 'กรกมลมงคล'); assert.equal(norm('นายธนพล สังข์'), 'ธนพลสังข์'); assert.ok(norm('นางรุ่งตะวัน ส').includes('รุ่งตะวัน'));
   const src = fs.readFileSync(new URL('../js/news.js', import.meta.url), 'utf8');
   for (const k of ["'acad_news_save'", "'acad_news_delete'", "'acad_event_save'", "'acad_event_delete'", "'acad_editor_set'"]) assert.ok(src.includes(k), k);
   assert.ok(!/\.from\('acad_(news|events|editors)'\)\.(insert|update|delete|upsert)/.test(src), 'no direct writes');

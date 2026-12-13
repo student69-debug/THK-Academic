@@ -332,3 +332,8 @@ html.dark .bulk-bar{background:var(--surf2);border-color:var(--ink-200)}
 @media (max-width:640px){.nw-day{min-height:64px;padding:2px}.nw-ev{font-size:10px;padding:1px 3px}.nw-img{width:calc(50% - 4px)}.nw-month h3{min-width:0;font-size:16px}.nw-acts .btn,.nw-files .btn{min-height:44px}}
 html.dark .nw-day.off,html.dark .nw-img{background:var(--surf2)}
 html.dark .nw-ev,html.dark .nw-kind{color:#11151c}
+.ed-find{margin-top:10px;max-width:520px}
+.ed-res{display:grid;margin-top:6px}
+.ed-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;padding:8px 0;border-top:1px solid var(--ink-100)}
+.ed-row>span{min-width:0;overflow-wrap:anywhere}
+@media (max-width:640px){.ed-row .btn{min-height:44px}}

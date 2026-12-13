@@ -32,6 +32,7 @@
   }
 
   /* ---------- data ---------- */
+  const norm = (x) => String(x || '').replace(/^(นางสาว|นาง|นาย|น\.ส\.|ดร\.)\s*/, '').replace(/\s+/g, '').toLowerCase();
   const canPost = () => Store.isAdmin() || (editors || []).some((e) => e.user_id === Store.profile.id);   // DB: private.acad_editor()
   async function loadEditors() {
     if (editors) return editors;
@@ -155,10 +156,21 @@
     newsOut('settings', `<div class="card"><div class="card-body"><h4 style="margin:0 0 6px">ผู้ลงข่าว / ปฏิทิน</h4>
       <div class="muted small" style="margin-bottom:8px">ผู้ดูแล THK-Academic ลงข่าวและกิจกรรมได้อยู่แล้ว · คนที่เพิ่มที่นี่ลงข่าว แก้ ลบ และเพิ่มกิจกรรมในปฏิทินได้</div>
       <div>${editors.map((e) => `<span class="chip">${esc(name.get(e.user_id) || 'บัญชีที่ถูกลบ')}<button type="button" class="icon-btn" data-ed-rm="${esc(e.user_id)}" aria-label="เอาสิทธิ์ออก">${icon('x', 'i16')}</button></span>`).join(' ') || '<span class="muted small">ยังไม่มี</span>'}</div>
-      <select class="input" id="ed-add" style="margin-top:8px;max-width:420px" aria-label="เพิ่มผู้ลงข่าว"><option value="">+ เลือกครู / บุคลากร</option>${staff.filter((s) => !editors.some((e) => e.user_id === s.id)).map((s) => `<option value="${esc(s.id)}">${esc(s.name || s.email)}</option>`).join('')}</select>
+      <div class="ed-find"><input class="input" type="search" id="ed-q" placeholder="พิมพ์ชื่อหรืออีเมลเพื่อค้นหา แล้วกด เพิ่ม" aria-label="ค้นหาครูเพื่อเพิ่มเป็นผู้ลงข่าว" autocomplete="off">
+        <div id="ed-res" class="ed-res" aria-live="polite"></div></div>
     </div></div>`);
     const set = async (u, on) => { try { await Store.rpc('acad_editor_set', { p_user: u, p_on: on }); UI.toast(on ? 'ให้สิทธิ์แล้ว' : 'เอาสิทธิ์ออกแล้ว', 'success'); editorsPage(); } catch (e) { UI.toast(e.message, 'error'); } };
-    $('#ed-add').addEventListener('change', (e) => { if (e.target.value) set(e.target.value, true); });
+    // search box instead of a 250-name select (owner, 13 Dec 2026: "เลือกยาก"); titles นาย / นาง / นางสาว ignored when matching
+    const pool = staff.filter((s) => !editors.some((e) => e.user_id === s.id));
+    const draw = () => {
+      const t = norm($('#ed-q').value);
+      const hit = t ? pool.filter((s) => norm(s.name).includes(t) || String(s.email || '').toLowerCase().includes(t)).slice(0, 12) : [];
+      $('#ed-res').innerHTML = !t ? '' : hit.length ? hit.map((s) => `<div class="ed-row"><span><b>${esc(s.name || s.email)}</b><span class="muted small"> ${esc(s.email || '')}</span></span>
+        <button type="button" class="btn primary sm" data-ed-add="${esc(s.id)}">${icon('plus', 'i16')}เพิ่ม</button></div>`).join('') : '<div class="muted small">ไม่พบชื่อนี้</div>';
+      UI.refreshIcons();
+    };
+    $('#ed-q').addEventListener('input', draw);
+    $('#ed-res').addEventListener('click', (e) => { const b = e.target.closest('[data-ed-add]'); if (b) { b.disabled = true; set(b.dataset.edAdd, true); } });
     document.querySelectorAll('[data-ed-rm]').forEach((b) => b.addEventListener('click', async () => {
       if (await UI.confirm(`เอาสิทธิ์ผู้ลงข่าว / ปฏิทินของ ${name.get(b.dataset.edRm) || 'บัญชีนี้'} ออก?`, { title: 'เอาสิทธิ์ออก?', ok: 'เอาออก' })) set(b.dataset.edRm, false);
     }));
@@ -238,5 +250,5 @@
     UI.refreshIcons();
   }
 
-  window.News = { newsPage, calPage, homeHtml, homeFill, _test: { onDay, monthGrid, shiftMonth, monthTh, when, newsCard } };
+  window.News = { newsPage, calPage, homeHtml, homeFill, _test: { onDay, monthGrid, shiftMonth, monthTh, when, newsCard, norm } };
 })();
