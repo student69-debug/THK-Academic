@@ -25,9 +25,6 @@
   const roomsDone = (checks) => new Set(checks.filter((c) => c.status !== 'cancelled').map((c) => c.room_code)).size;
 
   /* ---------- drawing ---------- */
-  const kpi = (tone, label, val, unit, hint, href) => `<a class="kpi ${tone}" href="${esc(href)}"><div class="kpi-l">${esc(label)}</div>
-    <div class="kpi-v">${val}${unit ? `<small> ${esc(unit)}</small>` : ''}</div><div class="kpi-h">${hint}</div></a>`;
-  const loading = '<span class="muted" aria-label="กำลังโหลด">…</span>';
   const ST = { waiting: ['รอจัด', 'b-warning'], assigned: ['จัดแล้ว', 'b-success'], none: ['ไม่จัดครูแทน', 'b-neutral'] };
 
   function gauge(pct) {
@@ -58,6 +55,53 @@
       </tbody></table></div>${list.length > 8 ? `<div class="muted small" style="margin-top:8px">และอีก ${list.length - 8} คาบ</div>` : ''}` : UI.empty('วันนี้ไม่มีคาบสอนแทน', 'calendar-check')}</div></div>`;
   }
 
+  /* ---------- the slider (owner, 13 Dec 2026: THK-Repair's banner; replaces the news / calendar cards and the 4 number cards) ---------- */
+  const stat = (n, label, href) => `<a class="hs-stat" href="${esc(href)}"><b>${esc(n)}</b><span>${esc(label)}</span></a>`;
+  const slide = (id, ic, pill, title, sub, btns, stats) => `<article class="hs-slide" id="${id}" aria-roledescription="slide">
+    <div class="hs-text"><span class="hs-pill">${icon(ic, 'i16')}${esc(pill)}</span><h2 class="hs-title">${title}</h2><p class="hs-sub">${sub}</p><div class="hs-btns">${btns}</div></div>
+    <div class="hs-stats">${stats}</div></article>`;
+  // one slide shown; dots / › / swipe change it; turns by itself every 7 s unless the person points at it, uses it, or asked for less motion
+  function carousel(root) {
+    if (!root) return;
+    const slides = () => [...root.querySelectorAll('.hs-slide')], dots = root.querySelector('.hs-dots');
+    let i = 0, hold = false;
+    const show = (n) => {
+      const all = slides(); if (!all.length) return;
+      i = (n + all.length) % all.length;
+      all.forEach((el, k) => { el.classList.toggle('on', k === i); el.setAttribute('aria-label', `${k + 1} จาก ${all.length}`); el.inert = k !== i; });
+      dots.innerHTML = all.map((_, k) => `<button type="button" class="${k === i ? 'on' : ''}" aria-label="สไลด์ ${k + 1}"${k === i ? ' aria-current="true"' : ''}></button>`).join('');
+    };
+    root.hsShow = () => show(i);
+    dots.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show([...dots.children].indexOf(b)); });
+    root.querySelector('.hs-next').addEventListener('click', () => show(i + 1));
+    ['mouseenter', 'focusin'].forEach((ev) => root.addEventListener(ev, () => { hold = true; }));
+    ['mouseleave', 'focusout'].forEach((ev) => root.addEventListener(ev, () => { hold = false; }));
+    let x0 = null;
+    root.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; hold = true; }, { passive: true });
+    root.addEventListener('touchend', (e) => { const dx = e.changedTouches[0].clientX - (x0 ?? 0); if (Math.abs(dx) > 40) show(i + (dx < 0 ? 1 : -1)); x0 = null; }, { passive: true });
+    show(0);
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const t = setInterval(() => { if (!root.isConnected) return clearInterval(t); if (!hold && !document.hidden) show(i + 1); }, 7000);
+  }
+  // slides 1 and 2 from the news / calendar tables (RLS = staff); removed while those tables are not installed
+  async function fillNews() {
+    const d = await News.homeData();
+    const n = $('#hs-news'), c = $('#hs-cal'), root = $('.hs');
+    if (!root) return;
+    if (!d) { if (n) n.remove(); if (c) c.remove(); return root.hsShow(); }
+    const top = d.news[0], pic = top && (top.files || []).find((f) => f.type !== 'pdf');
+    if (n) n.outerHTML = slide('hs-news', 'megaphone', 'ข่าวสารและประกาศ', top ? esc(top.title) : 'ยังไม่มีข่าวสารและประกาศ',
+      top ? `${esc(UI.fmtDate(String(top.at).slice(0, 10)))} · ${esc(top.by_name || '')}` : 'ข่าวที่ลงใหม่จะแสดงที่นี่',
+      (top ? `<a class="hs-btn main" href="#/news?id=${esc(top.id)}">${icon('book-open', 'i16')}อ่านข่าวนี้</a>` : '') + `<a class="hs-btn${top ? '' : ' main'}" href="#/news">${icon('list', 'i16')}ข่าวทั้งหมด</a>`,
+      stat(d.week, 'ข่าวใหม่ 7 วัน', '#/news') + stat(d.pinned, 'ปักหมุด', '#/news')).replace('</article>', pic ? `<div class="hs-bg">${UI.picImg('acad-news', pic.path, 'alt=""')}</div></article>` : '</article>');
+    const e = d.events[0];
+    if (c) c.outerHTML = slide('hs-cal', 'calendar-days', 'ปฏิทิน', e ? esc(e.title) : 'ไม่มีกิจกรรมใน 30 วันข้างหน้า',
+      e ? esc(News.when(e) + (e.place ? ' · ' + e.place : '')) : 'กิจกรรมที่ลงในปฏิทินจะแสดงที่นี่',
+      `<a class="hs-btn main" href="#/cal${e ? '?m=' + esc(e.start_date.slice(0, 7)) : ''}">${icon('calendar', 'i16')}ดูปฏิทิน</a>`,
+      stat(d.soon, 'กิจกรรม 7 วัน', '#/cal') + stat(d.events.length, 'ใน 30 วัน', '#/cal'));
+    root.hsShow(); UI.refreshIcons(); UI.hydratePhotos(root);
+  }
+
   function render() {
     const S = Store, me = S.profile.id, all = S.seesAll(), st = S.settings;
     const subs = S.subsToday.filter((r) => r.status !== 'cancelled');
@@ -66,14 +110,19 @@
     const mySubs = subs.filter((r) => r.status === 'assigned' && r.sub_user === me).length;
     const away = new Set(subs.map((r) => r.orig_user)).size, toPick = subs.filter((r) => r.status === 'waiting').length;
     const date = new Date().toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-    const cards = [
-      all ? kpi('t1', 'ห้องที่นิเทศแล้ว', `<span id="hm-done">${loading}</span>`, `/ ${S.rooms.filter((r) => r.active).length} ห้อง`, `ภาคเรียน ${esc(st ? st.term : '-')}`, '#/sv/results')
-        : kpi('t1', 'ที่ฉันนิเทศ ภาคเรียนนี้', `<span id="hm-mine">${loading}</span>`, 'ครั้ง', `ภาคเรียน ${esc(st ? st.term : '-')}`, '#/sv/results'),
-      all ? kpi('t4', 'พบปัญหา ยังไม่แก้', openAll, 'ห้อง', 'รอครูประจำห้องแก้ไข', '#/sv/results?st=open')
-        : kpi('t4', 'ห้องประจำของฉัน รอแก้ไข', wait.length, 'เรื่อง', S.myHomes.length ? 'จากใบนิเทศห้องประจำของฉัน' : 'คุณไม่มีห้องประจำ', '#/sv/results?st=open'),
-      kpi('t3', 'คาบสอนแทนวันนี้', subs.length, 'คาบ', toPick ? `รอจัดครูแทน ${toPick} คาบ` : 'จัดครบแล้ว', '#/sub'),
-      S.arranger || all ? kpi('t2', 'ครูลา / ไปราชการวันนี้', away, 'คน', 'เฉพาะครูที่มีคาบสอน', '#/sub')
-        : kpi('t2', 'คาบสอนแทนของฉันวันนี้', mySubs, 'คาบ', mySubs ? 'ดูห้องและเวลาที่ สอนแทนของฉัน' : 'วันนี้ไม่มี', '#/sub/mine'),
+    const btn = (href, ic, label, main) => `<a class="hs-btn${main ? ' main' : ''}" href="${esc(href)}">${icon(ic, 'i16')}${esc(label)}</a>`;
+    const slides = [
+      slide('hs-news', 'megaphone', 'ข่าวสารและประกาศ', 'กำลังโหลดข่าว…', '', btn('#/news', 'list', 'ข่าวทั้งหมด', true), ''),
+      slide('hs-cal', 'calendar-days', 'ปฏิทิน', 'กำลังโหลดกิจกรรม…', '', btn('#/cal', 'calendar', 'ดูปฏิทิน', true), ''),
+      slide('hs-sv', 'clipboard-check', 'นิเทศบรรยากาศห้องเรียน',
+        all ? `นิเทศแล้ว <span id="hm-done">…</span> / ${S.rooms.filter((r) => r.active).length} ห้อง` : 'ใบนิเทศของฉัน <span id="hm-mine">…</span> ใบ',
+        `ภาคเรียน ${esc(st ? st.term : '-')}${all ? '' : S.myHomes.length ? ' · ห้องประจำของฉันรอแก้ไข ' + wait.length + ' เรื่อง' : ''}`,
+        (S.canWrite() ? btn('#/sv/new', 'clipboard-check', 'นิเทศบรรยากาศห้องเรียน', true) : '') + btn('#/sv/results', 'chart-column', 'ผลการนิเทศ', !S.canWrite()),
+        all ? stat(openAll, 'พบปัญหา ยังไม่แก้', '#/sv/results?st=open') : stat(wait.length, 'ห้องประจำรอแก้ไข', '#/sv/results?st=open')),
+      slide('hs-sub', 'user-round-check', 'สอนแทนวันนี้', subs.length ? `วันนี้มีคาบสอนแทน ${subs.length} คาบ` : 'วันนี้ไม่มีคาบสอนแทน',
+        S.arranger || all ? `ครูลา / ไปราชการ ${away} คน${toPick ? ` · รอจัดครูแทน ${toPick} คาบ` : subs.length ? ' · จัดครบแล้ว' : ''}` : mySubs ? `คุณมีคาบสอนแทน ${mySubs} คาบ` : 'วันนี้คุณไม่มีคาบสอนแทน',
+        btn('#/sub', 'calendar-days', 'ตารางสอนแทน', true) + btn('#/sub/mine', 'calendar-check', 'สอนแทนของฉัน'),
+        (S.arranger || all ? stat(toPick, 'รอจัดครูแทน', '#/sub') : '') + stat(mySubs, 'ของฉันวันนี้', '#/sub/mine')),
     ].join('');
     App.setPage('หน้าแรก', `${CL.bar(['#/', 'ภาพรวม'], '#/?tab=history', false)}<div style="margin-top:12px"></div>${window.Push ? Push.slot() : ''}
       <div class="hm-hello"><div class="hm-me"><button type="button" class="hm-avbtn" data-action="my-photo" aria-label="เปลี่ยนรูปโปรไฟล์">${UI.staffAvatar(me, S.profile.name, 'hm-av')}</button>
@@ -81,14 +130,16 @@
           <div class="hm-pos">${roleLine(S.profile) ? `<span>${esc(roleLine(S.profile))}</span>` : '<span class="muted">ยังไม่ได้ตั้งตำแหน่ง</span>'}
             <button type="button" class="btn ghost sm hm-pos-edit" data-hm-pos aria-label="แก้ไขตำแหน่งของฉัน" title="แก้ไขตำแหน่งของฉัน">${icon('pencil', 'i16')}${S.profile.position ? '' : 'ตั้งตำแหน่ง'}</button></div>
           <div class="hm-school">โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div><div class="muted small">${esc(date)}</div></div></div>
-        ${S.canWrite() ? `<div class="actions"><a class="btn primary" href="#/sv/new">${icon('clipboard-check')}นิเทศบรรยากาศห้องเรียน</a><a class="btn secondary" href="#/sv/results">${icon('chart-column')}ผลการนิเทศ</a></div>` : ''}</div>
-      ${News.homeHtml()}
-      <section class="hm-kpis" aria-label="ตัวเลขสรุป">${cards}</section>
+</div>
+      <section class="hs" aria-roledescription="carousel" aria-label="สรุปวันนี้"><div class="hs-track" aria-live="polite">${slides}</div>
+        <div class="hs-dots" role="group" aria-label="เลือกสไลด์"></div>
+        <button type="button" class="hs-next" aria-label="สไลด์ถัดไป">${icon('chevron-right')}</button></section>
       <section class="hm-charts" id="hm-charts"><div class="card hm-chart"><div class="card-body muted">กำลังโหลดกราฟ…</div></div></section>
       ${subsCard(subs)}
       ${SV.homeParts()}`);
     UI.hydratePhotos($('.hm-me'));
-    News.homeFill();
+    carousel($('.hs'));
+    fillNews(me);
     $('[data-hm-pos]').addEventListener('click', positionDialog);
     if (!st) return void ($('#hm-charts').innerHTML = '');
     const seq = (render.seq = (render.seq || 0) + 1);

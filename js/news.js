@@ -233,24 +233,16 @@
     s.addEventListener('change', () => { if (!en.value || en.value < s.value) en.value = s.value; });
   }
 
-  /* ---------- the two home-page cards ---------- */
-  function homeHtml() {
-    return `<section class="hm-info"><div class="card"><div class="card-head"><h3>${icon('megaphone')} ข่าวสารและประกาศ</h3><div class="actions"><a class="btn secondary sm" href="#/news">ดูทั้งหมด ${icon('arrow-right', 'i16')}</a></div></div><div class="card-body" id="hm-news">กำลังโหลด…</div></div>
-      <div class="card"><div class="card-head"><h3>${icon('calendar-days')} ปฏิทิน · 7 วันข้างหน้า</h3><div class="actions"><a class="btn secondary sm" href="#/cal">ดูปฏิทิน ${icon('arrow-right', 'i16')}</a></div></div><div class="card-body" id="hm-cal">กำลังโหลด…</div></div></section>`;
-  }
-  async function homeFill() {
+  /* ---------- data for the home-page slider (js/home.js); null while the tables are not installed ---------- */
+  async function homeData() {
     const t = today();
-    const [n, ev] = await Promise.allSettled([loadNews(4), loadEvents(t, addDays(t, 7))]);
-    if (n.status === 'rejected' && missing(n.reason)) { const sec = $('.hm-info'); if (sec) sec.remove(); return; }   // tables not installed yet: no cards
-    const nb = $('#hm-news'), cb = $('#hm-cal');
-    if (nb) nb.innerHTML = n.status === 'rejected' ? (missing(n.reason) ? NOT_READY_() : UI.empty('โหลดไม่สำเร็จ', 'triangle-alert'))
-      : n.value.length ? `<div class="nw-mini">${n.value.map((x) => ((pic) => `<a class="nw-row nw-hrow" href="#/news?id=${esc(x.id)}">${pic ? `<span class="nw-thumb">${UI.picImg(BUCKET, pic.path, 'alt="" loading="lazy"')}</span>` : `<span class="nw-thumb ic">${icon(x.pinned ? 'pin' : 'megaphone')}</span>`}
-        <span class="nw-ht"><b>${x.pinned ? icon('pin', 'i16') + ' ' : ''}${esc(x.title)}</b><span class="muted small">${esc(UI.fmtDate(String(x.at).slice(0, 10)))}</span></span></a>`)((x.files || []).find((f) => f.type !== 'pdf'))).join('')}</div>` : UI.empty('ยังไม่มีข่าว', 'megaphone');
-    if (cb) cb.innerHTML = ev.status === 'rejected' ? (missing(ev.reason) ? NOT_READY_() : UI.empty('โหลดไม่สำเร็จ', 'triangle-alert'))
-      : ev.value.length ? `<div class="nw-mini">${ev.value.slice(0, 6).map((e) => `<a class="nw-row" href="#/cal?m=${esc(e.start_date.slice(0, 7))}">${kindBadge(e.kind)}<b>${esc(e.title)}</b><span class="muted small">${esc(when(e))}</span></a>`).join('')}</div>` : UI.empty('ไม่มีกิจกรรมใน 7 วันข้างหน้า', 'calendar');
-    UI.refreshIcons();
-    if (nb) UI.hydratePhotos(nb);
+    try {
+      const [news, events] = await Promise.all([loadNews(20), loadEvents(t, addDays(t, 30))]);
+      const wk = Date.now() - 7 * 864e5;
+      return { news, events, week: news.filter((n) => Date.parse(n.at) >= wk).length, pinned: news.filter((n) => n.pinned).length,
+        soon: events.filter((e) => e.start_date <= addDays(t, 7)).length };
+    } catch (e) { return missing(e) ? null : { news: [], events: [], week: 0, pinned: 0, soon: 0 }; }
   }
 
-  window.News = { newsPage, calPage, homeHtml, homeFill, _test: { onDay, monthGrid, shiftMonth, monthTh, when, newsCard, norm } };
+  window.News = { newsPage, calPage, homeData, when, _test: { onDay, monthGrid, shiftMonth, monthTh, when, newsCard, norm } };
 })();

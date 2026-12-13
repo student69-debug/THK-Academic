@@ -133,6 +133,8 @@ t('หน้าแรก: header line แผนก <กลุ่มสาระ>
   const src = fs.readFileSync(new URL('../js/home.js', import.meta.url), 'utf8');
   assert.ok(src.includes("acad_position_set") && src.includes('esc(roleLine(') && src.includes('esc(S.profile.name)'));
   assert.ok(fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8').includes("from('acad_profiles')"));
+  assert.ok(src.includes('class="hs"') && src.includes('prefers-reduced-motion') && src.includes('root.isConnected') && src.includes('News.homeData()'), 'slider: stops with the page, respects reduced motion');
+  assert.ok(!src.includes('hm-kpis') && !src.includes('News.homeHtml'), 'old cards replaced');
 });
 vm.runInContext(fs.readFileSync(new URL('../js/lessonplan.js', import.meta.url), 'utf8'), ctx);
 t('แผนการสอน: PDF only, 20 MB, 10 files; send only an editable plan with a file; บันทึกหลังแผน after the plan passes; terms; names escaped', () => {
