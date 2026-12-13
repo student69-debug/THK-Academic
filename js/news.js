@@ -244,10 +244,12 @@
     if (n.status === 'rejected' && missing(n.reason)) { const sec = $('.hm-info'); if (sec) sec.remove(); return; }   // tables not installed yet: no cards
     const nb = $('#hm-news'), cb = $('#hm-cal');
     if (nb) nb.innerHTML = n.status === 'rejected' ? (missing(n.reason) ? NOT_READY_() : UI.empty('โหลดไม่สำเร็จ', 'triangle-alert'))
-      : n.value.length ? `<div class="nw-mini">${n.value.map((x) => `<a class="nw-row" href="#/news?id=${esc(x.id)}">${x.pinned ? icon('pin', 'i16') : icon('megaphone', 'i16')}<b>${esc(x.title)}</b><span class="muted small">${esc(UI.fmtDate(String(x.at).slice(0, 10)))}</span></a>`).join('')}</div>` : UI.empty('ยังไม่มีข่าว', 'megaphone');
+      : n.value.length ? `<div class="nw-mini">${n.value.map((x) => ((pic) => `<a class="nw-row nw-hrow" href="#/news?id=${esc(x.id)}">${pic ? `<span class="nw-thumb">${UI.picImg(BUCKET, pic.path, 'alt="" loading="lazy"')}</span>` : `<span class="nw-thumb ic">${icon(x.pinned ? 'pin' : 'megaphone')}</span>`}
+        <span class="nw-ht"><b>${x.pinned ? icon('pin', 'i16') + ' ' : ''}${esc(x.title)}</b><span class="muted small">${esc(UI.fmtDate(String(x.at).slice(0, 10)))}</span></span></a>`)((x.files || []).find((f) => f.type !== 'pdf'))).join('')}</div>` : UI.empty('ยังไม่มีข่าว', 'megaphone');
     if (cb) cb.innerHTML = ev.status === 'rejected' ? (missing(ev.reason) ? NOT_READY_() : UI.empty('โหลดไม่สำเร็จ', 'triangle-alert'))
       : ev.value.length ? `<div class="nw-mini">${ev.value.slice(0, 6).map((e) => `<a class="nw-row" href="#/cal?m=${esc(e.start_date.slice(0, 7))}">${kindBadge(e.kind)}<b>${esc(e.title)}</b><span class="muted small">${esc(when(e))}</span></a>`).join('')}</div>` : UI.empty('ไม่มีกิจกรรมใน 7 วันข้างหน้า', 'calendar');
     UI.refreshIcons();
+    if (nb) UI.hydratePhotos(nb);
   }
 
   window.News = { newsPage, calPage, homeHtml, homeFill, _test: { onDay, monthGrid, shiftMonth, monthTh, when, newsCard, norm } };
