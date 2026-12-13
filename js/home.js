@@ -113,8 +113,7 @@
         <div class="hm-me-t"><h2>สวัสดี, ${esc(S.profile.name)}</h2>
           <div class="hm-pos">${roleLine(S.profile) ? `<span>${esc(roleLine(S.profile))}</span>` : '<span class="muted">ยังไม่ได้ตั้งตำแหน่ง</span>'}
             <button type="button" class="btn ghost sm hm-pos-edit" data-hm-pos aria-label="แก้ไขตำแหน่งของฉัน" title="แก้ไขตำแหน่งของฉัน">${icon('pencil', 'i16')}${S.profile.position ? '' : 'ตั้งตำแหน่ง'}</button></div>
-          <div class="hm-school">โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div><div class="muted small">${esc(date)}</div></div></div>
-        ${S.canWrite() ? `<div class="actions"><a class="btn primary" href="#/sv/new">${icon('clipboard-check')}นิเทศบรรยากาศห้องเรียน</a><a class="btn secondary" href="#/sv/results">${icon('chart-column')}ผลการนิเทศ</a></div>` : ''}</div>
+          <div class="hm-school">โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div><div class="muted small">${esc(date)}</div></div></div></div>
       <section class="hs" aria-roledescription="carousel" aria-label="ข่าวสารและประกาศ"><div class="hs-track" aria-live="polite">${slides}</div>
         <div class="hs-dots" role="group" aria-label="เลือกสไลด์"></div>
         <button type="button" class="hs-next" aria-label="สไลด์ถัดไป">${icon('chevron-right')}</button></section>
