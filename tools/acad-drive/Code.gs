@@ -1,5 +1,5 @@
 /**
- * THK-Academic — เก็บไฟล์ (รูปนิเทศ, PDF แผนการสอน) ใน Google Drive ของโรงเรียน และส่งไฟล์กลับให้หน้าเว็บเปิดดู
+ * THK-Academic — เก็บไฟล์ (รูปนิเทศ, PDF แผนการสอน, ไฟล์แนบข่าว) ใน Google Drive ของโรงเรียน และส่งไฟล์กลับให้หน้าเว็บเปิดดู
  * โปรเจกต์ Apps Script ของ THK-Academic เอง (แยกจากของ Student Life)
  *
  * ติดตั้ง (บัญชีเจ้าของโฟลเดอร์ Drive):
@@ -33,7 +33,7 @@ function doPost(e) {
 // only files this site put there (description = "<bucket>/<path>" of a THK-Academic bucket)
 function get_(id) {
   const f = DriveApp.getFileById(String(id || ''));
-  if (!/^(sv-photos|lesson-plans)\//.test(f.getDescription() || '')) return out_({ ok: false, error: 'forbidden' });
+  if (!/^(sv-photos|lesson-plans|acad-news)\//.test(f.getDescription() || '')) return out_({ ok: false, error: 'forbidden' });
   const blob = f.getBlob();
   return out_({ ok: true, mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) });
 }
