@@ -1,9 +1,9 @@
 /* Notifications on the phone / computer for THK-Academic (8 Dec 2026), copied from Student Life js/push.js.
-   This site's devices are saved with p_app 'academic': the database sends them THK-Academic notifications (นิเทศ, ตารางสอน)
+   This site's devices are saved with p_app 'academic': the database sends them TK-Academic notifications (นิเทศ, ตารางสอน)
    and sends everything else to the person's Student Life devices, so nothing arrives twice. */
 (function () {
   const { icon, esc } = UI;
-  const MAIN = 'https://student69-debug.github.io/THK-Academic/';
+  const MAIN = 'https://student69-debug.github.io/TK-Academic/';
   const framed = () => { try { return window.top !== window.self; } catch (e) { return true; } };
   const ios = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -64,7 +64,7 @@
     if (st === 'unsupported' || st === 'on') { box.innerHTML = ''; return; }
     box.innerHTML = st === 'off' ? line('bell', 'info', `<b>รับการแจ้งเตือนบนเครื่องนี้</b> · ${esc(box.dataset.pushDesc || 'แจ้งเมื่อห้องที่ปรึกษาของคุณถูกนิเทศพบเรื่องต้องปรับปรุง หรือมีการแก้ไขแล้ว')} แม้ไม่ได้เปิดเว็บ`, btn('on', 'เปิดการแจ้งเตือน', 'primary'))
       : st === 'framed' ? line('bell', 'info', '<b>การแจ้งเตือน</b> เปิดได้เมื่อเข้าระบบจากลิงก์หลัก', `<a class="btn primary sm" href="${MAIN}" target="_blank" rel="noopener">เปิดลิงก์หลัก</a>`)
-      : st === 'ios' ? line('smartphone', 'info', `<b>iPhone / iPad:</b> กดปุ่มแชร์ ${icon('share', 'i16')} → <b>เพิ่มไปยังหน้าจอโฮม</b> แล้วเปิด THK-Academic จากไอคอนนั้น จึงเปิดการแจ้งเตือนได้ (iOS 16.4 ขึ้นไป)`)
+      : st === 'ios' ? line('smartphone', 'info', `<b>iPhone / iPad:</b> กดปุ่มแชร์ ${icon('share', 'i16')} → <b>เพิ่มไปยังหน้าจอโฮม</b> แล้วเปิด TK-Academic จากไอคอนนั้น จึงเปิดการแจ้งเตือนได้ (iOS 16.4 ขึ้นไป)`)
       : line('bell-off', 'warn', '<b>เบราว์เซอร์บล็อกการแจ้งเตือนไว้</b> · เปิดได้ที่การตั้งค่าเว็บไซต์ (รูปแม่กุญแจข้างที่อยู่เว็บ) → การแจ้งเตือน → อนุญาต แล้วโหลดหน้าใหม่');
     UI.refreshIcons();
     box.querySelectorAll('[data-push]').forEach((b) => b.addEventListener('click', async () => {

@@ -227,7 +227,7 @@
   /* ---------- settings ---------- */
   async function settings() {
     const ppl = await loadPeople(true), admin = Store.isAdmin();
-    out('settings', `<div class="card"><div class="card-body"><div class="notice info">${icon('info', 'i16')}<div>กลุ่มสาระใช้ให้คะแนน "กลุ่มสาระเดียวกัน" (+10) ตอนเรียงรายชื่อครูแทน · ครูที่มีป้าย "ยังไม่มีตารางสอน" เลือกเป็นครูแทนได้ด้วยมือ แต่ปุ่มจัดอัตโนมัติจะไม่เลือก ให้จับคู่ชื่อที่ ตารางสอน → จับคู่ชื่อครู · ${admin ? 'ติ๊ก "ผู้จัดสอนแทน" ให้ครูที่บันทึกการลาและจัดครูแทนได้' : 'ผู้ดูแล THK-Academic เป็นคนให้สิทธิ์ผู้จัดสอนแทน'}</div></div>
+    out('settings', `<div class="card"><div class="card-body"><div class="notice info">${icon('info', 'i16')}<div>กลุ่มสาระใช้ให้คะแนน "กลุ่มสาระเดียวกัน" (+10) ตอนเรียงรายชื่อครูแทน · ครูที่มีป้าย "ยังไม่มีตารางสอน" เลือกเป็นครูแทนได้ด้วยมือ แต่ปุ่มจัดอัตโนมัติจะไม่เลือก ให้จับคู่ชื่อที่ ตารางสอน → จับคู่ชื่อครู · ${admin ? 'ติ๊ก "ผู้จัดสอนแทน" ให้ครูที่บันทึกการลาและจัดครูแทนได้' : 'ผู้ดูแล TK-Academic เป็นคนให้สิทธิ์ผู้จัดสอนแทน'}</div></div>
       <div class="toolbar"><div class="field grow"><label>ค้นหา</label><input class="input" id="st-f" placeholder="ชื่อครู"></div></div>
       <div class="tbl-wrap"><table class="tbl" id="st-t"><thead><tr><th>ชื่อ</th><th>กลุ่มสาระ</th><th>ผู้จัดสอนแทน</th></tr></thead><tbody>
       ${ppl.map((p) => `<tr data-s="${esc(String(p.name || '').toLowerCase())}"><td>${esc(p.name)}${p.tt === false ? ' <span class="badge b-warning">ยังไม่มีตารางสอน</span>' : ''}</td>

@@ -1,5 +1,5 @@
 /* THK-Academic: TK Online Classroom = LINE group link of every class (ol_rooms via ol_list / ol_set).
-   Staff only (owner, 12 Dec 2026, choice ก). Edit = THK-Academic admin or homeroom teacher of the room; the database decides. */
+   Staff only (owner, 12 Dec 2026, choice ก). Edit = TK-Academic admin or homeroom teacher of the room; the database decides. */
 (function () {
   const { esc, icon } = UI;
   let rooms = null;
@@ -52,7 +52,7 @@
       ${mine.some((x) => !x.url) ? `<div class="notice warn" style="margin-top:12px">ห้องที่ปรึกษาของคุณยังไม่มีลิงก์กลุ่ม LINE กด "ใส่ลิงก์" ที่การ์ดห้องของคุณ</div>` : ''}
       <div class="card" style="margin-top:12px"><div class="card-body">
         <input class="input" id="ol-q" type="search" placeholder="ค้นหาห้อง เช่น 1/4 หรือชื่อครูที่ปรึกษา" aria-label="ค้นหาห้อง">
-        <p class="muted small" style="margin:8px 0 0">ครูคัดลอกลิงก์ไปส่งให้นักเรียนในห้อง · ใส่ / แก้ลิงก์ได้เฉพาะครูที่ปรึกษาของห้องนั้นและผู้ดูแล THK-Academic · บนคอมพิวเตอร์ "เข้ากลุ่ม" เปิดโปรแกรม LINE PC (ถ้าไม่ได้ติดตั้ง ให้กดคัดลอกแล้ววางในเบราว์เซอร์)</p></div></div>
+        <p class="muted small" style="margin:8px 0 0">ครูคัดลอกลิงก์ไปส่งให้นักเรียนในห้อง · ใส่ / แก้ลิงก์ได้เฉพาะครูที่ปรึกษาของห้องนั้นและผู้ดูแล TK-Academic · บนคอมพิวเตอร์ "เข้ากลุ่ม" เปิดโปรแกรม LINE PC (ถ้าไม่ได้ติดตั้ง ให้กดคัดลอกแล้ววางในเบราว์เซอร์)</p></div></div>
       <div class="ol-grid" id="ol-grid" style="margin-top:12px">${cards.length ? cards.map(card).join('') : UI.empty('ไม่มีห้องในรายการนี้', 'school')}</div>`);
     const grid = document.getElementById('ol-grid');
     document.getElementById('ol-q').addEventListener('input', (e) => {

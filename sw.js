@@ -45,7 +45,7 @@ self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = {}; }
   const url = typeof d.url === 'string' && /^#\//.test(d.url) ? d.url : '#/';
-  e.waitUntil(Promise.all([self.registration.showNotification(d.title || 'THK-Academic', {
+  e.waitUntil(Promise.all([self.registration.showNotification(d.title || 'TK-Academic', {
     body: d.body || '', icon: 'img/icon-192.png?v=20261213j', lang: 'th',
     tag: d.tag || undefined, renotify: !!d.tag, data: { url },
   }), getBadge().then((n) => setBadge(n + 1))]));

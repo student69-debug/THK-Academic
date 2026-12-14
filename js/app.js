@@ -18,7 +18,7 @@
   const Store = window.Store = {
     sb, ls, profile: null, leader: false, arranger: false, subsToday: [], settings: null, rooms: [], myHomes: [], recent: [], notices: [],
     user() { return this.profile; },
-    isAdmin() { return !!this.profile && this.profile.acad; }, // THK-Academic's own admins only (DB: private.acad_admin), never Student Life role admin
+    isAdmin() { return !!this.profile && this.profile.acad; }, // TK-Academic's own admins only (DB: private.acad_admin), never Student Life role admin
     isExec() { return !!this.profile && this.profile.role === 'executive'; },
     seesAll() { return this.leader || this.isExec(); },
     canWrite() { return !this.isExec() || this.leader; },
@@ -194,12 +194,12 @@
     let list;
     try { list = await Store.rpc('acad_admin_list'); } catch (e) { return UI.toast(e.message, 'error'); }
     const me = Store.profile.id;
-    setPage('ผู้ดูแลเว็บ', `${hb(false)}<div class="card" style="margin-top:12px"><div class="card-body"><div class="notice info">${icon('info', 'i16')}<div>ผู้ดูแล THK-Academic ตั้งค่านิเทศ แก้แบบนิเทศ / ห้อง ให้สิทธิ์ผู้บริหาร (นิเทศ) ยกเลิกใบนิเทศ และจับคู่ชื่อครูในตารางสอนได้ · แยกจากผู้ดูแล Student Life (ผู้ดูแล Student Life ไม่ได้เป็นผู้ดูแลที่นี่ ถ้าไม่ได้ติ๊กให้)</div></div>
+    setPage('ผู้ดูแลเว็บ', `${hb(false)}<div class="card" style="margin-top:12px"><div class="card-body"><div class="notice info">${icon('info', 'i16')}<div>ผู้ดูแล TK-Academic ตั้งค่านิเทศ แก้แบบนิเทศ / ห้อง ให้สิทธิ์ผู้บริหาร (นิเทศ) ยกเลิกใบนิเทศ และจับคู่ชื่อครูในตารางสอนได้ · แยกจากผู้ดูแล Student Life (ผู้ดูแล Student Life ไม่ได้เป็นผู้ดูแลที่นี่ ถ้าไม่ได้ติ๊กให้)</div></div>
       <div class="toolbar"><div class="field grow"><label>ค้นหา</label><input class="input" id="af" placeholder="ชื่อ / อีเมล"></div>
         <div class="field"><label>แสดง</label><select class="input" id="as"><option value="">ทุกคน</option><option value="1">เฉพาะผู้ดูแล</option></select></div></div>
       <div class="bulk-bar" id="pb" hidden><span>เลือก <b id="pn">0</b> คน</span><button type="button" class="btn primary" id="psend">${icon('bell', 'i16')} ส่งการแจ้งเตือน</button><button type="button" class="btn ghost" id="pclr">ล้างที่เลือก</button></div>
-      <div class="muted small" style="margin:4px 0 8px">ส่งการแจ้งเตือน: ติ๊กช่องหน้าชื่อ หรือช่องบนหัวตารางเพื่อเลือกทุกคนที่แสดงอยู่ แล้วกด "ส่งการแจ้งเตือน" (ขึ้นในกระดิ่งของ THK-Academic และเด้งที่เครื่องที่เปิดการแจ้งเตือนไว้)</div>
-      <div class="tbl-wrap"><table class="tbl" id="at"><thead><tr><th style="width:52px"><label class="pk-l"><input type="checkbox" id="pa" aria-label="เลือกทุกคนที่แสดงอยู่"></label></th><th>ชื่อ</th><th>บทบาท (Student Life)</th><th>ผู้ดูแล THK-Academic</th></tr></thead><tbody>
+      <div class="muted small" style="margin:4px 0 8px">ส่งการแจ้งเตือน: ติ๊กช่องหน้าชื่อ หรือช่องบนหัวตารางเพื่อเลือกทุกคนที่แสดงอยู่ แล้วกด "ส่งการแจ้งเตือน" (ขึ้นในกระดิ่งของ TK-Academic และเด้งที่เครื่องที่เปิดการแจ้งเตือนไว้)</div>
+      <div class="tbl-wrap"><table class="tbl" id="at"><thead><tr><th style="width:52px"><label class="pk-l"><input type="checkbox" id="pa" aria-label="เลือกทุกคนที่แสดงอยู่"></label></th><th>ชื่อ</th><th>บทบาท (Student Life)</th><th>ผู้ดูแล TK-Academic</th></tr></thead><tbody>
       ${(list || []).map((u) => `<tr data-s="${esc(((u.name || '') + ' ' + (u.email || '')).toLowerCase())}" data-a="${u.acad ? 1 : ''}"><td><label class="pk-l"><input type="checkbox" data-p="${esc(u.id)}" aria-label="เลือก ${esc(u.name || u.email)}"></label></td><td>${esc(u.name || u.email)}<div class="muted small">${esc(u.email || '')}</div></td><td>${esc(u.role)}</td>
         <td>${`<label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" data-u="${esc(u.id)}" ${u.acad ? 'checked' : ''} ${u.acad && u.id === me ? 'disabled title="เอาสิทธิ์ของตัวเองออกไม่ได้"' : ''}> ผู้ดูแล</label>`}</td></tr>`).join('')}</tbody></table></div></div></div>`);
     const shows = (tr) => { const s = $('#af').value.trim().toLowerCase(), only = $('#as').value; return !(s && !tr.dataset.s.includes(s)) && !(only && !tr.dataset.a); };
@@ -214,20 +214,20 @@
     });
     $('#pclr').addEventListener('click', () => { picked.clear(); $('#at').querySelectorAll('[data-p], #pa').forEach((c) => { c.checked = false; }); sync(); });
     $('#psend').addEventListener('click', () => UI.dialog({ title: 'ส่งการแจ้งเตือน', submitLabel: 'ส่ง',
-      body: `<p>ส่งถึง <b>${picked.size}</b> คน · ขึ้นในกระดิ่งของ THK-Academic และเด้งที่เครื่องที่เปิดการแจ้งเตือนของ THK-Academic ไว้</p>
+      body: `<p>ส่งถึง <b>${picked.size}</b> คน · ขึ้นในกระดิ่งของ TK-Academic และเด้งที่เครื่องที่เปิดการแจ้งเตือนของ TK-Academic ไว้</p>
         <div class="field"><label>หัวข้อ <span class="req">*</span></label><input class="input" name="title" required maxlength="80"></div>
         <div class="field"><label>ข้อความ</label><textarea class="input" name="body" rows="3" maxlength="300"></textarea></div>
         <p class="muted small">ไม่ใส่ข้อมูลส่วนตัวของนักเรียนในข้อความ</p>`,
       onSubmit: async (d) => {
         const r = await Store.rpc('acad_push_many', { p_users: [...picked], p_title: d.title, p_body: d.body || '' });
-        UI.toast(`ส่งแล้ว ${r.people} คน · เด้งที่เครื่อง ${r.with_device} คน (คนที่เหลือเห็นในกระดิ่งของ THK-Academic)`, 'success');
+        UI.toast(`ส่งแล้ว ${r.people} คน · เด้งที่เครื่อง ${r.with_device} คน (คนที่เหลือเห็นในกระดิ่งของ TK-Academic)`, 'success');
         $('#pclr').click();
       } }));
     $('#af').addEventListener('input', filt); $('#as').addEventListener('change', filt);
     $('#at').addEventListener('change', async (e) => {
       const c = e.target.closest('[data-u]'); if (!c) return;
       const on = c.checked, name = c.closest('tr').querySelector('td').firstChild.textContent;
-      if (!(await UI.confirm(on ? `ให้ ${name} เป็นผู้ดูแล THK-Academic?` : `เอาสิทธิ์ผู้ดูแล THK-Academic ของ ${name} ออก?`, { title: 'ผู้ดูแลเว็บ', tone: on ? 'warn' : 'danger', ok: on ? 'ให้สิทธิ์' : 'เอาสิทธิ์ออก' }))) { c.checked = !on; return; }
+      if (!(await UI.confirm(on ? `ให้ ${name} เป็นผู้ดูแล TK-Academic?` : `เอาสิทธิ์ผู้ดูแล TK-Academic ของ ${name} ออก?`, { title: 'ผู้ดูแลเว็บ', tone: on ? 'warn' : 'danger', ok: on ? 'ให้สิทธิ์' : 'เอาสิทธิ์ออก' }))) { c.checked = !on; return; }
       c.disabled = true;
       try { await Store.rpc('acad_admin_set', { p_user: c.dataset.u, p_on: on }); c.closest('tr').dataset.a = on ? '1' : ''; UI.toast(on ? 'ให้สิทธิ์แล้ว' : 'เอาสิทธิ์ออกแล้ว', 'success'); }
       catch (err) { c.checked = !on; UI.toast(err.message, 'error'); } finally { c.disabled = false; }
@@ -242,7 +242,7 @@
     try {
       if (path === 'sv/new') return Store.canWrite() ? SV.form() : lock('นิเทศบรรยากาศห้องเรียน', 'ผู้บริหารดูผลได้อย่างเดียว (ผู้ดูแลให้สิทธิ์ "ผู้บริหาร (นิเทศ)" ได้)');
       if (path === 'sv/results') return SV.results(q);
-      if (path === 'sv/settings') return Store.isAdmin() ? SV.settings(q) : lock('ตั้งค่านิเทศ', 'เฉพาะผู้ดูแล THK-Academic');
+      if (path === 'sv/settings') return Store.isAdmin() ? SV.settings(q) : lock('ตั้งค่านิเทศ', 'เฉพาะผู้ดูแล TK-Academic');
       if (path.startsWith('sv/')) return SV.detail(path.slice(3));
       if (path === 'lp') return LP.page(q);
       if (path === 'tt') return TT.page(q);
@@ -250,7 +250,7 @@
       if (path === 'news') return News.newsPage(q);
       if (path === 'cal') return News.calPage(q);
       if (path === 'sub' || path === 'sub/mine') return SUB.page(q, path);
-      if (path === 'admins') return Store.isAdmin() ? admins(q) : lock('ผู้ดูแลเว็บ', 'เฉพาะผู้ดูแล THK-Academic');
+      if (path === 'admins') return Store.isAdmin() ? admins(q) : lock('ผู้ดูแลเว็บ', 'เฉพาะผู้ดูแล TK-Academic');
       if (q.get('tab') === 'history') return setPage('หน้าแรก', `${CL.bar(['#/', 'ภาพรวม'], '#/?tab=history', true)}<div style="margin-top:12px">${CL.html('home')}</div>`);
       return Home.render();
     } catch (e) { UI.toast(e.message, 'error'); }
@@ -272,7 +272,7 @@
     g.hidden = false; document.querySelector('.shell').hidden = true;
     const field = (ic, inner, eye) => `<div class="input-ic">${icon(ic, 'i16')}${inner}${eye ? `<button type="button" class="eye" data-eye aria-label="แสดงรหัสผ่าน">${icon('eye', 'i16')}</button>` : ''}</div>`;
     g.innerHTML = `${themeBtn()}<div class="card" style="max-width:460px;width:100%;margin:auto;padding:28px">
-      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261213j" alt="ตราโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม" width="220"><h2 style="margin:8px 0 0">THK-Academic</h2><div class="muted">งานวิชาการ · ใช้บัญชีเดียวกับ Student Life</div></div>
+      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261213j" alt="ตราโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม" width="220"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">งานวิชาการ · ใช้บัญชีเดียวกับ Student Life</div></div>
       <div class="seg si-tabs" role="tablist" style="display:flex;margin:16px 0 0"><button type="button" class="${stu ? '' : 'on'}" data-si="staff" role="tab" aria-selected="${!stu}">${icon('user-round', 'i16')}ครู / บุคลากร</button><button type="button" class="${stu ? 'on' : ''}" data-si="stu" role="tab" aria-selected="${stu}">${icon('graduation-cap', 'i16')}นักเรียน</button></div>
       ${msg ? `<div class="notice warn" style="margin-top:12px">${esc(msg)}</div>` : ''}
       <form class="login auth-form" id="si-s" novalidate style="margin:16px auto 0"${stu ? '' : ' hidden'}>
@@ -338,14 +338,14 @@
     const g = $('#gate');
     g.hidden = false; document.querySelector('.shell').hidden = true;
     g.innerHTML = `${themeBtn()}<div class="card" style="max-width:520px;width:100%;margin:auto;padding:24px">
-      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261213j" alt="ตราโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม" width="180"><h2 style="margin:8px 0 0">THK-Academic</h2><div class="muted">ข่าวสารและกลุ่ม LINE ห้องเรียนของฉัน</div></div>
+      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261213j" alt="ตราโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม" width="180"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">ข่าวสารและกลุ่ม LINE ห้องเรียนของฉัน</div></div>
       <div style="margin-top:16px">${window.Push ? Push.slot('แจ้งเมื่อมีข่าวสารและประกาศใหม่สำหรับระดับชั้นของคุณ') : ''}</div>
       <div id="nw-me" style="margin-top:16px"></div>
       <div id="ol-me" style="margin-top:16px">กำลังโหลด…</div>
       <button type="button" class="btn ghost" id="si-out" style="width:100%;margin-top:12px">${icon('log-out', 'i16')}ออกจากระบบ</button></div>`;
     UI.refreshIcons(); syncTheme();
     $('#si-out').addEventListener('click', () => sb.auth.signOut().then(() => { ls.set('acad-si', 'stu'); location.reload(); }));
-    if (window.Push) { Push.register(); Push.fillAll(g); }   // students: THK-Academic news notifications (push_subscribe allows role parent)
+    if (window.Push) { Push.register(); Push.fillAll(g); }   // students: TK-Academic news notifications (push_subscribe allows role parent)
     News.studentFill($('#nw-me'), (/[?&]id=([0-9a-f-]{36})/.exec(location.hash) || [])[1]);
     try { $('#ol-me').innerHTML = OL.studentHtml(await Store.rpc('ol_my_class')); OL.bindCopy($('#ol-me')); }
     catch (e) { $('#ol-me').innerHTML = UI.empty('โหลดไม่สำเร็จ: ' + esc(e.message), 'triangle-alert'); }
@@ -403,7 +403,7 @@
     const pic = d.form.querySelector('[name=pic]'), prev = d.form.querySelector('.my-photo .avatar');
     pic.addEventListener('change', () => { const f = pic.files[0]; if (!f) return; let im = prev.querySelector('img'); if (!im) { im = document.createElement('img'); im.className = 'staff-pic'; prev.appendChild(im); } im.src = URL.createObjectURL(f); });
     d.form.querySelector('[data-my-photo-remove]').addEventListener('click', async () => {
-      if (!(await UI.confirm('รูปของคุณจะหายจากระบบ ทั้ง THK-Academic และ Student Life (กลับไปใช้ตัวอักษรแรกของชื่อ)', { title: 'ลบรูปโปรไฟล์?', tone: 'danger', ok: 'ลบรูป' }))) return;
+      if (!(await UI.confirm('รูปของคุณจะหายจากระบบ ทั้ง TK-Academic และ Student Life (กลับไปใช้ตัวอักษรแรกของชื่อ)', { title: 'ลบรูปโปรไฟล์?', tone: 'danger', ok: 'ลบรูป' }))) return;
       const { error } = await st.remove([path]);
       if (error) return UI.toast(error.message, 'error');
       d.form.querySelector('[data-close]').click(); await after('ลบรูปโปรไฟล์แล้ว');

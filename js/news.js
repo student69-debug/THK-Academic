@@ -1,5 +1,5 @@
 /* THK-Academic: ข่าวสารและประกาศ (#/news) + ปฏิทิน (#/cal) + the two home-page cards (owner, 13 Dec 2026, posters = "ข":
-   THK-Academic admins + people ticked as ผู้ลงข่าว / ปฏิทิน). Readers = staff (RLS). Writes only through acad_news_save / _delete,
+   TK-Academic admins + people ticked as ผู้ลงข่าว / ปฏิทิน). Readers = staff (RLS). Writes only through acad_news_save / _delete,
    acad_event_save / _delete, acad_editor_set — the database checks the right. Attachments (JPEG / PDF) go to bucket acad-news,
    then acad-drive moves them into Google Drive. Every value from the database goes through esc(). */
 (function () {
@@ -101,7 +101,7 @@
   async function newsPage(q) {
     const tab = q.get('tab') || 'list';
     if (tab === 'history') return newsOut('history', CL.html('news'));
-    if (tab === 'settings') return Store.isAdmin() ? editorsPage() : newsOut('settings', UI.empty('เฉพาะผู้ดูแล THK-Academic', 'lock'));
+    if (tab === 'settings') return Store.isAdmin() ? editorsPage() : newsOut('settings', UI.empty('เฉพาะผู้ดูแล TK-Academic', 'lock'));
     newsOut('list', '<div class="card"><div class="card-body">กำลังโหลด…</div></div>');
     try { await loadEditors(); newsList = await loadNews(); }
     catch (e) { return newsOut('list', `<div class="card"><div class="card-body">${missing(e) ? NOT_READY_() : UI.empty('โหลดไม่สำเร็จ: ' + esc(e.message), 'triangle-alert')}</div></div>`); }
@@ -130,7 +130,7 @@
         <div class="field"><label>เนื้อหา</label><textarea class="input" name="body" rows="7" maxlength="5000">${esc(n ? n.body : '')}</textarea></div>
         <fieldset class="nw-fs"><legend>ใครเห็นประกาศนี้</legend>
           <label class="nw-check"><input type="checkbox" name="aud_staff"${!n || n.aud_staff !== false ? ' checked' : ''}> ครูและบุคลากร</label>
-          <div class="muted small">นักเรียน (เห็นเมื่อเข้า THK-Academic ด้วยรหัสนักเรียน)</div>${audHtml(n)}</fieldset>
+          <div class="muted small">นักเรียน (เห็นเมื่อเข้า TK-Academic ด้วยรหัสนักเรียน)</div>${audHtml(n)}</fieldset>
         <label class="nw-check"><input type="checkbox" name="pinned"${n && n.pinned ? ' checked' : ''}> ปักหมุดไว้บนสุด</label>
         ${n ? '' : '<label class="nw-check"><input type="checkbox" name="notify" checked> ส่งแจ้งเตือนถึงทุกคนที่เลือก (ครู / นักเรียนระดับที่เลือก)</label>'}
         <div class="field" style="margin-top:10px"><label>แนบรูป (JPG / PNG) หรือ PDF ได้ไม่เกิน 5 ไฟล์ · PDF ไม่เกิน 10 MB</label>
@@ -169,7 +169,7 @@
     catch (e) { return newsOut('settings', `<div class="card"><div class="card-body">${missing(e) ? NOT_READY_() : UI.empty('โหลดไม่สำเร็จ: ' + esc(e.message), 'triangle-alert')}</div></div>`); }
     const name = new Map(staff.map((s) => [s.id, s.name || s.email]));
     newsOut('settings', `<div class="card"><div class="card-body"><h4 style="margin:0 0 6px">ผู้ลงข่าว / ปฏิทิน</h4>
-      <div class="muted small" style="margin-bottom:8px">ผู้ดูแล THK-Academic ลงข่าวและกิจกรรมได้อยู่แล้ว · คนที่เพิ่มที่นี่ลงข่าว แก้ ลบ และเพิ่มกิจกรรมในปฏิทินได้</div>
+      <div class="muted small" style="margin-bottom:8px">ผู้ดูแล TK-Academic ลงข่าวและกิจกรรมได้อยู่แล้ว · คนที่เพิ่มที่นี่ลงข่าว แก้ ลบ และเพิ่มกิจกรรมในปฏิทินได้</div>
       <div>${editors.map((e) => `<span class="chip">${esc(name.get(e.user_id) || 'บัญชีที่ถูกลบ')}<button type="button" class="icon-btn" data-ed-rm="${esc(e.user_id)}" aria-label="เอาสิทธิ์ออก">${icon('x', 'i16')}</button></span>`).join(' ') || '<span class="muted small">ยังไม่มี</span>'}</div>
       <div class="ed-find"><input class="input" type="search" id="ed-q" placeholder="พิมพ์ชื่อหรืออีเมลเพื่อค้นหา แล้วกด เพิ่ม" aria-label="ค้นหาครูเพื่อเพิ่มเป็นผู้ลงข่าว" autocomplete="off">
         <div id="ed-res" class="ed-res" aria-live="polite"></div></div>
