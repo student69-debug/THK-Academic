@@ -1,9 +1,10 @@
 -- Timetable 2/2569 update: the school's PDFs stamped 11 ธ.ค. 2569 (นักเรียน.pdf / ครู.pdf).
 -- Compared with the 30 พ.ย. version cell by cell: 5 classes changed, and ม.6/24 (in both PDFs, missed by the first load) is added.
+-- One DO block: the SQL Editor does not keep a temp table between separate statements (first run: 42P01 tt_new does not exist).
 -- Data only. Teacher = the printed short name (tt_teachers keys); every name here already exists.
-begin;
-
-create temp table tt_new (grade int, room int, day int, period int, kind text, subject text, teacher text, place text) on commit drop;
+do $$
+begin
+create temp table tt_new (grade int, room int, day int, period int, kind text, subject text, teacher text, place text);
 insert into tt_new values
 -- ม.2/15 จันทร์
 (2,15,1,5,'class','ง พฐ','ณัฐจรี','113'),
@@ -43,5 +44,8 @@ insert into public.tt_slots (year, term, grade, room, day, period, kind, subject
  select 2569, 2, grade, room, day, period, kind, subject, teacher, place from tt_new;
 
 -- teacher_subjects ('tt:%' rows) follow the slots of confirmed names
-select private.tt_sync(2569, 2);
-commit;
+perform private.tt_sync(2569, 2);
+drop table tt_new;
+end $$;
+
+select count(*) as slots, count(distinct (grade, room)) as classes from public.tt_slots where year = 2569 and term = 2;
