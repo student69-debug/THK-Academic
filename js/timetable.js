@@ -59,11 +59,25 @@
       if (pick) {
         const cols = 'grade,room,day,period,kind,subject,teacher,place';
         const { data, error } = await Store.sb.from('tt_slots').select(cols).eq('year', term.year).eq('term', term.term).eq('teacher', pick);
-        let extra = [], homes = [];
+        let extra = [], homes = [], duties = [];
         if (!error) {
+          try { homes = (await Store.rpc('tt_teacher_homerooms', { p_year: term.year, p_term: term.term, p_name: pick })) || []; } catch (e) { homes = []; }
+          // the printed teacher timetable's own non-class cells (tt_duties, 14 Dec 2026); a missing table = none
+          const dq = await Store.sb.from('tt_duties').select('day,period,label,place').eq('year', term.year).eq('term', term.term).eq('teacher', pick);
+          duties = dq.error ? [] : (dq.data || []);
+        }
+        if (!error && duties.length) {
+          const taken = new Set((data || []).map((x) => x.day + ':' + x.period));
+          const home = homes[0] ? homes[0].split('/').map(Number) : [null, null];
+          duties.forEach((x) => {
+            if (taken.has(x.day + ':' + x.period)) return;
+            const hr = x.label === 'โฮมรูม';
+            extra.push({ day: x.day, period: x.period, kind: hr ? 'homeroom' : 'activity', subject: x.label, place: x.place, grade: hr ? home[0] : null, room: hr ? home[1] : null });
+          });
+        } else if (!error) {
+          // no tt_duties rows (e.g. two teachers share one printed name): guess from the class timetable as before —
           // activities have no teacher in the printed timetable: add the homeroom class's homeroom / scouts / grade meeting / clubs,
           // and clubs (all classes at once) for everyone. shortcut: HR_ACT is the list a homeroom teacher leads; change it if the school differs
-          try { homes = (await Store.rpc('tt_teacher_homerooms', { p_year: term.year, p_term: term.term, p_name: pick })) || []; } catch (e) { homes = []; }
           const ors = homes.map((h) => { const [g, r] = h.split('/'); return `and(grade.eq.${+g},room.eq.${+r})`; });
           let qa = Store.sb.from('tt_slots').select(cols).eq('year', term.year).eq('term', term.term).in('kind', ['homeroom', 'activity']);
           qa = ors.length ? qa.or(ors.join(',') + ',subject.eq.ชุมนุม') : qa.eq('subject', 'ชุมนุม');
