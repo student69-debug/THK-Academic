@@ -63,7 +63,8 @@
 .svq .ln{margin-top:28px}
 .sv-preview{overflow:auto;max-width:100%}
 @media (max-width:760px){.sv-preview .svq{width:auto;font-size:12px}.svq .pics img{height:28vw}}
-@media print{@page{size:A4 portrait;margin:10mm}.svq{width:auto}}
+/* top / bottom page margin 0 = no browser header / footer (title + URL); the sheet pads itself. Shortcut: page 2+ of a long report starts at the paper edge */
+@media print{@page{size:A4 portrait;margin:0 10mm}.svq{width:auto}body.printing-sheet #print-sheet{padding:10mm 0}}
 .tabs a{padding:10px 14px;min-height:44px;display:inline-flex;align-items:center;font:500 15px var(--font-display);color:var(--ink-500);border-bottom:2px solid transparent;white-space:nowrap;text-decoration:none}
 .tabs a:hover{color:var(--ink-900)}
 .tabs a.on{color:var(--navy-800);border-bottom-color:var(--gold-500)}
