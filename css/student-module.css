@@ -7,14 +7,7 @@
 .acs-h{display:flex;align-items:center;gap:8px;margin:0;font-size:1.05rem;font-weight:600;color:var(--acs-blue)}
 .acs-ic{width:18px;height:18px;flex:none}
 .acs-muted{color:var(--acs-mute);font-size:.85rem;overflow-wrap:anywhere}
-.acs-list{display:flex;flex-direction:column;gap:10px}
-.acs-news,.acs-room{background:var(--acs-bg);border:1px solid var(--acs-line);border-radius:14px;padding:14px;min-width:0;overflow-wrap:anywhere}
-.acs-news.acs-pin{border-left:4px solid var(--acs-gold)}
-.acs-news.acs-hl{box-shadow:0 0 0 2px var(--acs-blue)}
-.acs-news-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.acs-news-h h4{margin:0;font-size:1rem;font-weight:600;min-width:0}
-.acs-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:#fdecc8;color:#8a5300;font-size:.78rem;font-weight:600}
-.acs-badge .acs-ic{width:14px;height:14px}
+.acs-room{background:var(--acs-bg);border:1px solid var(--acs-line);border-radius:14px;padding:14px;min-width:0;overflow-wrap:anywhere}
 .acs-body{margin-top:8px;white-space:pre-wrap;line-height:1.6}
 .acs-pics{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .acs-pic{border:1px solid var(--acs-line);border-radius:10px;padding:0;overflow:hidden;background:var(--acs-soft);cursor:pointer;width:140px;height:105px;max-width:100%}
@@ -30,15 +23,47 @@
 .acs-green:hover{filter:brightness(.95)}
 .acs-ghost{background:var(--acs-bg);border-color:var(--acs-line);color:var(--acs-ink)}
 .acs-ghost:hover{border-color:var(--acs-blue)}
-.acs-viewer{position:fixed;inset:0;z-index:400;background:rgba(10,14,20,.88);display:flex;align-items:center;justify-content:center;padding:56px 12px 12px}
+.acs-ov{position:fixed;inset:0;z-index:400;background:rgba(10,14,20,.88);display:flex;align-items:center;justify-content:center;padding:56px 12px 12px}
+.acs-viewer{z-index:410}
 .acs-viewer img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;background:#fff}
-.acs-close{position:absolute;top:8px;right:8px;width:44px;height:44px;border-radius:999px;border:0;background:#fff;color:#1e2733;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.acs-reader{align-items:flex-start;overflow:auto;overscroll-behavior:contain}
+.acs-rd{background:var(--acs-bg);border-radius:16px;padding:20px;max-width:760px;width:100%;margin:0 auto;gap:8px;overflow-wrap:anywhere}
+.acs-rtitle{margin:4px 0 0;font-size:1.25rem;font-weight:600;line-height:1.35}
+.acs-close{position:fixed;top:8px;right:8px;z-index:1;width:44px;height:44px;border-radius:999px;border:0;background:#fff;color:#1e2733;display:flex;align-items:center;justify-content:center;cursor:pointer}
+/* news slider */
+.acs-hs{position:relative;overflow:hidden;border-radius:20px;background:linear-gradient(120deg,#e3f0f7 0%,#c9e2f1 55%,#b6d6ec 100%);color:#16324f;isolation:isolate;gap:0}
+.acs-hs::before,.acs-hs::after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.28);z-index:-1;pointer-events:none}
+.acs-hs::before{width:260px;height:260px;right:-60px;top:-90px}
+.acs-hs::after{width:170px;height:170px;right:150px;bottom:-110px}
+.acs-slide{display:none;align-items:center;gap:20px;padding:22px 24px 52px;min-height:180px;position:relative}
+.acs-slide.acs-on{display:flex;animation:acs-in .35s ease}
+@keyframes acs-in{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+.acs-st{min-width:0;flex:1;position:relative;z-index:1}
+.acs-pill{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.75);color:#16324f;border-radius:999px;padding:4px 12px;font-size:.82rem;max-width:100%}
+.acs-pill .acs-ic{width:15px;height:15px}
+.acs-stitle{margin:10px 0 4px;font-size:1.35rem;font-weight:600;line-height:1.3;color:#10263d;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.acs-ssub{margin:0 0 14px;color:#33506b;font-size:.94rem;overflow-wrap:anywhere}
+.acs-main{min-height:44px;border-radius:999px;padding:0 18px;background:#1f3b57;color:#fff}
+.acs-main:hover{filter:brightness(1.1)}
+.acs-sbg{position:absolute;inset:0 0 0 auto;width:45%;z-index:0;pointer-events:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%);opacity:.35}
+.acs-sbg img{width:100%;height:100%;object-fit:cover;display:block}
+.acs-dots{position:absolute;left:0;right:64px;bottom:0;display:flex;justify-content:center;flex-wrap:wrap}
+.acs-dot{width:30px;height:44px;border:0;padding:0;background:none;cursor:pointer;display:grid;place-items:center}
+.acs-dot::before{content:"";width:8px;height:8px;border-radius:999px;background:rgba(22,50,79,.3);transition:width .2s}
+.acs-dot.acs-on::before{width:24px;background:#1f3b57}
+.acs-next{position:absolute;right:12px;bottom:6px;width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:#16324f;display:grid;place-items:center;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.acs-dot:focus-visible,.acs-next:focus-visible,.acs-main:focus-visible{outline:2px solid #1f3b57;outline-offset:2px}
+.acs-one .acs-dots,.acs-one .acs-next{display:none}
+.acs-one .acs-slide{padding-bottom:22px}
 @media (max-width:640px){
+  .acs-slide{padding:18px 16px 52px}.acs-stitle{font-size:1.15rem}.acs-sbg{width:100%;opacity:.18}
+  .acs-rd{padding:16px}
   .acs-btn{min-height:44px;flex:1 1 auto}
   .acs-pic{width:calc(50% - 4px);height:auto;aspect-ratio:4/3}
-  .acs-news,.acs-room{padding:12px}
+  .acs-room{padding:12px}
 }
-@media (prefers-reduced-motion:reduce){.acs *{transition:none!important}}
+@media (prefers-reduced-motion:reduce){.acs *,.acs-ov *{transition:none!important;animation:none!important}}
 /* TK-Academic's own dark mode (html.dark); another site without it is unaffected */
 @media screen{html.dark .acs{--acs-ink:#e6ebf2;--acs-mute:#a8b3c2;--acs-line:#2d3646;--acs-bg:#1c222d;--acs-soft:#161b24;--acs-blue:#8fc1ee}
-  html.dark .acs-badge{background:rgba(224,122,95,.22);color:#f6cfc7}}
+  html.dark .acs-hs{background:linear-gradient(120deg,#1c2a3a,#203448 55%,#24405a);color:#dbe8f5}
+  html.dark .acs-stitle{color:#eef4fb}html.dark .acs-ssub{color:#a9bfd4}html.dark .acs-pill{background:rgba(255,255,255,.12);color:#dbe8f5}}

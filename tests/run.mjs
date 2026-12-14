@@ -277,7 +277,7 @@ t('files in Google Drive: sv-photos / lesson-plans open through acad-drive (fall
   const src = fs.readFileSync(new URL('../js/student-module.js', import.meta.url), 'utf8');
   const css = fs.readFileSync(new URL('../css/student-module.css', import.meta.url), 'utf8');
   assert.ok(!/\b(UI|Store|App|SA_CONFIG|lucide)\./.test(src.replace(/\/\*[\s\S]*?\*\//g, '')), 'needs no other TK-Academic file');
-  const sels = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@media[^{]*\{/g, '').split('}').map((r) => r.split('{')[0].trim()).filter((r) => r && !r.startsWith('--') && !/^[\d.]+%$/.test(r));
+  const sels = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@media[^{]*\{/g, '').replace(/@keyframes acs-[\w-]+\{/g, '').split('}').map((r) => r.split('{')[0].trim()).filter((r) => r && !r.startsWith('--') && !/^([\d.]+%|from|to)$/.test(r));
   const bad = sels.flatMap((r) => r.split(',')).map((x) => x.trim()).filter((x) => x && !/^(html\.dark )?\.acs/.test(x));
   assert.deepEqual(bad, [], 'every css rule starts with .acs');
   const fakeSb = (news, rooms) => { const q = { select: () => q, order: () => q, limit: async () => ({ data: news, error: null }) };
@@ -291,6 +291,14 @@ t('files in Google Drive: sv-photos / lesson-plans open through acad-drive (fall
     [{ g: 1, r: 4, name: 'x', url: 'https://line.me/R/ti/g/A' }, { g: 1, r: 5, name: 'y', url: 'javascript:alert(1)' }]) });
   assert.ok(r1.shown === 2 && !e1.innerHTML.includes('<b>t') && e1.innerHTML.includes('line://ti/g/A') && !e1.innerHTML.includes('javascript:') && e1.innerHTML.includes('ม.1/5'));
   assert.ok(!/class="(?!acs)[^"]*"/.test(e1.innerHTML), 'only acs- classes in the markup');
-  n++; console.log('ok', 'student module: standalone, acs- only, empty when nothing, escaped');
+  // slider: newest 5 only, pinned label; shortcuts: LINE links only, shortcuts:false leaves the LINE box out
+  const many = Array.from({ length: 7 }, (_, k) => ({ id: 'n' + k, at: '2026-12-14T03:00:00Z', title: 't' + k, pinned: k === 0, files: [{ path: 'n' + k + '/a.jpg' }] }));
+  const e2 = el(), r2 = await c.AcadStudent.render(e2, { sb: fakeSb(many, [{ g: 1, r: 4, name: 'x', url: 'https://line.me/R/ti/g/A' }]), shortcuts: false });
+  assert.ok(r2.shown === 1 && (e2.innerHTML.match(/class="acs-slide"/g) || []).length === 5 && e2.innerHTML.includes('ประกาศสำคัญ') && !e2.innerHTML.includes('LINE'), 'slider 5, no LINE box');
+  assert.ok(!/\bsrc=/.test(e2.innerHTML), 'pictures wait for their slide');
+  const sc = await c.AcadStudent.shortcuts(fakeSb([], [{ g: 1, r: 4, name: 'x', url: 'https://line.me/R/ti/g/A' }, { g: 1, r: 5, name: 'y', url: 'javascript:alert(1)' }, { g: 2, r: 1, name: 'z', url: null }]));
+  assert.ok(sc.length === 1 && sc[0].href === 'line://ti/g/A' && sc[0].id === 'line-1-4' && sc[0].label === 'กลุ่ม LINE ห้องเรียน' && sc[0].svg.startsWith('<svg'), 'shortcuts');
+  assert.deepEqual(JSON.parse(JSON.stringify(await c.AcadStudent.shortcuts(fakeSb([], [])))), []);
+  n++; console.log('ok', 'student module: standalone, acs- only, empty when nothing, escaped, slider 5, shortcuts');
 }
 console.log(`${n} pass`);

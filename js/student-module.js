@@ -3,8 +3,11 @@
 
    Contract with TK Life (see CLAUDE.md "Student module for TK Life" — never rename without telling TK Life):
    - files js/student-module.js + css/student-module.css (with ?v=), no other TK-Academic file needed
-   - window.AcadStudent.render(el, { sb, newsId }) draws everything TK-Academic shows students into el
-     sb = the Supabase client of the signed-in student (role parent); newsId = optional news to highlight
+   - window.AcadStudent.render(el, { sb, newsId, shortcuts }) draws everything TK-Academic shows students into el
+     sb = the Supabase client of the signed-in student (role parent); newsId = optional news to open;
+     shortcuts: false = leave out the sections that are shortcuts (TK Life puts them in its own icon row)
+   - window.AcadStudent.shortcuts(sb) → [{ id, label, svg, href }] (today: each class's LINE group, https://line.me only);
+     a new shortcut = a new entry in SHORTCUTS below
    - every class starts with acs- ; nothing styles body / .btn / other global names
    - rights live in the database only (RLS on acad_news, function ol_my_class); nothing to show = el left empty
    - a new student feature = a new entry in SECTIONS below; TK Life shows it without any change on its side
@@ -21,6 +24,8 @@
     file: SVG('<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>'),
     pin: SVG('<path d="M12 17v5"/><path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.8l-1.8-.9A2 2 0 0 1 15 10.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>'),
     x: SVG('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
+    next: SVG('<path d="m9 18 6-6-6-6"/>'),
+    book: SVG('<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>'),
   };
 
   // computers open the LINE PC app (line://…); phones keep https (the LINE app takes it). Same rule as TK-Academic's own page.
@@ -54,24 +59,28 @@
   }
 
   /* ---------- sections: each returns '' when there is nothing for this student ---------- */
-  function newsCard(n) {
-    const files = Array.isArray(n.files) ? n.files : [], imgs = files.filter((f) => f.type !== 'pdf'), pdfs = files.filter((f) => f.type === 'pdf');
-    return `<article class="acs-news${n.pinned ? ' acs-pin' : ''}" id="acs-n-${esc(n.id)}">
-      <div class="acs-news-h">${n.pinned ? `<span class="acs-badge">${IC.pin}ประกาศสำคัญ</span>` : ''}<h4>${esc(n.title)}</h4></div>
-      <div class="acs-muted">${esc(fmtDate(n.at))}${n.by_name ? ' · ' + esc(n.by_name) : ''}</div>
-      ${n.body ? `<div class="acs-body">${esc(n.body)}</div>` : ''}
-      ${imgs.length ? `<div class="acs-pics">${imgs.map((f) => `<button type="button" class="acs-pic" data-acs-view="${esc(f.path)}" aria-label="ดูรูป ${esc(f.name || '')}"><img data-acs-pic="${esc(f.path)}" alt="${esc(f.name || '')}" loading="lazy"></button>`).join('')}</div>` : ''}
-      ${pdfs.length ? `<div class="acs-files">${pdfs.map((f) => `<button type="button" class="acs-btn acs-ghost" data-acs-file="${esc(f.path)}">${IC.file}<span>${esc(f.name || 'ไฟล์แนบ')}</span></button>`).join('')}</div>` : ''}
-    </article>`;
-  }
+  const pics = (n) => (Array.isArray(n.files) ? n.files : []).filter((f) => f && f.path && f.type !== 'pdf');
+  const pdfs = (n) => (Array.isArray(n.files) ? n.files : []).filter((f) => f && f.path && f.type === 'pdf');
+  const byLine = (n) => esc(fmtDate(n.at)) + (n.by_name ? ' · ' + esc(n.by_name) : '');
+  // ข่าวสารและประกาศ as a slider (TK Life, 14 Dec 2026): newest 5, pinned first; pictures load only for the slide on screen
+  const slide = (n, k) => { const pic = pics(n)[0];
+    return `<article class="acs-slide" id="acs-n-${esc(n.id)}" data-acs-i="${k}" aria-roledescription="slide"><div class="acs-st">
+      <span class="acs-pill">${n.pinned ? IC.pin + 'ประกาศสำคัญ' : IC.news + 'ข่าวสารและประกาศ'} · ฝ่ายวิชาการ</span>
+      <h3 class="acs-stitle">${esc(n.title)}</h3><p class="acs-ssub">${byLine(n)}</p>
+      <button type="button" class="acs-btn acs-main" data-acs-read="${esc(n.id)}">${IC.book}<span>อ่านข่าวนี้</span></button></div>
+      ${pic ? `<div class="acs-sbg"><img data-acs-lazy="${esc(pic.path)}" alt=""></div>` : ''}</article>`; };
+  const sliderHtml = (list) => `<section class="acs-sec acs-hs${list.length < 2 ? ' acs-one' : ''}" aria-roledescription="carousel" aria-label="ข่าวสารและประกาศ ฝ่ายวิชาการ">
+    <div class="acs-track">${list.map(slide).join('')}</div><div class="acs-dots"></div>
+    <button type="button" class="acs-next" aria-label="ข่าวถัดไป">${IC.next}</button></section>`;
   const SECTIONS = [
-    { id: 'news', async html(sb) {   // ข่าวสารและประกาศ: RLS gives a student only news for their own grade
+    { id: 'news', async html(sb, st) {   // RLS gives a student only news for their own grade
       const { data, error } = await sb.from('acad_news').select('id,at,title,body,pinned,files,by_name')
         .order('pinned', { ascending: false }).order('at', { ascending: false }).limit(20);
       if (error || !data || !data.length) return '';
-      return `<section class="acs-sec"><h3 class="acs-h">${IC.news}ข่าวสารและประกาศ</h3><div class="acs-list">${data.map(newsCard).join('')}</div></section>`;
+      st.news = data;
+      return sliderHtml(data.slice(0, 5));
     } },
-    { id: 'line', async html(sb) {   // กลุ่ม LINE ห้องเรียน: ol_my_class answers only for role parent (own linked children)
+    { id: 'line', shortcut: true, async html(sb) {   // กลุ่ม LINE ห้องเรียน: ol_my_class answers only for role parent (own linked children)
       const { data, error } = await sb.rpc('ol_my_class');
       if (error || !Array.isArray(data) || !data.length) return '';
       const phone = isPhone();
@@ -85,26 +94,81 @@
     } },
   ];
 
-  /* ---------- picture viewer (own overlay, closes with ✕ / Esc only) ---------- */
-  function view(sb, path) {
-    const ov = document.createElement('div');
-    ov.className = 'acs-viewer';
-    ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'รูปประกอบข่าว');
-    ov.innerHTML = `<button type="button" class="acs-close" aria-label="ปิด">${IC.x}</button><img alt="รูปประกอบข่าว">`;
-    const close = () => { ov.remove(); document.removeEventListener('keydown', key); };
-    const key = (e) => { if (e.key === 'Escape') close(); };
+  /* ---------- shortcuts for TK Life's icon row: [{ id, label, svg, href }]; plain values, TK Life escapes / places them ---------- */
+  const SHORTCUTS = [
+    async (sb) => {   // one per class whose LINE link is set (https://line.me only; computers get line://)
+      const { data, error } = await sb.rpc('ol_my_class');
+      if (error || !Array.isArray(data)) return [];
+      const ok = data.filter((x) => okUrl(x.url)), phone = isPhone();
+      return ok.map((x) => ({ id: `line-${x.g}-${x.r}`, label: 'กลุ่ม LINE ห้องเรียน' + (ok.length > 1 ? ` ม.${x.g}/${x.r}` : ''), svg: IC.chat, href: appHref(x.url, phone) }));
+    },
+  ];
+  async function shortcuts(sb) {
+    if (!sb) return [];
+    const all = await Promise.all(SHORTCUTS.map((f) => f(sb).catch(() => [])));
+    return [].concat(...all);
+  }
+
+  /* ---------- slider: dots / › / swipe; turns every 7 s unless pointed at, touched, tab hidden, or less motion asked for ---------- */
+  function carousel(root, sb) {
+    const all = [...root.querySelectorAll('.acs-slide')], dots = root.querySelector('.acs-dots');
+    let i = 0, hold = false;
+    const show = (n) => {
+      i = (n + all.length) % all.length;
+      all.forEach((el, k) => { el.classList.toggle('acs-on', k === i); el.setAttribute('aria-label', `${k + 1} จาก ${all.length}`); el.inert = k !== i; });
+      all[i].querySelectorAll('img[data-acs-lazy]').forEach((im) => { const p = im.dataset.acsLazy; im.removeAttribute('data-acs-lazy');
+        fileUrl(sb, p).then((u) => { im.src = u; }, () => im.closest('.acs-sbg').remove()); });
+      dots.innerHTML = all.map((_, k) => `<button type="button" class="acs-dot${k === i ? ' acs-on' : ''}" aria-label="ข่าวที่ ${k + 1}"${k === i ? ' aria-current="true"' : ''}></button>`).join('');
+    };
+    dots.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show([...dots.children].indexOf(b)); });
+    root.querySelector('.acs-next').addEventListener('click', () => show(i + 1));
+    ['mouseenter', 'focusin'].forEach((ev) => root.addEventListener(ev, () => { hold = true; }));
+    ['mouseleave', 'focusout'].forEach((ev) => root.addEventListener(ev, () => { hold = false; }));
+    let x0 = null;
+    root.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; hold = true; }, { passive: true });
+    root.addEventListener('touchend', (e) => { const dx = e.changedTouches[0].clientX - (x0 == null ? 0 : x0); if (Math.abs(dx) > 40) show(i + (dx < 0 ? 1 : -1)); x0 = null; }, { passive: true });
+    show(0);
+    root.__acsShow = (id) => { const k = all.findIndex((el) => el.id === 'acs-n-' + id); if (k >= 0) show(k); };
+    if (all.length < 2 || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    const t = setInterval(() => { if (!root.isConnected) return clearInterval(t); if (!hold && !document.hidden) show(i + 1); }, 7000);
+  }
+
+  /* ---------- overlays (own, close with ✕ / Esc only): picture viewer and full news ---------- */
+  function overlay(cls, label, inner) {
+    const ov = document.createElement('div'), back = document.activeElement;
+    ov.className = 'acs-ov ' + cls;
+    ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', label);
+    ov.innerHTML = `<button type="button" class="acs-close" aria-label="ปิด">${IC.x}</button>${inner}`;
+    const close = () => { ov.remove(); document.removeEventListener('keydown', key); if (back && back.focus) back.focus(); };
+    const key = (e) => { if (e.key === 'Escape' && ov === [...document.querySelectorAll('.acs-ov')].pop()) close(); };
     ov.querySelector('.acs-close').addEventListener('click', close);
     document.addEventListener('keydown', key);
     document.body.appendChild(ov);
     ov.querySelector('.acs-close').focus();
+    return { ov, close };
+  }
+  function view(sb, path) {
+    const { ov, close } = overlay('acs-viewer', 'รูปประกอบข่าว', '<img alt="รูปประกอบข่าว">');
     fileUrl(sb, path).then((u) => { ov.querySelector('img').src = u; }).catch(() => close());
   }
-  function bind(el, sb) {
+  function read(sb, n) {
+    const ps = pics(n), fs = pdfs(n);
+    const { ov } = overlay('acs-reader', n.title || 'ข่าวสารและประกาศ', `<div class="acs acs-rd">
+      <span class="acs-pill">${n.pinned ? IC.pin + 'ประกาศสำคัญ' : IC.news + 'ข่าวสารและประกาศ'} · ฝ่ายวิชาการ</span>
+      <h3 class="acs-rtitle">${esc(n.title)}</h3><div class="acs-muted">${byLine(n)}</div>
+      ${n.body ? `<div class="acs-body">${esc(n.body)}</div>` : ''}
+      ${ps.length ? `<div class="acs-pics">${ps.map((f) => `<button type="button" class="acs-pic" data-acs-view="${esc(f.path)}" aria-label="ดูรูป ${esc(f.name || '')}"><img data-acs-pic="${esc(f.path)}" alt="${esc(f.name || 'รูปประกอบข่าว')}"></button>`).join('')}</div>` : ''}
+      ${fs.length ? `<div class="acs-files">${fs.map((f) => `<button type="button" class="acs-btn acs-ghost" data-acs-file="${esc(f.path)}">${IC.file}<span>${esc(f.name || 'ไฟล์ PDF')}</span></button>`).join('')}</div>` : ''}</div>`);
+    ov.__acsSb = sb; bind(ov);
+    fillPics(ov, sb);
+  }
+  function bind(el) {
     if (el.__acsBound) return;   // one listener per element, even when render() is called again
     el.__acsBound = true;
     el.addEventListener('click', async (e) => {
-      const c = e.target.closest('[data-acs-copy]'), f = e.target.closest('[data-acs-file]'), p = e.target.closest('[data-acs-view]');
-      if (c) {
+      const c = e.target.closest('[data-acs-copy]'), f = e.target.closest('[data-acs-file]'), p = e.target.closest('[data-acs-view]'), r = e.target.closest('[data-acs-read]');
+      if (r) { const n = (el.__acsNews || []).find((x) => String(x.id) === r.dataset.acsRead); if (n) read(el.__acsSb, n); }
+      else if (c) {
         const span = c.querySelector('span'), was = span.textContent;
         try { await navigator.clipboard.writeText(c.dataset.acsCopy); span.textContent = 'คัดลอกแล้ว'; } catch (err) { span.textContent = 'คัดลอกไม่ได้'; }
         setTimeout(() => { span.textContent = was; }, 1800);
@@ -120,19 +184,22 @@
   async function render(el, opts) {
     const sb = opts && opts.sb;
     if (!el || !sb) return { shown: 0 };
-    const seq = (el.__acsSeq || 0) + 1;
+    const seq = (el.__acsSeq || 0) + 1, st = {};
     el.__acsSeq = seq; el.__acsSb = sb;
-    const parts = await Promise.all(SECTIONS.map((s) => s.html(sb).catch(() => '')));
+    const list = SECTIONS.filter((s) => !(opts.shortcuts === false && s.shortcut));
+    const parts = await Promise.all(list.map((s) => s.html(sb, st).catch(() => '')));
     if (el.__acsSeq !== seq) return { shown: 0 };   // a newer render() took over
     const html = parts.filter(Boolean);
     el.innerHTML = html.length ? `<div class="acs">${html.join('')}</div>` : '';   // nothing for this student = nothing drawn
     if (!html.length) return { shown: 0 };
-    bind(el, sb);
-    fillPics(el, sb);
-    const hit = opts.newsId && el.querySelector('#acs-n-' + CSS.escape(String(opts.newsId)));
-    if (hit) { hit.classList.add('acs-hl'); hit.scrollIntoView({ block: 'start' }); }
+    el.__acsNews = st.news || [];
+    bind(el);
+    const hs = el.querySelector('.acs-hs');
+    if (hs) carousel(hs, sb);
+    const n = opts.newsId && el.__acsNews.find((x) => String(x.id) === String(opts.newsId));
+    if (n) { if (hs && hs.__acsShow) hs.__acsShow(n.id); read(sb, n); }   // from a notification: open that news
     return { shown: html.length };
   }
 
-  window.AcadStudent = { render, version: 1, _test: { esc, newsCard, appHref, okUrl, sections: () => SECTIONS.map((s) => s.id) } };
+  window.AcadStudent = { render, shortcuts, version: 2, _test: { esc, sliderHtml, appHref, okUrl, sections: () => SECTIONS.map((s) => s.id) } };
 })();
