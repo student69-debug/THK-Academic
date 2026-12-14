@@ -281,7 +281,8 @@
     d.form.querySelector('#rp-print').addEventListener('click', async () => {
       const s = $('#print-sheet'); s.innerHTML = sheet(c); await UI.hydratePhotos(s); await waitImgs(s);
       document.body.classList.add('printing-sheet');
-      const done = () => { document.body.classList.remove('printing-sheet'); s.innerHTML = ''; window.removeEventListener('afterprint', done); };
+      const t0 = document.title; document.title = `นิเทศห้อง_${c.room_code}_${c.at_date} · TK-Academic`;   // "Save as PDF" file name + PDF title
+      const done = () => { document.title = t0; document.body.classList.remove('printing-sheet'); s.innerHTML = ''; window.removeEventListener('afterprint', done); };
       window.addEventListener('afterprint', done); window.print();
     });
     d.form.querySelector('#rp-pdf').addEventListener('click', async (e) => {
@@ -308,6 +309,8 @@
         if (y) doc.addPage();
         doc.addImage(part.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, part.height * 210 / canvas.width);
       }
+      const title = name.replace(/\.pdf$/, '') + ' · TK-Academic';
+      doc.setProperties({ title, subject: title, author: 'TK-Academic', creator: 'TK-Academic' });   // title the PDF viewer shows
       doc.save(name);
     } finally { stage.remove(); }
   }

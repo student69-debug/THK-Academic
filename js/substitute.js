@@ -270,7 +270,8 @@
     UI.refreshIcons();
     d.form.querySelector('#ss-pr').addEventListener('click', () => {
       const s = $('#print-sheet'); s.innerHTML = html; document.body.classList.add('printing-sheet');
-      const done = () => { document.body.classList.remove('printing-sheet'); s.innerHTML = ''; window.removeEventListener('afterprint', done); };
+      const t0 = document.title; document.title = 'จัดสอนแทน_' + today() + ' · TK-Academic';   // "Save as PDF" file name + PDF title
+      const done = () => { document.title = t0; document.body.classList.remove('printing-sheet'); s.innerHTML = ''; window.removeEventListener('afterprint', done); };
       window.addEventListener('afterprint', done); window.print();
     });
     d.form.querySelector('#ss-pdf').addEventListener('click', async (e) => {
