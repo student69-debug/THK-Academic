@@ -12,3 +12,6 @@ where o.question = 'ตารางสอนตามครูแสดงลู
   and n.question = 'ตารางสอนตามครูใน THK-Academic ทำไมมีโฮมรูม ลส.นน. ชุมนุม PLC แล้ว';
 delete from public.help_faq where question = 'ตารางสอนตามครูใน THK-Academic ทำไมมีโฮมรูม ลส.นน. ชุมนุม PLC แล้ว'
   and exists (select 1 from public.help_faq where question = 'ตารางสอนตามครูแสดงลูกเสือ ชุมนุม โฮมรูมไหม');
+-- step 3 (applied 14 Dec 2026, help_faq_tt_duties_keywords): "ทำไมตารางสอนของครูไม่ครบเหมือนที่พิมพ์" 0.36 → 0.70
+update public.help_faq set keywords = (select array_agg(distinct k) from unnest(keywords || array['ตารางสอนของครูไม่ครบ','ไม่ครบเหมือนที่พิมพ์','ตารางสอนไม่ครบ','เหมือนที่พิมพ์']) k)
+where question = 'ตารางสอนตามครูแสดงลูกเสือ ชุมนุม โฮมรูมไหม';
