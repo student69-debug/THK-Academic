@@ -259,17 +259,5 @@
     } catch (e) { return missing(e) ? null : { news: [], events: [], week: 0, pinned: 0, soon: 0 }; }
   }
 
-  /* ---------- student screen (role parent): news for the student's grade, read through RLS ---------- */
-  async function studentFill(root, id) {
-    if (!root) return;
-    let list;
-    try { list = await loadNews(20); } catch (e) { root.innerHTML = ''; return; }   // tables missing / offline: the LINE card still shows
-    if (!list.length) { root.innerHTML = ''; return; }
-    root.innerHTML = `<h3 class="nw-stu-h">${icon('megaphone')} ข่าวสารและประกาศ</h3><div class="nw-list">${list.map((n) => newsCard(n, 'stu')).join('')}</div>`;
-    bindFiles(root); UI.refreshIcons();
-    const el = id && document.getElementById('nw-' + id);   // opened from a notification: show that news
-    if (el) { el.classList.add('hl'); el.scrollIntoView({ block: 'start' }); }
-  }
-
-  window.News = { newsPage, calPage, homeData, when, studentFill, audText, _test: { onDay, monthGrid, shiftMonth, monthTh, when, newsCard, norm, audText, gradesText } };
+  window.News = { newsPage, calPage, homeData, when, audText, _test: { onDay, monthGrid, shiftMonth, monthTh, when, newsCard, norm, audText, gradesText } };
 })();

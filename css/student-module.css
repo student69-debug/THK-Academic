@@ -1,0 +1,44 @@
+/* TK-Academic · student module (js/student-module.js). Every rule is scoped to .acs / acs- classes so it can sit
+   inside another site's page (TK Life) without touching its body, buttons or headings. Font = inherited. */
+.acs{--acs-blue:#2c5a86;--acs-green:#16803c;--acs-ink:#1e2733;--acs-mute:#5b6675;--acs-line:#e3e7ef;--acs-bg:#fff;--acs-soft:#f4f6f9;--acs-gold:#e07a5f;
+  display:flex;flex-direction:column;gap:16px;color:var(--acs-ink);min-width:0;width:100%;box-sizing:border-box}
+.acs *,.acs *::before,.acs *::after{box-sizing:border-box}
+.acs-sec{display:flex;flex-direction:column;gap:10px;min-width:0}
+.acs-h{display:flex;align-items:center;gap:8px;margin:0;font-size:1.05rem;font-weight:600;color:var(--acs-blue)}
+.acs-ic{width:18px;height:18px;flex:none}
+.acs-muted{color:var(--acs-mute);font-size:.85rem;overflow-wrap:anywhere}
+.acs-list{display:flex;flex-direction:column;gap:10px}
+.acs-news,.acs-room{background:var(--acs-bg);border:1px solid var(--acs-line);border-radius:14px;padding:14px;min-width:0;overflow-wrap:anywhere}
+.acs-news.acs-pin{border-left:4px solid var(--acs-gold)}
+.acs-news.acs-hl{box-shadow:0 0 0 2px var(--acs-blue)}
+.acs-news-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.acs-news-h h4{margin:0;font-size:1rem;font-weight:600;min-width:0}
+.acs-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:#fdecc8;color:#8a5300;font-size:.78rem;font-weight:600}
+.acs-badge .acs-ic{width:14px;height:14px}
+.acs-body{margin-top:8px;white-space:pre-wrap;line-height:1.6}
+.acs-pics{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.acs-pic{border:1px solid var(--acs-line);border-radius:10px;padding:0;overflow:hidden;background:var(--acs-soft);cursor:pointer;width:140px;height:105px;max-width:100%}
+.acs-pic img{width:100%;height:100%;object-fit:cover;display:block}
+.acs-files,.acs-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.acs-room.acs-off{background:var(--acs-soft)}
+.acs-room-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
+.acs-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 14px;border-radius:10px;border:1px solid transparent;
+  font:inherit;font-size:.92rem;font-weight:500;line-height:1.2;text-decoration:none;cursor:pointer;max-width:100%;text-align:center}
+.acs-btn span{overflow-wrap:anywhere}
+.acs-btn:focus-visible,.acs-pic:focus-visible,.acs-close:focus-visible{outline:2px solid var(--acs-blue);outline-offset:2px}
+.acs-green{background:var(--acs-green);color:#fff}
+.acs-green:hover{filter:brightness(.95)}
+.acs-ghost{background:var(--acs-bg);border-color:var(--acs-line);color:var(--acs-ink)}
+.acs-ghost:hover{border-color:var(--acs-blue)}
+.acs-viewer{position:fixed;inset:0;z-index:400;background:rgba(10,14,20,.88);display:flex;align-items:center;justify-content:center;padding:56px 12px 12px}
+.acs-viewer img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;background:#fff}
+.acs-close{position:absolute;top:8px;right:8px;width:44px;height:44px;border-radius:999px;border:0;background:#fff;color:#1e2733;display:flex;align-items:center;justify-content:center;cursor:pointer}
+@media (max-width:640px){
+  .acs-btn{min-height:44px;flex:1 1 auto}
+  .acs-pic{width:calc(50% - 4px);height:auto;aspect-ratio:4/3}
+  .acs-news,.acs-room{padding:12px}
+}
+@media (prefers-reduced-motion:reduce){.acs *{transition:none!important}}
+/* TK-Academic's own dark mode (html.dark); another site without it is unaffected */
+@media screen{html.dark .acs{--acs-ink:#e6ebf2;--acs-mute:#a8b3c2;--acs-line:#2d3646;--acs-bg:#1c222d;--acs-soft:#161b24;--acs-blue:#8fc1ee}
+  html.dark .acs-badge{background:rgba(224,122,95,.22);color:#f6cfc7}}

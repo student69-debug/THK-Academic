@@ -22,6 +22,17 @@ This folder is THK-Academic only. Student Life is developed separately; the two 
 - **Logo = the school emblem since 13 Dec 2026** (owner sent the round ธรรมศาสตร์คลองหลวงวิทยาคม emblem, 2380 px transparent PNG, "เปลี่ยนโลโก้เป็นที่แนบ"; ?v=20261213j): favicon 64, logo 256, logo-full 400 (sign-in, round white tile 150 px) transparent; apple-touch-icon 180 / icon-192 / icon-512 on white with a margin (installed apps may keep the old icon until the phone refreshes it). Made with PowerShell System.Drawing; original not in the repo. Print headers (supervision / substitute) use logo.png too. Old entry below:
 - Logo (owner, 8 Dec 2026, sent an "AcademicAffairs" logo: "ใช้โลโก้นี้"): img/favicon.png 64 / apple-touch-icon.png 180 / logo.png 256 = the emblem only (word mark cut off, white margin; sidebar circle), img/logo-full.png 400×307 = whole logo for a sign-in card later. Original not in the repo. Linked in index.html with ?v=20261208a.
 
+## Student module for TK Life — CONTRACT (14 Dec 2026, owner; never rename without telling TK Life)
+
+TK Life (https://student69-debug.github.io/TK-Life/, another site, same database) shows TK-Academic's student part the way it shows Student Life's Parent.render:
+1. Files **js/student-module.js** + **css/student-module.css** (with ?v= like every file); they need no other TK-Academic file (no UI / Store / lucide / config — the test checks it).
+2. **`window.AcadStudent.render(el, { sb, newsId })`** draws everything TK-Academic wants a student to see into `el`; `sb` = TK Life's Supabase client of the signed-in student (role parent); `newsId` optional = news to highlight (from a notification). Returns `{ shown }` (number of sections drawn). Calling again re-draws (newest call wins).
+3. Today it draws: ข่าวสารและประกาศ (acad_news through RLS = only the student's grades; pictures / PDFs through edge function acad-drive, fallback signed link) and กลุ่ม LINE ห้องเรียน (rpc ol_my_class). **A new student feature = a new entry in SECTIONS inside the module** — TK Life shows it with no change on its side.
+4. Every class starts with **acs-**; nothing styles body, .btn or other global names (test: every css rule starts with .acs). Font is inherited from the host page.
+5. Rights live in the database only (RLS / functions for role parent). A section the database gives nothing for is not drawn; nothing at all = `el` left empty.
+6. Responsive: checked at 375 / 768 / 1280 px inside a page with Student Life's styles.css (host button kept its own 40 px = no leak), buttons 44 px on phones, nothing wider than the screen; picture viewer = own overlay, ✕ 44 px, Esc closes.
+TK-Academic's own student screen (studentScreen in app.js) uses the same module (News.studentFill / OL.studentHtml removed), so both sites look the same. Test 'student module…' (27 pass). Not tried inside the real TK Life page or with a real student account.
+
 ## What exists (8 Dec 2026)
 
 - **นิเทศภายในสถานศึกษา · รอบที่ 1 นิเทศบรรยากาศห้องเรียน** (owner: the 4-menu request "จัดทำเมนู นิเทศภายในสถานศึกษา", chose menu 1 first, "ทาง ก" = in THK-Academic, access "ตามที่เสนอเลย", rooms from the two timetable PDFs; design docs/superpowers/specs/2026-12-08-supervision-classroom-design.md approved "อนุมัติ ทำเลย"; plan docs/superpowers/plans/2026-12-08-supervision-classroom.md).

@@ -216,11 +216,8 @@ t('TK Online Classroom: room search, LINE link rule like the database, card esca
   assert.equal(OL.appHref('https://line.me/R/ti/g/AbC', true), 'https://line.me/R/ti/g/AbC');
   assert.equal(OL.appHref('https://line.me/other', false), 'https://line.me/other');
   ctx.navigator = { userAgent: 'Windows', maxTouchPoints: 0 };
-  const U = ctx.UI || ctx.window.UI; if (!U.empty) U.empty = (x) => x;
-  const sh = OL.studentHtml([{ name: '<b>x</b>', g: 1, r: 4, url: "https://line.me/R/ti/g/A" }, { name: 'y', g: 2, r: 1, url: null }]);
-  assert.ok(!sh.includes('<b>x') && sh.includes('ม.1/4') && sh.includes('ยังไม่ได้ใส่ลิงก์') && OL.studentHtml([]).includes('ไม่พบห้องเรียน'));
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), src = fs.readFileSync(new URL('../js/online.js', import.meta.url), 'utf8');
-  assert.ok(app.includes("a('ol', ") && app.includes("path === 'ol') return OL.page(q)") && app.includes("p.role === 'parent') return studentScreen(p)") && app.includes("rpc('ol_my_class')") && app.includes('/functions/v1/parent-activate') && src.includes("rpc('ol_set'") && src.includes('esc(appHref(x.url') && src.includes('rel="noopener noreferrer"'));
+  assert.ok(app.includes("a('ol', ") && app.includes("path === 'ol') return OL.page(q)") && app.includes("p.role === 'parent') return studentScreen(p)") && app.includes('AcadStudent.render(me, { sb') && app.includes('/functions/v1/parent-activate') && src.includes("rpc('ol_set'") && src.includes('esc(appHref(x.url') && src.includes('rel="noopener noreferrer"'));
 });
 
 // new-version bar: a different ?v= in a fresh index.html → reload once right after opening, else the bar
@@ -274,4 +271,26 @@ t('files in Google Drive: sv-photos / lesson-plans open through acad-drive (fall
   const f = fs.readFileSync(new URL('../supabase/functions/acad-drive/index.ts', import.meta.url), 'utf8');
   assert.ok(f.includes('acad_file_read') && f.includes('up !== who.user.id') && /if \(de\) return/.test(f), 'right checked, only the uploader moves, bucket copy kept when the record fails');
 });
+
+// student module for TK Life (14 Dec 2026): standalone, acs- classes only, nothing drawn when the database gives nothing
+{
+  const src = fs.readFileSync(new URL('../js/student-module.js', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../css/student-module.css', import.meta.url), 'utf8');
+  assert.ok(!/\b(UI|Store|App|SA_CONFIG|lucide)\./.test(src.replace(/\/\*[\s\S]*?\*\//g, '')), 'needs no other TK-Academic file');
+  const sels = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@media[^{]*\{/g, '').split('}').map((r) => r.split('{')[0].trim()).filter((r) => r && !r.startsWith('--') && !/^[\d.]+%$/.test(r));
+  const bad = sels.flatMap((r) => r.split(',')).map((x) => x.trim()).filter((x) => x && !/^(html\.dark )?\.acs/.test(x));
+  assert.deepEqual(bad, [], 'every css rule starts with .acs');
+  const fakeSb = (news, rooms) => { const q = { select: () => q, order: () => q, limit: async () => ({ data: news, error: null }) };
+    return { supabaseUrl: 'x', supabaseKey: 'k', from: () => q, rpc: async () => ({ data: rooms, error: null }), auth: { getSession: async () => ({ data: { session: null } }) }, storage: { from: () => ({ createSignedUrl: async () => ({ data: null }) }) } }; };
+  const c = { console, navigator: { userAgent: 'Windows', maxTouchPoints: 0 }, CSS: { escape: (s) => s }, setTimeout, URL, fetch: async () => ({ ok: false }) };
+  c.window = c; vm.createContext(c); vm.runInContext(src, c);
+  const el = () => ({ innerHTML: 'x', addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
+  const e0 = el(), r0 = await c.AcadStudent.render(e0, { sb: fakeSb([], []) });
+  assert.ok(r0.shown === 0 && e0.innerHTML === '', 'nothing for this student = empty');
+  const e1 = el(), r1 = await c.AcadStudent.render(e1, { sb: fakeSb([{ id: 'n1', at: '2026-12-14T03:00:00Z', title: '<b>t</b>', body: 'b', files: [] }],
+    [{ g: 1, r: 4, name: 'x', url: 'https://line.me/R/ti/g/A' }, { g: 1, r: 5, name: 'y', url: 'javascript:alert(1)' }]) });
+  assert.ok(r1.shown === 2 && !e1.innerHTML.includes('<b>t') && e1.innerHTML.includes('line://ti/g/A') && !e1.innerHTML.includes('javascript:') && e1.innerHTML.includes('ม.1/5'));
+  assert.ok(!/class="(?!acs)[^"]*"/.test(e1.innerHTML), 'only acs- classes in the markup');
+  n++; console.log('ok', 'student module: standalone, acs- only, empty when nothing, escaped');
+}
 console.log(`${n} pass`);
