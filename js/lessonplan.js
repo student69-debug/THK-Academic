@@ -85,7 +85,7 @@
       a.addEventListener('click', async (e) => {
         e.preventDefault();
         const w = window.open('', '_blank'); // opened inside the click, so pop-up blockers allow it
-        if (w) w.document.write('<p style="font-family:sans-serif">กำลังเปิดไฟล์…</p>');
+        if (w) { w.opener = null; w.document.write('<p style="font-family:sans-serif">กำลังเปิดไฟล์…</p>'); }
         try {
           const u = (await Store.signedUrls(BUCKET, [a.dataset.f])).get(a.dataset.f);
           if (!u) throw new Error('เปิดไฟล์ไม่สำเร็จ');

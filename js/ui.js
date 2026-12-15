@@ -116,8 +116,10 @@
   const parseMyStudent = (v) => { const id = parseStudent(v); return id && Store.student(id).mine && Store.canWrite(Store.student(id)) ? id : null; };
 
   /* Dialog */
-  function dialog({ title, body, submitLabel = 'บันทึก', submitClass = 'primary', accent = false, size = '', onSubmit, cancelLabel = 'ยกเลิก', footer }) {
+  let closeDialog;
+  function dialog({ title, body, onClose, submitLabel = 'บันทึก', submitClass = 'primary', accent = false, size = '', onSubmit, cancelLabel = 'ยกเลิก', footer }) {
     const root = document.getElementById('dialog-root');
+    if (closeDialog) closeDialog();
     root.innerHTML = `<div class="scrim" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
       <form class="dialog ${accent ? 'accent' : ''} ${size}" novalidate>
         <div class="dialog-head"><h2 id="dialog-title">${esc(title)}</h2><button type="button" class="icon-btn" data-close aria-label="ปิด">${icon('x')}</button></div>
@@ -126,7 +128,15 @@
           ${onSubmit ? `<button type="submit" class="btn ${submitClass}">${esc(submitLabel)}</button>` : ''}`}</div>
       </form></div>`;
     const form = root.querySelector('form');
-    const close = () => { root.innerHTML = ''; document.body.classList.remove('modal-open'); document.removeEventListener('keydown', onKey); };
+    const close = () => {
+      if (closeDialog !== close) return;
+      closeDialog = null;
+      document.removeEventListener('keydown', onKey);
+      root.innerHTML = '';
+      document.body.classList.remove('modal-open');
+      if (onClose) onClose();
+    };
+    closeDialog = close;
     const onKey = (e) => { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', onKey);
     document.body.classList.add('modal-open');

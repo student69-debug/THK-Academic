@@ -355,4 +355,23 @@ t('fourth team review: lesson-plan files one change at a time, news links, slide
   const ed = fs.readFileSync(new URL('../supabase/functions/acad-drive/index.ts', import.meta.url), 'utf8');
   assert.ok(ed.includes('"X-Content-Type-Options": "nosniff"') && !ed.includes('out.mime || f.mime') && !ed.includes('file.type || "application/octet-stream"'), 'file type from the name + nosniff');
 });
+t('closing a replaced dialog cannot dismiss the current form or repeat cleanup', () => {
+  const noop = () => {};
+  const form = { querySelector: () => null, querySelectorAll: () => [], addEventListener: noop };
+  const root = { querySelector: () => form, querySelectorAll: () => [] };
+  const document = { getElementById: () => root, addEventListener: noop, removeEventListener: noop,
+    body: { classList: { add: noop, remove: noop } } };
+  const window = { addEventListener: noop };
+  vm.runInNewContext(fs.readFileSync(new URL('../js/ui.js', import.meta.url), 'utf8'),
+    { window, document, MutationObserver: class { observe() {} } });
+  let released = 0;
+  const first = window.UI.dialog({ title: 'first', body: '', onClose: () => released++ });
+  const second = window.UI.dialog({ title: '<second>', body: '' });
+  assert.equal(released, 1);
+  first.close();
+  assert.match(root.innerHTML, /&lt;second&gt;/);
+  second.close();
+  assert.equal(root.innerHTML, '');
+  assert.equal(released, 1);
+});
 console.log(`${n} pass`);

@@ -402,7 +402,9 @@
   function myPhotoDialog() {
     const u = Store.profile, path = u.id + '.jpg', st = sb.storage.from('staff-photos');
     const after = async (txt) => { Store.forgetUrl('staff-photos', path); myAvatar(); if (!route.split('?')[0]) render(); UI.toast(txt, 'success'); };
-    const d = UI.dialog({ title: 'รูปโปรไฟล์ของฉัน', size: 'sm', submitLabel: 'บันทึกรูป',
+    let previewUrl;
+    const releasePreview = () => { if (previewUrl) URL.revokeObjectURL(previewUrl); previewUrl = null; };
+    const d = UI.dialog({ onClose: releasePreview, title: 'รูปโปรไฟล์ของฉัน', size: 'sm', submitLabel: 'บันทึกรูป',
       body: `<div class="my-photo">${UI.staffAvatar(u.id, u.name, 'xl')}<div><b>${esc(u.name)}</b></div></div>
         <div class="field"><label>เลือกรูป (ถ่ายใหม่หรือจากคลังภาพ)</label><input class="input" type="file" name="pic" accept="image/*"></div>
         <div class="muted small">ระบบตัดเป็นสี่เหลี่ยมจัตุรัสตรงกลางภาพ · รูปเดียวกับใน Student Life · บุคลากรในระบบเห็นรูปนี้ (นักเรียน / ผู้ปกครองไม่เห็น) · สำเนาเก็บใน Google Drive ของโรงเรียน</div>
@@ -416,7 +418,7 @@
       } });
     UI.hydratePhotos(d.form);
     const pic = d.form.querySelector('[name=pic]'), prev = d.form.querySelector('.my-photo .avatar');
-    pic.addEventListener('change', () => { const f = pic.files[0]; if (!f) return; let im = prev.querySelector('img'); if (!im) { im = document.createElement('img'); im.className = 'staff-pic'; prev.appendChild(im); } if (/^blob:/.test(im.src)) URL.revokeObjectURL(im.src); im.src = URL.createObjectURL(f); });
+    pic.addEventListener('change', () => { const f = pic.files[0]; if (!f) return; let im = prev.querySelector('img'); if (!im) { im = document.createElement('img'); im.className = 'staff-pic'; prev.appendChild(im); } releasePreview(); previewUrl = URL.createObjectURL(f); im.src = previewUrl; });
     d.form.querySelector('[data-my-photo-remove]').addEventListener('click', async () => {
       if (!(await UI.confirm('รูปของคุณจะหายจากระบบ ทั้ง TK-Academic และ Student Life (กลับไปใช้ตัวอักษรแรกของชื่อ)', { title: 'ลบรูปโปรไฟล์?', tone: 'danger', ok: 'ลบรูป' }))) return;
       const { error } = await st.remove([path]);

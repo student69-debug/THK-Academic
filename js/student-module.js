@@ -194,7 +194,7 @@
         setTimeout(() => { span.textContent = was; }, 1800);
       } else if (f) {
         const w = window.open('', '_blank');   // opened inside the click so pop-up blockers allow it
-        if (w) w.document.write('<p style="font-family:sans-serif">กำลังเปิดไฟล์…</p>');
+        if (w) { w.opener = null; w.document.write('<p style="font-family:sans-serif">กำลังเปิดไฟล์…</p>'); }
         try { const u = await fileUrl(el.__acsSb, f.dataset.acsFile); if (w) w.location.href = u; else location.href = u; }
         catch (err) { if (w) w.close(); }
       } else if (p) view(el.__acsSb, p.dataset.acsView);

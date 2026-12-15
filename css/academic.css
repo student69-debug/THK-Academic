@@ -380,3 +380,8 @@ html.dark .hs-dots button{background:rgba(219,231,243,.3)}html.dark .hs-dots but
 .nw-quick{display:flex;flex-wrap:wrap;gap:6px;width:100%}
 .nw-stu-h{display:flex;align-items:center;gap:8px;margin:0 0 10px}
 @media (max-width:640px){.nw-g{min-height:44px;min-width:64px}.nw-quick .btn{min-height:44px}}
+
+@media screen and (max-width:640px){
+  button,.btn,.icon-btn,.user-av{min-height:44px;min-width:44px}
+  .nw-day{padding-inline:2px}
+}

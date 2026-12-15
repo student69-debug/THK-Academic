@@ -80,7 +80,7 @@
     root.querySelectorAll('[data-nw-f]').forEach((a) => a.addEventListener('click', async (e) => {
       e.preventDefault();
       const w = window.open('', '_blank');
-      if (w) w.document.write('<p style="font-family:sans-serif">กำลังเปิดไฟล์…</p>');
+      if (w) { w.opener = null; w.document.write('<p style="font-family:sans-serif">กำลังเปิดไฟล์…</p>'); }
       try {
         const u = (await Store.signedUrls(BUCKET, [a.dataset.nwF])).get(a.dataset.nwF);
         if (!u) throw new Error('เปิดไฟล์ไม่สำเร็จ');
@@ -224,7 +224,7 @@
         ${canPost() ? `<button type="button" class="btn primary" id="ev-new">${icon('calendar-plus')}เพิ่มกิจกรรม</button>` : ''}</div>
       <div class="card"><div class="nw-cal" role="table" aria-label="ปฏิทิน ${esc(monthTh(ym))}">
         <div class="nw-wk" role="row">${['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'].map((d) => `<div role="columnheader">${d}</div>`).join('')}</div>
-        ${grid.map((w) => `<div class="nw-wk" role="row">${w.map((d) => d ? `<div role="cell" class="nw-day${d === t ? ' today' : ''}"><span class="nw-dn">${Number(d.slice(8))}</span>${onDay(calEvents, d).slice(0, 3).map(chip).join('')}${onDay(calEvents, d).length > 3 ? `<span class="muted small">+${onDay(calEvents, d).length - 3}</span>` : ''}</div>` : '<div role="cell" class="nw-day off"></div>').join('')}</div>`).join('')}
+        ${grid.map((w) => `<div class="nw-wk" role="row">${w.map((d) => { const events = d ? onDay(calEvents, d) : []; return d ? `<div role="cell" class="nw-day${d === t ? ' today' : ''}"><span class="nw-dn">${Number(d.slice(8))}</span>${events.slice(0, 3).map(chip).join('')}${events.length > 3 ? `<span class="muted small">+${events.length - 3}</span>` : ''}</div>` : '<div role="cell" class="nw-day off"></div>'; }).join('')}</div>`).join('')}
       </div></div>
       <div class="nw-legend small">${Object.keys(KIND).map(kindBadge).join(' ')}</div>
       <div class="card" style="margin-top:12px"><div class="card-head"><h3>${icon('list')} กิจกรรมเดือนนี้ (${calEvents.length})</h3></div>
