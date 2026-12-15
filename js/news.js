@@ -141,6 +141,8 @@
         if (keep.length + picked.length > 5) { UI.toast('แนบได้ไม่เกิน 5 ไฟล์'); return false; }
         const bad = picked.find((f) => !(f.type === 'application/pdf' || /^image\//.test(f.type)) || (f.type === 'application/pdf' && f.size > 10 * 1048576));
         if (bad) { UI.toast(`ไฟล์ ${bad.name}: ต้องเป็นรูปหรือ PDF ไม่เกิน 10 MB`); return false; }
+        const grades = [...form.querySelectorAll('.nw-g input:checked')].map((x) => Number(x.value));
+        if (!v.aud_staff && !grades.length) { UI.toast('เลือกผู้เห็นประกาศอย่างน้อย 1 กลุ่ม'); return false; }
         const added = [];
         for (const f of picked) {
           const pdf = f.type === 'application/pdf', path = `${id}/${crypto.randomUUID().slice(0, 8)}-${Date.now().toString(36)}.${pdf ? 'pdf' : 'jpg'}`;
@@ -149,8 +151,6 @@
           if (error) throw new Error('อัปโหลด ' + f.name + ' ไม่สำเร็จ: ' + error.message);
           added.push({ path, name: f.name.slice(0, 120) });
         }
-        const grades = [...form.querySelectorAll('.nw-g input:checked')].map((x) => Number(x.value));
-        if (!v.aud_staff && !grades.length) { UI.toast('เลือกผู้เห็นประกาศอย่างน้อย 1 กลุ่ม'); return false; }
         await Store.rpc('acad_news_save', { p: { id, title: v.title, body: v.body || '', pinned: !!v.pinned, notify: !!v.notify, aud_staff: !!v.aud_staff, aud_grades: grades, files: keep.concat(added).map((f) => ({ path: f.path, name: f.name })) } });
         added.forEach((f) => Store.driveSync(f.path, BUCKET));
         App.render();

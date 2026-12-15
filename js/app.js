@@ -174,7 +174,7 @@
       + (toPick ? `<a class="bell-item" href="#/sub">${icon('user-round-check', 'i16')}<span>คาบที่ยังไม่ได้จัดครูสอนแทนวันนี้ ${toPick} คาบ</span></a>` : '');
     const clearBtn = (shown.length || total) ? '<button type="button" class="btn ghost sm" data-bell-clear>ล้างการแจ้งเตือน</button>' : '';
     box.innerHTML = `<div class="bell-head"><span>รอคุณดำเนินการ</span>${clearBtn}</div>${waitN ? subLines + w.slice(0, 30).map((c) => `<a class="bell-item" href="#/sv/${esc(c.id)}">${icon('triangle-alert', 'i16')}<span>ห้อง ${esc(c.room_code)} พบเรื่องที่ต้องปรับปรุง · ${UI.fmtDate(c.at_date)}</span></a>`).join('') : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}
-      ${shown.length ? `<div class="bell-head">ที่ได้รับล่าสุด</div>${shown.map((n) => `<a class="bell-item" href="${/^#\/(sv|sub)\//.test(n.url || '') ? esc(n.url) : '#/'}">${icon('bell', 'i16')}<span>${esc(n.title)} · ${esc(n.body || '')}<span class="muted small"> · ${UI.fmtDate(n.at, true)}</span></span></a>`).join('')}` : ''}`;
+      ${shown.length ? `<div class="bell-head">ที่ได้รับล่าสุด</div>${shown.map((n) => `<a class="bell-item" href="${NOTICE_URL.test(n.url || '') ? esc(n.url) : '#/'}">${icon('bell', 'i16')}<span>${esc(n.title)} · ${esc(n.body || '')}<span class="muted small"> · ${UI.fmtDate(n.at, true)}</span></span></a>`).join('')}` : ''}`;
     UI.refreshIcons();
   }
   function setPage(title, html) {
@@ -184,6 +184,8 @@
     document.querySelector('.shell').classList.remove('nav-open');
     const on = $('#content .tabs a.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });   // phones: the chosen tab stays in sight
   }
+  // bell notice links we open as they are (pages of this site); anything else goes home
+  const NOTICE_URL = /^#\/(sv|sub|lp|news|cal|tt|ol|admins|academic)([\/?]|$)/;
   const lock = (title, text) => setPage(title, `<div class="card"><div class="card-body">${UI.empty(text, 'lock')}</div></div>`);
 
   // THK-Academic's own admins (DB: acad_admin_list / acad_admin_set); Student Life admins are NOT admins here unless ticked
@@ -192,7 +194,11 @@
     if (q.get('tab') === 'history') return setPage('ผู้ดูแลเว็บ', `${hb(true)}<div style="margin-top:12px">${CL.html('admins')}</div>`);
     setPage('ผู้ดูแลเว็บ', `<div class="card"><div class="card-body">กำลังโหลด…</div></div>`);
     let list;
-    try { list = await Store.rpc('acad_admin_list'); } catch (e) { return UI.toast(e.message, 'error'); }
+    try { list = await Store.rpc('acad_admin_list'); } catch (e) {
+      setPage('ผู้ดูแลเว็บ', `${hb(false)}<div class="card" style="margin-top:12px"><div class="card-body">${UI.empty('โหลดรายชื่อไม่สำเร็จ: ' + (e.message || ''), 'triangle-alert')}<div style="text-align:center;margin-top:12px"><button type="button" class="btn primary" id="aretry">${icon('refresh-cw', 'i16')} ลองอีกครั้ง</button></div></div></div>`);
+      $('#aretry').addEventListener('click', () => admins(q));
+      return;
+    }
     const me = Store.profile.id;
     setPage('ผู้ดูแลเว็บ', `${hb(false)}<div class="card" style="margin-top:12px"><div class="card-body"><div class="notice info">${icon('info', 'i16')}<div>ผู้ดูแล TK-Academic ตั้งค่านิเทศ แก้แบบนิเทศ / ห้อง ให้สิทธิ์ผู้บริหาร (นิเทศ) ยกเลิกใบนิเทศ และจับคู่ชื่อครูในตารางสอนได้ · แยกจากผู้ดูแล Student Life (ผู้ดูแล Student Life ไม่ได้เป็นผู้ดูแลที่นี่ ถ้าไม่ได้ติ๊กให้)</div></div>
       <div class="toolbar"><div class="field grow"><label>ค้นหา</label><input class="input" id="af" placeholder="ชื่อ / อีเมล"></div>

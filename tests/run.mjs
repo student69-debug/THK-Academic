@@ -301,4 +301,16 @@ t('files in Google Drive: sv-photos / lesson-plans open through acad-drive (fall
   assert.deepEqual(JSON.parse(JSON.stringify(await c.AcadStudent.shortcuts(fakeSb([], [])))), []);
   n++; console.log('ok', 'student module: standalone, acs- only, empty when nothing, escaped, slider 5, shortcuts');
 }
+// bell / news / admins fixes (15 Dec 2026, from the AI team review)
+t('bell notice links open news / lesson plans; news checks the audience before uploading; admins page leaves "กำลังโหลด…" on error', () => {
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), news = fs.readFileSync(new URL('../js/news.js', import.meta.url), 'utf8');
+  const m = /const NOTICE_URL = (\/.+\/);/.exec(app); assert.ok(m, 'NOTICE_URL');
+  const re = eval(m[1]);
+  for (const u of ['#/news?id=1', '#/lp?tab=check', '#/lp', '#/sv/abc', '#/sub/mine', '#/cal', '#/academic']) assert.ok(re.test(u), u);
+  for (const u of ['javascript:alert(1)', 'https://x.y', '#/newsx', '#/']) assert.ok(!re.test(u), u);
+  assert.ok(app.includes('NOTICE_URL.test(n.url'), 'bell uses it');
+  const save = news.slice(news.indexOf('onSubmit: async (v, form)'));
+  assert.ok(save.indexOf('เลือกผู้เห็นประกาศอย่างน้อย') < save.indexOf('.upload('), 'audience check before upload');
+  assert.ok(/acad_admin_list'\); \} catch \(e\) \{\s*setPage/.test(app) && app.includes('aretry'), 'admins error page');
+});
 console.log(`${n} pass`);
