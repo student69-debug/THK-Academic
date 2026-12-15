@@ -123,7 +123,7 @@
     if (id) { const el = document.getElementById('nw-' + id); if (el) { el.classList.add('hl'); el.scrollIntoView({ block: 'start' }); } }
   }
   function newsDialog(n) {
-    const id = n ? n.id : crypto.randomUUID(), keep = n ? [...(n.files || [])] : [];
+    const id = n ? n.id : crypto.randomUUID(), keep = n ? [...(n.files || [])] : [], before = keep.map((f) => f.path);
     const keptHtml = () => keep.map((f, i) => `<span class="chip">${icon(f.type === 'pdf' ? 'file-text' : 'image', 'i16')}${esc(f.name)}<button type="button" class="icon-btn" data-nw-rm="${i}" aria-label="เอาไฟล์ ${esc(f.name)} ออก">${icon('x', 'i16')}</button></span>`).join(' ');
     const d = UI.dialog({ title: n ? 'แก้ไขข่าว' : 'ลงข่าวสารและประกาศ', submitLabel: n ? 'บันทึก' : 'ลงข่าว',
       body: `<div class="field"><label>หัวข้อ</label><input class="input" name="title" required maxlength="150" value="${esc(n ? n.title : '')}"></div>
@@ -135,7 +135,7 @@
         ${n ? '' : '<label class="nw-check"><input type="checkbox" name="notify" checked> ส่งแจ้งเตือนถึงทุกคนที่เลือก (ครู / นักเรียนระดับที่เลือก)</label>'}
         <div class="field" style="margin-top:10px"><label>แนบรูป (JPG / PNG) หรือ PDF ได้ไม่เกิน 5 ไฟล์ · PDF ไม่เกิน 10 MB</label>
           <input class="input" type="file" name="files" multiple accept="image/*,application/pdf"><div id="nw-kept" style="margin-top:6px">${keptHtml()}</div>
-          <div class="muted small">ไฟล์แนบเก็บใน Google Drive ของโรงเรียน ครูทุกคนในระบบเปิดดูได้</div></div>`,
+          <div class="muted small">ไฟล์แนบเก็บใน Google Drive ของโรงเรียน เปิดดูได้เฉพาะคนที่เห็นประกาศนี้</div></div>`,
       onSubmit: async (v, form) => {
         const picked = [...form.querySelector('[name=files]').files];
         if (keep.length + picked.length > 5) { UI.toast('แนบได้ไม่เกิน 5 ไฟล์'); return false; }
@@ -154,9 +154,15 @@
         }
         await Store.rpc('acad_news_save', { p: { id, title: v.title, body: v.body || '', pinned: !!v.pinned, notify: !!v.notify, aud_staff: !!v.aud_staff, aud_grades: grades, files: keep.concat(added).map((f) => ({ path: f.path, name: f.name })) } });
         } catch (e) {   // nothing saved: take back the files this try uploaded (they count against the 60-a-day cap)
-          if (added.length) await Store.sb.storage.from(BUCKET).remove(added.map((f) => f.path)).catch(() => {});
+          if (added.length) {
+            const { error: rmErr } = await Store.sb.storage.from(BUCKET).remove(added.map((f) => f.path)).catch((x) => ({ error: x }));
+            if (rmErr) console.warn('acad-news: uploaded files not removed', rmErr.message);
+          }
           throw e;
         }
+        // files taken off the news: drop the bucket copy if one is still there (the Drive copy stays as the archive)
+        const gone = before.filter((p) => !keep.some((f) => f.path === p));
+        if (gone.length) Store.sb.storage.from(BUCKET).remove(gone).then(({ error: rmErr }) => { if (rmErr) console.warn('acad-news: old files not removed', rmErr.message); });
         added.forEach((f) => Store.driveSync(f.path, BUCKET));
         App.render();
       } });

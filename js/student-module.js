@@ -145,12 +145,13 @@
       if (ov !== [...document.querySelectorAll('.acs-ov')].pop()) return;   // only the top overlay answers
       if (e.key === 'Escape') return close();
       if (e.key !== 'Tab') return;   // keep Tab inside the overlay
-      const f = [...ov.querySelectorAll('button,a[href],[tabindex]:not([tabindex="-1"])')].filter((x) => !x.disabled && x.offsetParent !== null);
+      const f = [...ov.querySelectorAll('button,a[href],[tabindex]:not([tabindex="-1"])')].filter((x) => !x.disabled && x.getClientRects().length);   // fixed elements (the ✕) have no offsetParent
       if (!f.length) return;
       const first = f[0], last = f[f.length - 1], inside = ov.contains(document.activeElement);
       if (e.shiftKey && (document.activeElement === first || !inside)) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && (document.activeElement === last || !inside)) { e.preventDefault(); first.focus(); }
     };
+    ov.__acsClose = close;
     ov.querySelector('.acs-close').addEventListener('click', close);
     document.addEventListener('keydown', key);
     document.body.appendChild(ov);
@@ -162,6 +163,7 @@
     fileUrl(sb, path).then((u) => { ov.querySelector('img').src = u; }).catch(() => close());
   }
   function read(sb, n) {
+    document.querySelectorAll('.acs-ov').forEach((o) => o.__acsClose && o.__acsClose());   // another news from a notification replaces the open one
     const ps = pics(n), fs = pdfs(n);
     const { ov } = overlay('acs-reader', n.title || 'ข่าวสารและประกาศ', `<div class="acs acs-rd">
       <span class="acs-pill">${n.pinned ? IC.pin + 'ประกาศสำคัญ' : IC.news + 'ข่าวสารและประกาศ'} · ฝ่ายวิชาการ</span>

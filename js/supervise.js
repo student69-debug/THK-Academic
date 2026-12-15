@@ -75,10 +75,12 @@
   }
 
   /* ---------- form ---------- */
+  let formUrls = [];   // blob previews of the open form / fix dialog, freed when the next one opens
   function form() {
     const S = Store, st = S.settings;
     if (!st) return App.setPage('นิเทศบรรยากาศห้องเรียน', `<div class="card"><div class="card-body">${UI.empty('ผู้ดูแลยังไม่ได้ตั้งค่าแบบนิเทศ', 'settings')}</div></div>`);
     const id = crypto.randomUUID(), F = st.form, picks = {}, adv = new Set();
+    formUrls.forEach((u) => URL.revokeObjectURL(u)); formUrls = [];   // previews of a form left without saving
     let photos = [];
     const t = today(), now = new Date(Date.now() + 7 * 36e5).toISOString().slice(11, 16), pos = S.ls.get('sv-pos') || '';
     const open = t >= st.open_from && t <= st.open_to;
@@ -146,7 +148,7 @@
       const files = [...e.target.files]; e.target.value = '';
       if (photos.length + files.length > 6) UI.toast('แนบรูปได้ไม่เกิน 6 รูป', 'error');
       for (const file of files.slice(0, 6 - photos.length)) {
-        try { const blob = await UI.shrinkImage(file, 1280, 0.82); photos.push({ blob, url: URL.createObjectURL(blob) }); } catch (err) { UI.toast('อ่านรูปไม่ได้', 'error'); }
+        try { const blob = await UI.shrinkImage(file, 1280, 0.82); const url = URL.createObjectURL(blob); formUrls.push(url); photos.push({ blob, url }); } catch (err) { UI.toast('อ่านรูปไม่ได้', 'error'); }
       }
       drawPh();
     });
@@ -234,6 +236,7 @@
         return;
       }
       if (a === 'fix') {
+        formUrls.forEach((u) => URL.revokeObjectURL(u)); formUrls = [];
         let blobs = [];
         const d = UI.dialog({ title: 'แก้ไขแล้ว · ห้อง ' + c.room_code, submitLabel: 'บันทึกว่าแก้ไขแล้ว',
           body: `<div class="field"><label>แก้ไขอะไรไปแล้ว <span class="req">*</span></label><textarea class="input" name="note" rows="3" maxlength="1000" required minlength="3" placeholder="เช่น เปลี่ยนหลอดไฟ 2 หลอดแล้ว"></textarea></div>
@@ -252,7 +255,7 @@
           e.target.value = '';
           const ph = d.form.querySelector('#fx-ph');
           ph.querySelectorAll('img').forEach((im) => URL.revokeObjectURL(im.src));   // free the previous previews
-          ph.innerHTML = blobs.map((b) => `<img src="${URL.createObjectURL(b)}" alt="">`).join('');
+          ph.innerHTML = blobs.map((b) => { const u = URL.createObjectURL(b); formUrls.push(u); return `<img src="${u}" alt="">`; }).join('');
         });
         UI.refreshIcons();
       }

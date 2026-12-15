@@ -312,8 +312,14 @@ t('bell notice links open news / lesson plans; news checks the audience before u
   const save = news.slice(news.indexOf('onSubmit: async (v, form)'));
   const iAud = save.indexOf('เลือกผู้เห็นประกาศอย่างน้อย'), iUp = save.indexOf('.upload(');
   assert.ok(iAud >= 0 && iUp >= 0 && iAud < iUp, 'audience check before upload');
-  assert.ok(/catch \(e\) \{[^}]*remove\(added\.map/.test(save), 'failed save takes back uploaded files');
-  assert.ok(/addEventListener\('hashchange'[^\n]*AcadStudent\.render\(me, \{ sb, newsId: id \}\)/.test(app), 'student page opens news from a notification while open');
+  assert.ok(/catch \(e\) \{[\s\S]{0,400}?remove\(added\.map/.test(save), 'failed save takes back uploaded files');
+  const sm0 = fs.readFileSync(new URL('../js/student-module.js', import.meta.url), 'utf8');
+  assert.ok(sm0.includes('getClientRects().length') && /function read\(sb, n\) \{\s*document\.querySelectorAll\('\.acs-ov'\)/.test(sm0), 'Tab sees the fixed ✕; a new news closes the open overlays');
+  const push = fs.readFileSync(new URL('../js/push.js', import.meta.url), 'utf8');
+  assert.ok(push.includes("new HashChangeEvent('hashchange')"), 'same link tapped again still routes');
+  assert.ok(/const has = okUrl\(/.test(fs.readFileSync(new URL('../js/online.js', import.meta.url), 'utf8')), 'only valid LINE links become links');
+  assert.ok(/const gone = before\.filter/.test(save) && /rmErr/.test(save), 'removed files cleaned, remove errors checked');
+  assert.ok(/addEventListener\('hashchange'[^\n]*AcadStudent\.render\(box, \{ sb, newsId: id \}\)/.test(app), 'student page opens news from a notification while open');
   assert.ok(/acad_admin_list'\); \} catch \(e\) \{\s*setPage/.test(app) && app.includes('aretry'), 'admins error page');
   // minor items: no double escape in error cards (UI.empty escapes), old blob links freed, Tab kept in the reader, older news fetched by id
   for (const f of ['news.js', 'online.js', 'changelog.js']) assert.ok(!/UI\.empty\([^)]*esc\(/.test(fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8')), f + ' double escape');

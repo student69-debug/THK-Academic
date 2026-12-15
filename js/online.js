@@ -23,7 +23,7 @@
     return (x.adv || []).join(' ').includes(s);
   }
   function card(x) {
-    const has = !!x.url, mine = Store.myHomes.includes(key(x));
+    const has = okUrl(x.url || ''), mine = Store.myHomes.includes(key(x));
     return `<div class="ol-card${has ? '' : ' off'}" data-k="${esc(key(x))}">
       <div class="ol-top"><b>ม.${esc(key(x))}</b>${mine ? '<span class="badge b-info">ห้องของฉัน</span>' : ''}${has ? '' : '<span class="badge b-neutral">รออัปเดต</span>'}</div>
       <div class="ol-adv muted small">${(x.adv || []).length ? esc(x.adv.join(' · ')) : 'ยังไม่มีครูที่ปรึกษาในระบบ'}</div>

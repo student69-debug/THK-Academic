@@ -358,7 +358,8 @@
     if (!r.shown) me.innerHTML = UI.empty('ยังไม่มีข่าวสารหรือกลุ่ม LINE ห้องเรียนสำหรับบัญชีนี้', 'school');
     UI.refreshIcons();
     // a news notification tapped while this page is open only changes the hash: open that news now
-    if (!studentScreen.hooked) { studentScreen.hooked = true; window.addEventListener('hashchange', () => { const id = newsId(); if (id && me.isConnected) AcadStudent.render(me, { sb, newsId: id }); }); }
+    studentScreen.me = me;
+    if (!studentScreen.hooked) { studentScreen.hooked = true; window.addEventListener('hashchange', () => { const id = newsId(), box = studentScreen.me; if (id && box && box.isConnected) AcadStudent.render(box, { sb, newsId: id }); }); }
   }
   async function boot() {
     try {
@@ -410,7 +411,7 @@
       } });
     UI.hydratePhotos(d.form);
     const pic = d.form.querySelector('[name=pic]'), prev = d.form.querySelector('.my-photo .avatar');
-    pic.addEventListener('change', () => { const f = pic.files[0]; if (!f) return; let im = prev.querySelector('img'); if (!im) { im = document.createElement('img'); im.className = 'staff-pic'; prev.appendChild(im); } im.src = URL.createObjectURL(f); });
+    pic.addEventListener('change', () => { const f = pic.files[0]; if (!f) return; let im = prev.querySelector('img'); if (!im) { im = document.createElement('img'); im.className = 'staff-pic'; prev.appendChild(im); } if (/^blob:/.test(im.src)) URL.revokeObjectURL(im.src); im.src = URL.createObjectURL(f); });
     d.form.querySelector('[data-my-photo-remove]').addEventListener('click', async () => {
       if (!(await UI.confirm('รูปของคุณจะหายจากระบบ ทั้ง TK-Academic และ Student Life (กลับไปใช้ตัวอักษรแรกของชื่อ)', { title: 'ลบรูปโปรไฟล์?', tone: 'danger', ok: 'ลบรูป' }))) return;
       const { error } = await st.remove([path]);

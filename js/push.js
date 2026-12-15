@@ -19,7 +19,7 @@
     if (!listening && 'serviceWorker' in navigator) {
       listening = true;
       // a tapped notification asks an open tab to go to its page
-      navigator.serviceWorker.addEventListener('message', (e) => { const go = e.data && e.data.go; if (typeof go === 'string' && /^#\//.test(go)) location.hash = go; });
+      navigator.serviceWorker.addEventListener('message', (e) => { const go = e.data && e.data.go; if (typeof go !== 'string' || !/^#\//.test(go)) return; if (location.hash === go) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = go; });
     }
     return reg;
   }
