@@ -12,7 +12,7 @@
     removeItem(k) { try { localStorage.removeItem(k); } catch (e) { /* */ } try { sessionStorage.removeItem(k); } catch (e) { /* */ } },
   };
   const sb = window.supabase.createClient(SA_CONFIG.supabaseUrl, SA_CONFIG.supabaseKey, { auth: { storage: authStorage } });
-  const urlCache = new Map(), ACAD_BUCKETS = ['sv-photos', 'lesson-plans', 'acad-news'];
+  const urlCache = new Map(), fileWait = new Map(), ACAD_BUCKETS = ['sv-photos', 'lesson-plans', 'acad-news'];
   const LIGHT = 'id,room_code,homes,at_date,at_time,status,by_user,by_name,photos,term,created_at';
 
   const Store = window.Store = {
@@ -26,9 +26,14 @@
     // signed links for <img data-pic="sv-photos:path">, reused 50 minutes
     forgetUrl(bucket, path) { urlCache.delete(bucket + ':' + path); },
     // THK-Academic files live in Google Drive (12 Dec 2026): edge function acad-drive checks the right and returns the bytes
-    async acadFile(bucket, path) {
+    acadFile(bucket, path) {
       const k = bucket + ':' + path, c = urlCache.get(k);
-      if (c && c.t > Date.now()) return c.u;
+      if (c && c.t > Date.now()) return Promise.resolve(c.u);
+      // one download per file at a time: a second ask while it is coming shares it
+      if (!fileWait.has(k)) fileWait.set(k, this.acadFetch(bucket, path, k, c).finally(() => fileWait.delete(k)));
+      return fileWait.get(k);
+    },
+    async acadFetch(bucket, path, k, c) {
       const { data: { session } } = await sb.auth.getSession();
       const res = await fetch(SA_CONFIG.supabaseUrl + '/functions/v1/acad-drive', { method: 'POST',
         headers: { 'Content-Type': 'application/json', apikey: SA_CONFIG.supabaseKey, Authorization: 'Bearer ' + (session ? session.access_token : '') },

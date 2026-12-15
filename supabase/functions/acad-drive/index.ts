@@ -57,16 +57,18 @@ Deno.serve(async (req: Request) => {
     return reply(r.ok ? 200 : r.status, r);
   }
   if (action === "get") {
+    // type from the name, never from what was stored: only PDFs and JPEGs live in these buckets; nosniff stops guessing
+    const fileHeaders = { ...cors, "Content-Type": /\.pdf$/i.test(path) ? "application/pdf" : "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=3000" };
     const { data: found } = await admin.rpc("acad_drive_find", { p_bucket: bucket, p_path: path });
     const f = Array.isArray(found) ? found[0] : null;
     if (f?.file_id && cfg?.script_url) {
       const out = await script(cfg, { action: "get", id: f.file_id });
-      if (out.ok && out.data) return new Response(decodeBase64(out.data), { headers: { ...cors, "Content-Type": out.mime || f.mime || "application/octet-stream", "Cache-Control": "private, max-age=3000" } });
+      if (out.ok && out.data) return new Response(decodeBase64(out.data), { headers: fileHeaders });
       return reply(502, { error: "drive" });
     }
     const { data: file } = await admin.storage.from(bucket).download(path);
     if (!file) return reply(404, { error: "not_found" });
-    return new Response(file, { headers: { ...cors, "Content-Type": file.type || "application/octet-stream", "Cache-Control": "private, max-age=3000" } });
+    return new Response(file, { headers: fileHeaders });
   }
   return reply(400, { error: "bad_request" });
 });

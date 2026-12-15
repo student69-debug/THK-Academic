@@ -34,10 +34,15 @@
   const okUrl = (u) => /^https:\/\/line\.me\/[A-Za-z0-9/_.~?=&%+-]+$/.test(u || '');   // only LINE links become buttons (the DB checks the same)
 
   /* ---------- files: news attachments live in Google Drive, read through the edge function acad-drive (same right check as RLS) ---------- */
-  const urls = new Map();   // path → blob / signed URL, kept 50 minutes
-  async function fileUrl(sb, path) {
+  const urls = new Map(), waits = new Map();   // path → blob / signed URL, kept 50 minutes; downloads under way
+  function fileUrl(sb, path) {
     const c = urls.get(path);
-    if (c && c.t > Date.now()) return c.u;
+    if (c && c.t > Date.now()) return Promise.resolve(c.u);
+    // one download per file at a time: the slider and the reader asking together share it
+    if (!waits.has(path)) waits.set(path, fetchUrl(sb, path, c).finally(() => waits.delete(path)));
+    return waits.get(path);
+  }
+  async function fetchUrl(sb, path, c) {
     let u = null;
     try {
       const { data: { session } } = await sb.auth.getSession();
@@ -119,15 +124,18 @@
       all.forEach((el, k) => { el.classList.toggle('acs-on', k === i); el.setAttribute('aria-label', `${k + 1} จาก ${all.length}`); el.inert = k !== i; });
       all[i].querySelectorAll('img[data-acs-lazy]').forEach((im) => { const p = im.dataset.acsLazy; im.removeAttribute('data-acs-lazy');
         fileUrl(sb, p).then((u) => { im.src = u; }, () => im.closest('.acs-sbg').remove()); });
-      dots.innerHTML = all.map((_, k) => `<button type="button" class="acs-dot${k === i ? ' acs-on' : ''}" aria-label="ข่าวที่ ${k + 1}"${k === i ? ' aria-current="true"' : ''}></button>`).join('');
+      // toggle the existing dots (re-drawing them would drop the keyboard focus)
+      [...dots.children].forEach((d, k) => { d.classList.toggle('acs-on', k === i); if (k === i) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current'); });
     };
+    dots.innerHTML = all.map((_, k) => `<button type="button" class="acs-dot" aria-label="ข่าวที่ ${k + 1}"></button>`).join('');
     dots.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show([...dots.children].indexOf(b)); });
     root.querySelector('.acs-next').addEventListener('click', () => show(i + 1));
     ['mouseenter', 'focusin'].forEach((ev) => root.addEventListener(ev, () => { hold = true; }));
     ['mouseleave', 'focusout'].forEach((ev) => root.addEventListener(ev, () => { hold = false; }));
     let x0 = null;
     root.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; hold = true; }, { passive: true });
-    root.addEventListener('touchend', (e) => { const dx = e.changedTouches[0].clientX - (x0 == null ? 0 : x0); if (Math.abs(dx) > 40) show(i + (dx < 0 ? 1 : -1)); x0 = null; }, { passive: true });
+    root.addEventListener('touchcancel', () => { x0 = null; hold = false; }, { passive: true });
+    root.addEventListener('touchend', (e) => { const dx = e.changedTouches[0].clientX - (x0 == null ? 0 : x0); if (Math.abs(dx) > 40) show(i + (dx < 0 ? 1 : -1)); x0 = null; hold = false; }, { passive: true });
     show(0);
     root.__acsShow = (id) => { const k = all.findIndex((el) => el.id === 'acs-n-' + id); if (k >= 0) show(k); };
     if (all.length < 2 || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;

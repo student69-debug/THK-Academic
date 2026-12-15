@@ -68,7 +68,9 @@
       const all = slides(); if (!all.length) return;
       i = (n + all.length) % all.length;
       all.forEach((el, k) => { el.classList.toggle('on', k === i); el.setAttribute('aria-label', `${k + 1} จาก ${all.length}`); el.inert = k !== i; });
-      dots.innerHTML = all.map((_, k) => `<button type="button" class="${k === i ? 'on' : ''}" aria-label="สไลด์ ${k + 1}"${k === i ? ' aria-current="true"' : ''}></button>`).join('');
+      // redraw the dots only when the number of slides changed (a redraw would drop the keyboard focus)
+      if (dots.children.length !== all.length) dots.innerHTML = all.map((_, k) => `<button type="button" aria-label="สไลด์ ${k + 1}"></button>`).join('');
+      [...dots.children].forEach((d, k) => { d.classList.toggle('on', k === i); if (k === i) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current'); });
     };
     root.hsShow = () => show(i);
     dots.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show([...dots.children].indexOf(b)); });
@@ -77,7 +79,8 @@
     ['mouseleave', 'focusout'].forEach((ev) => root.addEventListener(ev, () => { hold = false; }));
     let x0 = null;
     root.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; hold = true; }, { passive: true });
-    root.addEventListener('touchend', (e) => { const dx = e.changedTouches[0].clientX - (x0 ?? 0); if (Math.abs(dx) > 40) show(i + (dx < 0 ? 1 : -1)); x0 = null; }, { passive: true });
+    root.addEventListener('touchend', (e) => { const dx = e.changedTouches[0].clientX - (x0 ?? 0); if (Math.abs(dx) > 40) show(i + (dx < 0 ? 1 : -1)); x0 = null; hold = false; }, { passive: true });
+    root.addEventListener('touchcancel', () => { x0 = null; hold = false; }, { passive: true });
     show(0);
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const t = setInterval(() => { if (!root.isConnected) return clearInterval(t); if (!hold && !document.hidden) show(i + 1); }, 7000);

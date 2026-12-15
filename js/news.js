@@ -71,7 +71,7 @@
       ${full || (n.body || '').length <= 280 ? '' : `<a class="small" href="#/news?id=${esc(n.id)}">อ่านต่อ</a>`}
       ${imgs.length ? `<div class="nw-imgs">${imgs.map((f) => `<button type="button" class="nw-img" data-nw-pic="${esc(f.path)}" aria-label="ดูรูป ${esc(f.name)}">${UI.picImg(BUCKET, f.path, `alt="${esc(f.name)}" loading="lazy"`)}</button>`).join('')}</div>` : ''}
       ${pdfs.length ? `<div class="nw-files">${pdfs.map((f) => `<a class="btn secondary sm" data-nw-f="${esc(f.path)}" href="#">${icon('file-text', 'i16')}${esc(f.name)}</a>`).join('')}</div>` : ''}
-      ${!full && canPost() ? `<div class="nw-acts"><button type="button" class="btn ghost sm" data-nw-edit="${esc(n.id)}">${icon('pencil', 'i16')}แก้ไข</button>
+      ${canPost() ? `<div class="nw-acts"><button type="button" class="btn ghost sm" data-nw-edit="${esc(n.id)}">${icon('pencil', 'i16')}แก้ไข</button>
         <button type="button" class="btn ghost sm" data-nw-del="${esc(n.id)}">${icon('trash-2', 'i16')}ลบ</button></div>` : ''}
     </div></article>`;
   }
@@ -106,6 +106,11 @@
     try { await loadEditors(); newsList = await loadNews(); }
     catch (e) { return newsOut('list', `<div class="card"><div class="card-body">${missing(e) ? NOT_READY_() : UI.empty('โหลดไม่สำเร็จ: ' + (e.message || ''), 'triangle-alert')}</div></div>`); }
     const id = q.get('id'), s = (q.get('q') || '').trim();
+    if (id && /^[0-9a-f-]{36}$/.test(id) && !newsList.some((n) => n.id === id)) {
+      // older than the newest 200: fetch that one news through RLS (not visible = nothing)
+      const { data } = await Store.sb.from('acad_news').select('*').eq('id', id).maybeSingle();
+      if (data) newsList = [data].concat(newsList);
+    }
     const list = newsList.filter((n) => !s || (n.title + ' ' + (n.body || '')).includes(s));
     newsOut('list', `<div class="toolbar nw-bar"><input class="input" type="search" id="nw-q" placeholder="ค้นหาข่าว" value="${esc(s)}" aria-label="ค้นหาข่าว">
         ${canPost() ? `<button type="button" class="btn primary" id="nw-new">${icon('megaphone')}ลงข่าว</button>` : ''}</div>

@@ -132,29 +132,43 @@
       const files = [...add.files]; add.value = '';
       const errs = fileErrors(files, p ? p.files.length : 0);
       if (errs.length) return UI.toast(errs.join(' · '), 'error');
-      UI.toast('กำลังอัปโหลด…');
+      add.disabled = true; UI.toast('กำลังอัปโหลด…');
+      const up = [];
       try {
         const row = p || await Store.rpc('lp_save', { p: { kind: k } });
-        const list = (row.files || []).slice();
         for (const f of files) {
           const path = `${row.id}/${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.pdf`;
           const { error: ue } = await Store.sb.storage.from(BUCKET).upload(path, f, { contentType: 'application/pdf', upsert: false });
           if (ue) throw new Error('อัปโหลด ' + f.name + ' ไม่สำเร็จ: ' + ue.message);
-          list.push({ path, name: f.name.slice(0, 200), size: f.size });
+          up.push({ path, name: f.name.slice(0, 200), size: f.size });
         }
-        await Store.rpc('lp_save', { p: { kind: k, files: list } });
-        list.slice(-files.length).forEach((f) => Store.driveSync(f.path, BUCKET));
+        // add = appended to the list the database has now (another tab's files are kept)
+        const saved = await Store.rpc('lp_save', { p: { kind: k, add: up } });
+        const has = (r, x) => (r.files || []).some((y) => y.path === x.path);
+        // shortcut: database before migration lp_files_add_remove ignores 'add' -> send the fresh list once; drop after it is installed
+        if (!up.every((x) => has(saved, x))) await Store.rpc('lp_save', { p: { kind: k, files: (saved.files || []).concat(up.filter((x) => !has(saved, x))) } });
+        up.forEach((f) => Store.driveSync(f.path, BUCKET));
         UI.toast('เพิ่มไฟล์แล้ว', 'success'); mine();
-      } catch (e) { UI.toast(e.message, 'error'); }
+      } catch (e) {
+        if (up.length) {
+          const { data, error } = await Store.sb.storage.from(BUCKET).remove(up.map((f) => f.path));
+          if (error || (data || []).length < up.length) console.warn('lesson plan: uploaded files left in the bucket', error || data);
+        }
+        UI.toast(e.message, 'error');
+      } finally { add.disabled = false; }
     });
     el.querySelector('.lp-flist').addEventListener('click', async (e) => {
       const b = e.target.closest('[data-del]'); if (!b) return;
-      const f = p.files.find((x) => x.path === b.dataset.del);
+      const f = p.files.find((x) => x.path === b.dataset.del); if (!f) return;
       if (!(await UI.confirm(`ลบไฟล์ ${f.name}?`, { title: 'ลบไฟล์', tone: 'danger', ok: 'ลบไฟล์' }))) return;
       try {
-        await Store.rpc('lp_save', { p: { kind: k, files: p.files.filter((x) => x.path !== f.path) } });
-        await Store.sb.storage.from(BUCKET).remove([f.path]);
-        UI.toast('ลบไฟล์แล้ว', 'success'); mine();
+        const saved = await Store.rpc('lp_save', { p: { kind: k, remove: [f.path] } });
+        if ((saved.files || []).some((y) => y.path === f.path)) await Store.rpc('lp_save', { p: { kind: k, files: saved.files.filter((y) => y.path !== f.path) } });
+        const { error } = await Store.sb.storage.from(BUCKET).remove([f.path]);
+        // the file is off the plan either way; a copy already moved to Drive has no bucket row (data = [])
+        if (error) { console.warn('lesson plan: remove', error); UI.toast('เอาไฟล์ออกจากแผนแล้ว แต่ลบสำเนาในที่เก็บไม่สำเร็จ', 'info'); }
+        else UI.toast('ลบไฟล์แล้ว', 'success');
+        mine();
       } catch (err) { UI.toast(err.message, 'error'); }
     });
     el.querySelector('.lp-save-note').addEventListener('click', async () => {

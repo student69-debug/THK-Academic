@@ -334,4 +334,25 @@ t('bell notice links open news / lesson plans; news checks the audience before u
   assert.ok(app.includes('URL.revokeObjectURL') && sm.includes('URL.revokeObjectURL') && sv.includes('URL.revokeObjectURL'), 'blob links freed');
   assert.ok(sm.includes("e.key !== 'Tab'") && sm.includes(".eq('id', String(opts.newsId))"), 'reader Tab trap + older news');
 });
+t('fourth team review: lesson-plan files one change at a time, news links, slider focus / touch, one download per file', () => {
+  const lp = fs.readFileSync(new URL('../js/lessonplan.js', import.meta.url), 'utf8');
+  assert.ok(lp.includes("p: { kind: k, add: up }") && lp.includes("p: { kind: k, remove: [f.path] }"), 'add / remove one change, never the old full list');
+  assert.ok(!/files: list \}/.test(lp), 'old whole-list save gone');
+  assert.ok(/add\.disabled = true[\s\S]*finally \{ add\.disabled = false; \}/.test(lp), 'file picker locked while uploading');
+  assert.ok(/catch \(e\) \{\s*if \(up\.length\)[\s\S]{0,200}remove\(up\.map/.test(lp), 'uploaded files removed when the save fails');
+  assert.ok(/const \{ error \} = await Store\.sb\.storage\.from\(BUCKET\)\.remove\(\[f\.path\]\);\s*\/\/[^\n]*\n\s*if \(error\)/.test(lp), 'remove error checked before saying done');
+  const sql = fs.readFileSync(new URL('../db/migrations/20261215040000_lp_files_add_remove.sql', import.meta.url), 'utf8');
+  assert.ok(sql.includes("for update") && sql.includes("p ? 'add'") && sql.includes("p ? 'remove'") && sql.includes('acad_file_owned'), 'DB adds / removes on the locked row, own files only');
+  const nw = fs.readFileSync(new URL('../js/news.js', import.meta.url), 'utf8');
+  assert.ok(!nw.includes('!full && canPost()'), 'news opened from a link keeps edit / delete');
+  assert.ok(/!newsList\.some\(\(n\) => n\.id === id\)\)[\s\S]{0,200}\.eq\('id', id\)\.maybeSingle\(\)/.test(nw), 'news older than 200 fetched by id');
+  const sm = fs.readFileSync(new URL('../js/student-module.js', import.meta.url), 'utf8'), hm = fs.readFileSync(new URL('../js/home.js', import.meta.url), 'utf8');
+  const show = (src) => src.slice(src.indexOf('const show = (n) =>'), src.indexOf('};', src.indexOf('const show = (n) =>')));
+  assert.ok(!show(sm).includes('innerHTML') && /dots\.children\.length !== all\.length\) dots\.innerHTML/.test(show(hm)), 'dots not redrawn on every turn (focus kept)');
+  for (const src of [sm, hm]) assert.ok(/x0 = null; hold = false; \}/.test(src) && src.includes("'touchcancel'"), 'a tap does not stop the slider for good');
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes('fileWait.set(k') && sm.includes('waits.set(path'), 'one download per file at a time');
+  const ed = fs.readFileSync(new URL('../supabase/functions/acad-drive/index.ts', import.meta.url), 'utf8');
+  assert.ok(ed.includes('"X-Content-Type-Options": "nosniff"') && !ed.includes('out.mime || f.mime') && !ed.includes('file.type || "application/octet-stream"'), 'file type from the name + nosniff');
+});
 console.log(`${n} pass`);
