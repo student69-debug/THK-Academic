@@ -3,3 +3,5 @@ private/
 *.xlsx
 *.csv
 !db/rooms-2569-2.csv
+
+/.ai/
