@@ -82,6 +82,9 @@ async function script(cfg: { script_url: string; secret: string }, payload: Reco
 // copy one stored file to Drive, remember its Drive id, then remove the bucket copy; never throws
 async function move(admin: ReturnType<typeof createClient>, cfg: { script_url: string; secret: string } | null, bucket: string, path: string, owner: string | null) {
   if (!cfg?.script_url) return { ok: false, status: 503, error: "not_configured" }; // the file stays in the bucket and still opens
+  // already in Drive (an earlier bucket remove failed): only take the bucket copy away, never upload it twice
+  const { data: done } = await admin.rpc("acad_drive_find", { p_bucket: bucket, p_path: path });
+  if (Array.isArray(done) && done[0]?.file_id) return await dropCopy(admin, bucket, path, null);
   const { data: file } = await admin.storage.from(bucket).download(path);
   if (!file) return { ok: false, status: 404, error: "not_found" };
   const { data: target } = await admin.rpc("drive_sync_target", { p_bucket: bucket, p_path: path });
@@ -97,6 +100,12 @@ async function move(admin: ReturnType<typeof createClient>, cfg: { script_url: s
   const drivePath = [...folders, out.name ?? t.file_name].join(" › ");
   const { error: de } = await admin.rpc("acad_drive_done", { p_bucket: bucket, p_path: path, p_file_id: out.id, p_drive_path: drivePath, p_owner: owner, p_mime: mime, p_size: file.size });
   if (de) return { ok: false, status: 500, error: "record" }; // keep the bucket copy: the site could not find the Drive one
-  await admin.storage.from(bucket).remove([path]);
+  return await dropCopy(admin, bucket, path, drivePath);
+}
+
+// remove the bucket copy of a file that is in Drive; a failed remove is logged and retried by the next sweep (Drive is not touched again)
+async function dropCopy(admin: ReturnType<typeof createClient>, bucket: string, path: string, drivePath: string | null) {
+  const { data, error } = await admin.storage.from(bucket).remove([path]);
+  if (error || !Array.isArray(data) || !data.length) console.error("acad-drive: bucket copy not removed", bucket, path, error?.message ?? "nothing removed");
   return { ok: true, status: 200, drivePath };
 }

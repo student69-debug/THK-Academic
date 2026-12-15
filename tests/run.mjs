@@ -319,6 +319,13 @@ t('bell notice links open news / lesson plans; news checks the audience before u
   assert.ok(push.includes("new HashChangeEvent('hashchange')"), 'same link tapped again still routes');
   assert.ok(/const has = okUrl\(/.test(fs.readFileSync(new URL('../js/online.js', import.meta.url), 'utf8')), 'only valid LINE links become links');
   assert.ok(/const gone = before\.filter/.test(save) && /rmErr/.test(save), 'removed files cleaned, remove errors checked');
+  // logo pictures named inside js (sign-in, print headers) share one stamp and exist, so a new logo is changed everywhere at once
+  const imgStamps = new Set();
+  for (const f of fs.readdirSync(new URL('../js/', import.meta.url))) for (const m of fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8').matchAll(/img\/([\w.-]+)\?v=(\w+)/g)) {
+    assert.ok(fs.existsSync(new URL('../img/' + m[1], import.meta.url)), f + ' img/' + m[1]); imgStamps.add(m[2]); }
+  assert.ok(imgStamps.size === 1, 'one logo stamp in js: ' + [...imgStamps].join(', '));
+  const acss = fs.readFileSync(new URL('../css/academic.css', import.meta.url), 'utf8');
+  assert.ok(/\.hs-dots button\{flex:none;width:44px;height:44px/.test(acss) && /\.sv-ph button\{[^}]*width:44px;height:44px/.test(acss), 'slider dots and photo ✕ are 44 px');
   assert.ok(/addEventListener\('hashchange'[^\n]*AcadStudent\.render\(box, \{ sb, newsId: id \}\)/.test(app), 'student page opens news from a notification while open');
   assert.ok(/acad_admin_list'\); \} catch \(e\) \{\s*setPage/.test(app) && app.includes('aretry'), 'admins error page');
   // minor items: no double escape in error cards (UI.empty escapes), old blob links freed, Tab kept in the reader, older news fetched by id

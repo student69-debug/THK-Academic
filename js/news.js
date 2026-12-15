@@ -155,14 +155,15 @@
         await Store.rpc('acad_news_save', { p: { id, title: v.title, body: v.body || '', pinned: !!v.pinned, notify: !!v.notify, aud_staff: !!v.aud_staff, aud_grades: grades, files: keep.concat(added).map((f) => ({ path: f.path, name: f.name })) } });
         } catch (e) {   // nothing saved: take back the files this try uploaded (they count against the 60-a-day cap)
           if (added.length) {
-            const { error: rmErr } = await Store.sb.storage.from(BUCKET).remove(added.map((f) => f.path)).catch((x) => ({ error: x }));
-            if (rmErr) console.warn('acad-news: uploaded files not removed', rmErr.message);
+            const { data: rm, error: rmErr } = await Store.sb.storage.from(BUCKET).remove(added.map((f) => f.path)).catch((x) => ({ error: x }));
+            if (rmErr || (rm || []).length < added.length) console.warn('acad-news: uploaded files not removed', rmErr ? rmErr.message : `${(rm || []).length} of ${added.length}`);
           }
           throw e;
         }
         // files taken off the news: drop the bucket copy if one is still there (the Drive copy stays as the archive)
         const gone = before.filter((p) => !keep.some((f) => f.path === p));
-        if (gone.length) Store.sb.storage.from(BUCKET).remove(gone).then(({ error: rmErr }) => { if (rmErr) console.warn('acad-news: old files not removed', rmErr.message); });
+        // shortcut: a file another editor uploaded (or one already moved to Drive) is not in the bucket for us = nothing removed, which is fine
+        if (gone.length) Store.sb.storage.from(BUCKET).remove(gone).then(({ data: rm, error: rmErr }) => { if (rmErr) console.warn('acad-news: old files not removed', rmErr.message); else if ((rm || []).length < gone.length) console.info('acad-news: bucket copies removed', `${(rm || []).length} of ${gone.length}`); });
         added.forEach((f) => Store.driveSync(f.path, BUCKET));
         App.render();
       } });
