@@ -48,6 +48,7 @@
     } catch (e) { /* falls back to a signed link below */ }
     if (!u) { const { data } = await sb.storage.from('acad-news').createSignedUrl(path, 3600); u = data && data.signedUrl; }
     if (!u) throw new Error('เปิดไฟล์ไม่สำเร็จ');
+    if (c && /^blob:/.test(c.u)) URL.revokeObjectURL(c.u);   // replaced after 50 min: free the old copy
     urls.set(path, { u, t: Date.now() + 50 * 6e4 });
     return u;
   }
@@ -140,7 +141,16 @@
     ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', label);
     ov.innerHTML = `<button type="button" class="acs-close" aria-label="ปิด">${IC.x}</button>${inner}`;
     const close = () => { ov.remove(); document.removeEventListener('keydown', key); if (back && back.focus) back.focus(); };
-    const key = (e) => { if (e.key === 'Escape' && ov === [...document.querySelectorAll('.acs-ov')].pop()) close(); };
+    const key = (e) => {
+      if (ov !== [...document.querySelectorAll('.acs-ov')].pop()) return;   // only the top overlay answers
+      if (e.key === 'Escape') return close();
+      if (e.key !== 'Tab') return;   // keep Tab inside the overlay
+      const f = [...ov.querySelectorAll('button,a[href],[tabindex]:not([tabindex="-1"])')].filter((x) => !x.disabled && x.offsetParent !== null);
+      if (!f.length) return;
+      const first = f[0], last = f[f.length - 1], inside = ov.contains(document.activeElement);
+      if (e.shiftKey && (document.activeElement === first || !inside)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (document.activeElement === last || !inside)) { e.preventDefault(); first.focus(); }
+    };
     ov.querySelector('.acs-close').addEventListener('click', close);
     document.addEventListener('keydown', key);
     document.body.appendChild(ov);
@@ -196,7 +206,11 @@
     bind(el);
     const hs = el.querySelector('.acs-hs');
     if (hs) carousel(hs, sb);
-    const n = opts.newsId && el.__acsNews.find((x) => String(x.id) === String(opts.newsId));
+    let n = opts.newsId && el.__acsNews.find((x) => String(x.id) === String(opts.newsId));
+    if (opts.newsId && !n) {   // older than the newest 20: ask for that one news (RLS still decides)
+      try { const { data } = await sb.from('acad_news').select('id,at,title,body,pinned,files,by_name').eq('id', String(opts.newsId)).maybeSingle(); n = data || null; } catch (e) { n = null; }
+      if (el.__acsSeq !== seq) return { shown: html.length };
+    }
     if (n) { if (hs && hs.__acsShow) hs.__acsShow(n.id); read(sb, n); }   // from a notification: open that news
     return { shown: html.length };
   }

@@ -18,7 +18,7 @@
 .acs-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 14px;border-radius:10px;border:1px solid transparent;
   font:inherit;font-size:.92rem;font-weight:500;line-height:1.2;text-decoration:none;cursor:pointer;max-width:100%;text-align:center}
 .acs-btn span{overflow-wrap:anywhere}
-.acs-btn:focus-visible,.acs-pic:focus-visible,.acs-close:focus-visible{outline:2px solid var(--acs-blue);outline-offset:2px}
+.acs-btn:focus-visible,.acs-pic:focus-visible,.acs-close:focus-visible{outline:2px solid var(--acs-blue,#2c5a86);outline-offset:2px}
 .acs-green{background:var(--acs-green);color:#fff}
 .acs-green:hover{filter:brightness(.95)}
 .acs-ghost{background:var(--acs-bg);border-color:var(--acs-line);color:var(--acs-ink)}

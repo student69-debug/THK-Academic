@@ -5,6 +5,7 @@
   const { esc, icon, fmtDate } = UI;
   const LOG = {
     home: [
+      ['2026-12-15', 'ข้อความโหลดไม่สำเร็จแสดงตัวอักษรถูกต้อง · หน้านักเรียนเปิดข่าวเก่าจากการแจ้งเตือนได้ · หน้าต่างอ่านข่าวกด Tab แล้วไม่หลุดออกนอกหน้าต่าง'],
       ['2026-12-15', 'กดแจ้งเตือนข่าวสารหรือแผนการสอนในกระดิ่งแล้วเปิดหน้านั้นตรง ๆ (เดิมพาไปหน้าแรก) · ลงข่าวโดยยังไม่เลือกผู้เห็น ระบบเตือนก่อนอัปโหลดไฟล์ · หน้าผู้ดูแลเว็บโหลดไม่สำเร็จมีปุ่มลองอีกครั้ง'],
       ['2026-12-14', 'หน้านักเรียน: ข่าวสารและประกาศเป็นสไลด์ (ข่าวล่าสุด 5 ข่าว ประกาศสำคัญขึ้นก่อน เลื่อนเองทุก 7 วินาที) กด "อ่านข่าวนี้" เปิดข่าวเต็ม รูป และไฟล์ PDF'],
       ['2026-12-14', 'หน้านักเรียนของ TK-Academic (ข่าวสารและกลุ่ม LINE ห้องเรียน) ใช้ในเว็บ TK Life ได้ด้วย หน้าตาเหมือนกันทั้งสองที่'],
@@ -128,7 +129,7 @@
     let q = Store.sb.from('acad_history').select('at,menu,by_name,action,detail').order('at', { ascending: false }).limit(1000);
     if (key !== 'home') q = q.eq('menu', key);
     const { data, error } = await q;
-    if (error) { body.innerHTML = UI.empty('โหลดไม่สำเร็จ: ' + esc(error.message), 'triangle-alert'); return; }
+    if (error) { body.innerHTML = UI.empty('โหลดไม่สำเร็จ: ' + (error.message || ''), 'triangle-alert'); return; }
     const draw = () => {
       const s = box.querySelector('.cl-q').value.trim().toLowerCase();
       body.innerHTML = auditTable(s ? data.filter((r) => [r.by_name, r.action, r.detail].join(' ').toLowerCase().includes(s)) : data, key);

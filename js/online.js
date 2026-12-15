@@ -38,7 +38,7 @@
     if (tab === 'history') return App.setPage('TK Online Classroom', `${tabs(rooms || [])}<div style="margin-top:12px">${CL.html('ol')}</div>`);
     App.setPage('TK Online Classroom', `<div class="card"><div class="card-body">กำลังโหลด…</div></div>`);
     let list;
-    try { list = await load(); } catch (e) { return App.setPage('TK Online Classroom', `<div class="card"><div class="card-body">${UI.empty('โหลดไม่สำเร็จ: ' + esc(e.message), 'triangle-alert')}</div></div>`); }
+    try { list = await load(); } catch (e) { return App.setPage('TK Online Classroom', `<div class="card"><div class="card-body">${UI.empty('โหลดไม่สำเร็จ: ' + (e.message || ''), 'triangle-alert')}</div></div>`); }
     const f = q.get('f') || '';
     const shown = tab ? list.filter((x) => String(x.g) === tab) : list;
     const done = shown.filter((x) => x.url).length;

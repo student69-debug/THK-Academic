@@ -104,7 +104,7 @@
     if (tab === 'settings') return Store.isAdmin() ? editorsPage() : newsOut('settings', UI.empty('เฉพาะผู้ดูแล TK-Academic', 'lock'));
     newsOut('list', '<div class="card"><div class="card-body">กำลังโหลด…</div></div>');
     try { await loadEditors(); newsList = await loadNews(); }
-    catch (e) { return newsOut('list', `<div class="card"><div class="card-body">${missing(e) ? NOT_READY_() : UI.empty('โหลดไม่สำเร็จ: ' + esc(e.message), 'triangle-alert')}</div></div>`); }
+    catch (e) { return newsOut('list', `<div class="card"><div class="card-body">${missing(e) ? NOT_READY_() : UI.empty('โหลดไม่สำเร็จ: ' + (e.message || ''), 'triangle-alert')}</div></div>`); }
     const id = q.get('id'), s = (q.get('q') || '').trim();
     const list = newsList.filter((n) => !s || (n.title + ' ' + (n.body || '')).includes(s));
     newsOut('list', `<div class="toolbar nw-bar"><input class="input" type="search" id="nw-q" placeholder="ค้นหาข่าว" value="${esc(s)}" aria-label="ค้นหาข่าว">
@@ -166,7 +166,7 @@
     newsOut('settings', '<div class="card"><div class="card-body">กำลังโหลด…</div></div>');
     let staff;
     try { editors = null; await loadEditors(); staff = (await Store.rpc('sv_staff_list')) || []; }
-    catch (e) { return newsOut('settings', `<div class="card"><div class="card-body">${missing(e) ? NOT_READY_() : UI.empty('โหลดไม่สำเร็จ: ' + esc(e.message), 'triangle-alert')}</div></div>`); }
+    catch (e) { return newsOut('settings', `<div class="card"><div class="card-body">${missing(e) ? NOT_READY_() : UI.empty('โหลดไม่สำเร็จ: ' + (e.message || ''), 'triangle-alert')}</div></div>`); }
     const name = new Map(staff.map((s) => [s.id, s.name || s.email]));
     newsOut('settings', `<div class="card"><div class="card-body"><h4 style="margin:0 0 6px">ผู้ลงข่าว / ปฏิทิน</h4>
       <div class="muted small" style="margin-bottom:8px">ผู้ดูแล TK-Academic ลงข่าวและกิจกรรมได้อยู่แล้ว · คนที่เพิ่มที่นี่ลงข่าว แก้ ลบ และเพิ่มกิจกรรมในปฏิทินได้</div>
@@ -199,7 +199,7 @@
     const ym = /^\d{4}-\d{2}$/.test(q.get('m') || '') ? q.get('m') : today().slice(0, 7), grid = monthGrid(ym);
     calOut('cal', '<div class="card"><div class="card-body">กำลังโหลด…</div></div>');
     try { await loadEditors(); calEvents = await loadEvents(ym + '-01', addDays(shiftMonth(ym, 1) + '-01', -1)); }
-    catch (e) { return calOut('cal', `<div class="card"><div class="card-body">${missing(e) ? NOT_READY_() : UI.empty('โหลดไม่สำเร็จ: ' + esc(e.message), 'triangle-alert')}</div></div>`); }
+    catch (e) { return calOut('cal', `<div class="card"><div class="card-body">${missing(e) ? NOT_READY_() : UI.empty('โหลดไม่สำเร็จ: ' + (e.message || ''), 'triangle-alert')}</div></div>`); }
     const t = today(), chip = (e) => `<button type="button" class="nw-ev k-${esc(e.kind)}" data-ev="${esc(e.id)}" title="${esc(e.title)}">${esc(e.title)}</button>`;
     calOut('cal', `<div class="toolbar nw-bar"><div class="nw-month"><a class="btn secondary sm" href="#/cal?m=${shiftMonth(ym, -1)}" aria-label="เดือนก่อน">${icon('chevron-left', 'i16')}</a>
         <h3>${esc(monthTh(ym))}</h3><a class="btn secondary sm" href="#/cal?m=${shiftMonth(ym, 1)}" aria-label="เดือนถัดไป">${icon('chevron-right', 'i16')}</a>

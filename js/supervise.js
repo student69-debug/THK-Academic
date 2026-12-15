@@ -250,7 +250,9 @@
         d.form.querySelector('#fx-file').addEventListener('change', async (e) => {
           for (const file of [...e.target.files].slice(0, 6 - blobs.length)) { try { blobs.push(await UI.shrinkImage(file, 1280, 0.82)); } catch (err) { /* skip */ } }
           e.target.value = '';
-          d.form.querySelector('#fx-ph').innerHTML = blobs.map((b) => `<img src="${URL.createObjectURL(b)}" alt="">`).join('');
+          const ph = d.form.querySelector('#fx-ph');
+          ph.querySelectorAll('img').forEach((im) => URL.revokeObjectURL(im.src));   // free the previous previews
+          ph.innerHTML = blobs.map((b) => `<img src="${URL.createObjectURL(b)}" alt="">`).join('');
         });
         UI.refreshIcons();
       }

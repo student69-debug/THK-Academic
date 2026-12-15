@@ -312,5 +312,10 @@ t('bell notice links open news / lesson plans; news checks the audience before u
   const save = news.slice(news.indexOf('onSubmit: async (v, form)'));
   assert.ok(save.indexOf('เลือกผู้เห็นประกาศอย่างน้อย') < save.indexOf('.upload('), 'audience check before upload');
   assert.ok(/acad_admin_list'\); \} catch \(e\) \{\s*setPage/.test(app) && app.includes('aretry'), 'admins error page');
+  // minor items: no double escape in error cards (UI.empty escapes), old blob links freed, Tab kept in the reader, older news fetched by id
+  for (const f of ['news.js', 'online.js', 'changelog.js']) assert.ok(!/UI\.empty\([^)]*esc\(/.test(fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8')), f + ' double escape');
+  const sm = fs.readFileSync(new URL('../js/student-module.js', import.meta.url), 'utf8'), sv = fs.readFileSync(new URL('../js/supervise.js', import.meta.url), 'utf8');
+  assert.ok(app.includes('URL.revokeObjectURL') && sm.includes('URL.revokeObjectURL') && sv.includes('URL.revokeObjectURL'), 'blob links freed');
+  assert.ok(sm.includes("e.key !== 'Tab'") && sm.includes(".eq('id', String(opts.newsId))"), 'reader Tab trap + older news');
 });
 console.log(`${n} pass`);

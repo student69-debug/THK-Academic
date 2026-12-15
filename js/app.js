@@ -35,6 +35,7 @@
         body: JSON.stringify({ action: 'get', bucket, path }) });
       if (!res.ok) throw new Error('เปิดไฟล์ไม่สำเร็จ (' + res.status + ')');
       const u = URL.createObjectURL(await res.blob());
+      if (c && /^blob:/.test(c.u)) URL.revokeObjectURL(c.u);   // replaced after 50 min: free the old copy
       urlCache.set(k, { u, t: Date.now() + 50 * 6e4 });
       return u;
     },
@@ -51,7 +52,7 @@
       }
       if (need.length) {
         const { data } = await sb.storage.from(bucket).createSignedUrls([...new Set(need)], 3600);
-        (data || []).forEach((d) => { if (d.signedUrl) { out.set(d.path, d.signedUrl); urlCache.set(bucket + ':' + d.path, { u: d.signedUrl, t: now + 50 * 6e4 }); } });
+        (data || []).forEach((d) => { if (d.signedUrl) { out.set(d.path, d.signedUrl); const o = urlCache.get(bucket + ':' + d.path); if (o && /^blob:/.test(o.u)) URL.revokeObjectURL(o.u); urlCache.set(bucket + ':' + d.path, { u: d.signedUrl, t: now + 50 * 6e4 }); } });
       }
       return out;
     },
