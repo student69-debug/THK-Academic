@@ -353,9 +353,12 @@
     $('#si-out').addEventListener('click', () => sb.auth.signOut().then(() => { ls.set('acad-si', 'stu'); location.reload(); }));
     if (window.Push) { Push.register(); Push.fillAll(g); }   // students: TK-Academic news notifications (push_subscribe allows role parent)
     // the same module TK Life loads (js/student-module.js): news + class LINE group, rights decided by the database
-    const me = $('#acs-me'), r = await AcadStudent.render(me, { sb, newsId: (/[?&]id=([0-9a-f-]{36})/.exec(location.hash) || [])[1] });
+    const newsId = () => (/[?&]id=([0-9a-f-]{36})/.exec(location.hash) || [])[1];
+    const me = $('#acs-me'), r = await AcadStudent.render(me, { sb, newsId: newsId() });
     if (!r.shown) me.innerHTML = UI.empty('ยังไม่มีข่าวสารหรือกลุ่ม LINE ห้องเรียนสำหรับบัญชีนี้', 'school');
     UI.refreshIcons();
+    // a news notification tapped while this page is open only changes the hash: open that news now
+    if (!studentScreen.hooked) { studentScreen.hooked = true; window.addEventListener('hashchange', () => { const id = newsId(); if (id && me.isConnected) AcadStudent.render(me, { sb, newsId: id }); }); }
   }
   async function boot() {
     try {

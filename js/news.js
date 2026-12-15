@@ -144,6 +144,7 @@
         const grades = [...form.querySelectorAll('.nw-g input:checked')].map((x) => Number(x.value));
         if (!v.aud_staff && !grades.length) { UI.toast('เลือกผู้เห็นประกาศอย่างน้อย 1 กลุ่ม'); return false; }
         const added = [];
+        try {
         for (const f of picked) {
           const pdf = f.type === 'application/pdf', path = `${id}/${crypto.randomUUID().slice(0, 8)}-${Date.now().toString(36)}.${pdf ? 'pdf' : 'jpg'}`;
           const blob = pdf ? f : await UI.shrinkImage(f, 1600, 0.85);
@@ -152,6 +153,10 @@
           added.push({ path, name: f.name.slice(0, 120) });
         }
         await Store.rpc('acad_news_save', { p: { id, title: v.title, body: v.body || '', pinned: !!v.pinned, notify: !!v.notify, aud_staff: !!v.aud_staff, aud_grades: grades, files: keep.concat(added).map((f) => ({ path: f.path, name: f.name })) } });
+        } catch (e) {   // nothing saved: take back the files this try uploaded (they count against the 60-a-day cap)
+          if (added.length) await Store.sb.storage.from(BUCKET).remove(added.map((f) => f.path)).catch(() => {});
+          throw e;
+        }
         added.forEach((f) => Store.driveSync(f.path, BUCKET));
         App.render();
       } });

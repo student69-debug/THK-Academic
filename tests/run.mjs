@@ -310,7 +310,10 @@ t('bell notice links open news / lesson plans; news checks the audience before u
   for (const u of ['javascript:alert(1)', 'https://x.y', '#/newsx', '#/']) assert.ok(!re.test(u), u);
   assert.ok(app.includes('NOTICE_URL.test(n.url'), 'bell uses it');
   const save = news.slice(news.indexOf('onSubmit: async (v, form)'));
-  assert.ok(save.indexOf('เลือกผู้เห็นประกาศอย่างน้อย') < save.indexOf('.upload('), 'audience check before upload');
+  const iAud = save.indexOf('เลือกผู้เห็นประกาศอย่างน้อย'), iUp = save.indexOf('.upload(');
+  assert.ok(iAud >= 0 && iUp >= 0 && iAud < iUp, 'audience check before upload');
+  assert.ok(/catch \(e\) \{[^}]*remove\(added\.map/.test(save), 'failed save takes back uploaded files');
+  assert.ok(/addEventListener\('hashchange'[^\n]*AcadStudent\.render\(me, \{ sb, newsId: id \}\)/.test(app), 'student page opens news from a notification while open');
   assert.ok(/acad_admin_list'\); \} catch \(e\) \{\s*setPage/.test(app) && app.includes('aretry'), 'admins error page');
   // minor items: no double escape in error cards (UI.empty escapes), old blob links freed, Tab kept in the reader, older news fetched by id
   for (const f of ['news.js', 'online.js', 'changelog.js']) assert.ok(!/UI\.empty\([^)]*esc\(/.test(fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8')), f + ' double escape');
