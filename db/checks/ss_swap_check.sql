@@ -1,0 +1,66 @@
+-- จัดสอนแทน + แลกคาบ check (security section 110, 16 Dec 2026). Run in the SQL Editor (or execute_sql);
+-- ends with an error on purpose that lists PASS / FAIL and rolls back.
+-- Block 1 (Task 1): clash check, ranking, swap options, reasons, catalog.
+do $$
+declare r text := ''; ta uuid; tb uuid; sl record; sb record; c record; wk date; d date; d2 date; lv uuid; it uuid; it2 uuid;
+  n int; ok boolean; j jsonb; today date := (now() at time zone 'Asia/Bangkok')::date;
+begin
+  select * into c from private.ss_term();
+  wk := date_trunc('week', today + 7)::date;   -- Monday of next week
+  -- A teaches g/r at (day, p); B (another confirmed account) teaches the same g/r on another weekday
+  select s.*, n.user_id u into sl from public.tt_slots s join public.tt_teachers n on n.year = s.year and n.term = s.term and n.name = s.teacher and n.confirmed and n.user_id is not null
+    where s.year = c.y and s.term = c.t and s.kind = 'class' and s.day between 1 and 5
+      and exists (select 1 from public.tt_slots s2 join public.tt_teachers n2 on n2.year = s2.year and n2.term = s2.term and n2.name = s2.teacher and n2.confirmed and n2.user_id is not null and n2.user_id <> n.user_id
+        where s2.year = s.year and s2.term = s.term and s2.kind = 'class' and s2.grade = s.grade and s2.room = s.room and s2.day between 1 and 5 and s2.day <> s.day
+          and private.ss_busy(n2.user_id, wk + s.day - 1, s.period) = '' and private.ss_busy(n.user_id, wk + s2.day - 1, s2.period) = '')
+    order by s.grade, s.room, s.day, s.period limit 1;
+  if sl is null then raise exception 'ROLLED BACK · SKIP no A/B pair in the timetable'; end if;
+  ta := sl.u; d := wk + sl.day - 1;
+  select s2.*, n2.user_id u into sb from public.tt_slots s2 join public.tt_teachers n2 on n2.year = s2.year and n2.term = s2.term and n2.name = s2.teacher and n2.confirmed and n2.user_id is not null and n2.user_id <> ta
+    where s2.year = c.y and s2.term = c.t and s2.kind = 'class' and s2.grade = sl.grade and s2.room = sl.room and s2.day between 1 and 5 and s2.day <> sl.day
+      and private.ss_busy(n2.user_id, d, sl.period) = '' and private.ss_busy(ta, wk + s2.day - 1, s2.period) = '' limit 1;
+  tb := sb.u; d2 := wk + sb.day - 1;
+  insert into public.ss_leaves (user_id, kind, from_date, to_date, by_name) values (ta, 'personal', d, d, 'check') returning id into lv;
+  insert into public.ss_subs (leave_id, day, period, grade, room, subject, orig_user) values (lv, d, sl.period, sl.grade, sl.room, sl.subject, ta) returning id into it;
+
+  r := r || case when private.ss_busy(tb, d, sl.period, array[it]) = '' then 'PASS' else 'FAIL' end || ' B free at A''s period' || E'\n';
+  select count(*) into n from private.ss_swap_options(it) o where o.user_id = tb and o.swap_day = d2 and o.swap_period = sb.period;
+  r := r || case when n = 1 then 'PASS' else 'FAIL' end || ' swap option B at (d2, p2) listed' || E'\n';
+  select count(*) into n from private.ss_swap_options(it) o
+    where o.grade <> sl.grade or o.room <> sl.room or o.swap_day < today or o.swap_day = d or date_trunc('week', o.swap_day) <> date_trunc('week', d) or o.user_id = ta;
+  r := r || case when n = 0 then 'PASS' else 'FAIL' end || ' every option: same class, same week, not in the leave, not A' || E'\n';
+
+  update public.ss_subs set kind = 'swap', status = 'assigned', sub_user = tb, swap_day = d2, swap_period = sb.period, swap_grade = sb.grade, swap_room = sb.room, swap_subject = sb.subject where id = it;
+  r := r || case when private.ss_busy(ta, d2, sb.period) = 'swap' then 'PASS' else 'FAIL (' || private.ss_busy(ta, d2, sb.period) || ')' end || ' A busy (swap) at (d2, p2)' || E'\n';
+  r := r || case when private.ss_busy(tb, d2, sb.period) = '' then 'PASS' else 'FAIL (' || private.ss_busy(tb, d2, sb.period) || ')' end || ' B free at own moved class' || E'\n';
+  r := r || case when private.ss_busy(tb, d, sl.period) <> '' then 'PASS' else 'FAIL' end || ' B busy at A''s period after the swap' || E'\n';
+  -- a second item of the same leave cannot get A into (d2, p2) again
+  insert into public.ss_subs (leave_id, day, period, grade, room, subject, orig_user) values (lv, d, sl.period, sl.grade, sl.room + 100, 'x', ta) returning id into it2;
+  select count(*) into n from private.ss_swap_options(it2) o where o.swap_day = d2 and o.swap_period = sb.period;
+  r := r || case when n = 0 then 'PASS' else 'FAIL' end || ' A not offered (d2, p2) twice' || E'\n';
+  delete from public.ss_subs where id = it2;
+  update public.ss_subs set kind = null, status = 'waiting', sub_user = null, swap_day = null, swap_period = null, swap_grade = null, swap_room = null, swap_subject = null where id = it;
+
+  select count(*) into n from private.ss_rank2(it) k where k.user_id = ta;
+  r := r || case when n = 0 then 'PASS' else 'FAIL' end || ' rank never lists the leave teacher' || E'\n';
+  select bool_and(ord_ok) into ok from (
+    select (lag(k.busy = '') over () is null or lag(k.busy = '') over () >= (k.busy = '')) ord_ok from private.ss_rank2(it) k) z;
+  r := r || case when ok then 'PASS' else 'FAIL' end || ' rank: free teachers first' || E'\n';
+  select (k.same_dept or not exists (select 1 from private.ss_rank2(it) k2 where k2.busy = '' and k2.same_dept)) into ok
+    from private.ss_rank2(it) k limit 1;
+  r := r || case when coalesce(ok, true) then 'PASS' else 'FAIL' end || ' rank: same กลุ่มสาระ first when one is free' || E'\n';
+  r := r || case when private.ss_run(array[1,2,3,5]) = 3 and private.ss_run(array[]::int[]) = 0 then 'PASS' else 'FAIL' end || ' run length' || E'\n';
+  j := private.ss_reasons(it);
+  r := r || case when j ? 'same' and j ? 'other' and j ? 'swap' and (j->'swap'->>'options')::int >= 1 then 'PASS' else 'FAIL ' || j::text end || ' reasons' || E'\n';
+
+  select count(*) into n from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+    where s.nspname = 'private' and p.proname in ('ss_busy','ss_rank2','ss_swap_options','ss_reasons','ss_run','ss_day_periods','ss_form_read')
+      and (has_function_privilege('anon', p.oid, 'execute') or not ('search_path=""' = any(p.proconfig)) or not p.prosecdef);
+  r := r || case when n = 0 then 'PASS' else 'FAIL' end || ' helpers definer, search_path, no anon' || E'\n';
+  select count(*) into n from pg_class t join pg_namespace s on s.oid = t.relnamespace
+    where s.nspname = 'public' and t.relname in ('ss_settings','ss_heads','ss_signs')
+      and t.relrowsecurity and exists (select 1 from pg_trigger g where g.tgrelid = t.oid and g.tgname = 'zz_readonly_guard')
+      and not has_table_privilege('anon', t.oid, 'select') and not has_table_privilege('authenticated', t.oid, 'insert');
+  r := r || case when n = 3 then 'PASS' else 'FAIL' end || ' new tables: RLS, guard, select only' || E'\n';
+  raise exception 'ROLLED BACK%', E'\n' || r;
+end $$;
