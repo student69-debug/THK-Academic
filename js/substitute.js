@@ -71,7 +71,7 @@
 
   const tabsBar = (cur) => {
     // owner (16 Dec 2026): every teacher records and arranges their own leave; arrangers see everyone's
-    const t = [['day', 'ตารางสอนแทนรายวัน'], ['mine', 'สอนแทนของฉัน'], ['leaves', arranger() ? 'การลา / ไปราชการ' : 'การลาของฉัน']].concat(arranger() ? [['report', 'รายงาน'], ['settings', 'ตั้งค่า']] : []);
+    const t = [['mine', 'สอนแทนของฉัน'], ['day', 'ตารางสอนแทนรายวัน'], ['leaves', arranger() ? 'การลา / ไปราชการ' : 'การลาของฉัน']].concat(arranger() ? [['report', 'รายงาน'], ['settings', 'ตั้งค่า']] : []);
     return `<div class="tabs">${t.map(([k, l]) => `<a href="#/sub${k === 'day' ? '' : k === 'mine' ? '/mine' : '?tab=' + k}" class="${k === cur ? 'on' : ''}">${esc(l)}</a>`).join('')}${CL.tab('#/sub?tab=history', cur === 'history')}</div>`;
   };
   const out = (cur, html) => App.setPage('จัดสอนแทน', `${tabsBar(cur)}<div style="margin-top:12px">${html}</div>`);
