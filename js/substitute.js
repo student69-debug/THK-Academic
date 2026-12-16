@@ -74,7 +74,7 @@
     const t = [['mine', 'สอนแทนของฉัน'], ['day', 'ตารางสอนแทนรายวัน'], ['leaves', arranger() ? 'การลา / ไปราชการ' : 'การลาของฉัน']].concat(arranger() ? [['report', 'รายงาน'], ['settings', 'ตั้งค่า']] : []);
     return `<div class="tabs">${t.map(([k, l]) => `<a href="#/sub${k === 'mine' ? '/mine' : '?tab=' + k}" class="${k === cur ? 'on' : ''}">${esc(l)}</a>`).join('')}${CL.tab('#/sub?tab=history', cur === 'history')}</div>`;
   };
-  const out = (cur, html) => App.setPage('จัดสอนแทน', `${tabsBar(cur)}<div style="margin-top:12px">${html}</div>`);
+  const out = (cur, html) => App.setPage(cur === 'mine' ? 'สอนแทนของฉัน' : 'จัดสอนแทน', `${tabsBar(cur)}<div style="margin-top:12px">${html}</div>`);
   const fail = (cur, e) => out(cur, `<div class="card"><div class="card-body">${UI.empty('โหลดไม่สำเร็จ: ' + (e.message || e), 'triangle-alert')}</div></div>`);
 
   async function page(q, path) {
