@@ -374,6 +374,10 @@ t('closing a replaced dialog cannot dismiss the current form or repeat cleanup',
   assert.equal(root.innerHTML, '');
   assert.equal(released, 1);
 });
+t('super admin: the locked admin tick is disabled for other admins (the database refuses anyway)', () => {
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(/u\.acad && u\.locked \? 'disabled/.test(app));
+});
 await (async () => {   // ศูนย์สอบจำลอง (async: shortcuts)
   const src = fs.readFileSync(new URL('../js/student-module.js', import.meta.url), 'utf8');
   const c = { console, navigator: { userAgent: 'Windows', maxTouchPoints: 0 }, setTimeout, URL, fetch: async () => ({ ok: false }), document: {} };
