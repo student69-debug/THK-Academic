@@ -12,7 +12,7 @@
     removeItem(k) { try { localStorage.removeItem(k); } catch (e) { /* */ } try { sessionStorage.removeItem(k); } catch (e) { /* */ } },
   };
   const sb = window.supabase.createClient(SA_CONFIG.supabaseUrl, SA_CONFIG.supabaseKey, { auth: { storage: authStorage } });
-  const urlCache = new Map(), fileWait = new Map(), ACAD_BUCKETS = ['sv-photos', 'lesson-plans', 'acad-news'];
+  const urlCache = new Map(), fileWait = new Map(), ACAD_BUCKETS = ['sv-photos', 'lesson-plans', 'acad-news', 'ss-signs'];
   const LIGHT = 'id,room_code,homes,at_date,at_time,status,by_user,by_name,photos,term,created_at';
 
   const Store = window.Store = {
@@ -111,7 +111,8 @@
       if (!ACAD_BUCKETS.includes(bucket)) return old();
       sb.functions.invoke('acad-drive', { body: { action: 'put', bucket, path } }).then(({ data, error }) => { if (error || !data || !data.ok) old(); }, old);
     },
-    lpInbox: null,
+    lpInbox: null, signTodo: [],
+    async loadSigns() { try { this.signTodo = (await this.rpc('ss_sign_todo')) || []; } catch (e) { this.signTodo = []; } },
     async loadLp() { try { this.lpInbox = await this.rpc('lp_inbox'); } catch (e) { this.lpInbox = null; } },
   };
 
@@ -150,6 +151,7 @@
     const lpWait = (Store.lpInbox && Store.lpInbox.wait) || 0, lpBack = !!(Store.lpInbox && Store.lpInbox.returned);
     if (lpWait) lines.lp = lpWait;
     if (lpBack) lines.lpr = 1;
+    if (Store.signTodo.length) lines.sign = Store.signTodo.length;
     return { w, mySubs, toPick, lpWait, lpBack, lines };
   }
   function bellSeen(clear) {
@@ -177,6 +179,7 @@
     const subLines = (mySubs ? `<a class="bell-item" href="#/sub/mine">${icon('calendar-check', 'i16')}<span>วันนี้คุณมีคาบสอนแทน ${mySubs} คาบ</span></a>` : '')
       + (lpWait ? `<a class="bell-item" href="#/lp?tab=check">${icon('file-text', 'i16')}<span>แผนการสอนรอคุณตรวจ ${lpWait} ฉบับ</span></a>` : '')
       + (lpBack ? `<a class="bell-item" href="#/lp">${icon('undo-2', 'i16')}<span>แผนการสอนของคุณถูกส่งกลับให้แก้</span></a>` : '')
+      + (Store.signTodo.length ? `<a class="bell-item" href="#/sub/form/${esc(Store.signTodo[0].leave_id)}">${icon('pen-line', 'i16')}<span>รอคุณลงลายมือชื่อแบบจัดสอนแทน / แลกคาบ ${Store.signTodo.length} รายการ</span></a>` : '')
       + (toPick ? `<a class="bell-item" href="#/sub">${icon('user-round-check', 'i16')}<span>คาบที่ยังไม่ได้จัดครูสอนแทนวันนี้ ${toPick} คาบ</span></a>` : '');
     const clearBtn = (shown.length || total) ? '<button type="button" class="btn ghost sm" data-bell-clear>ล้างการแจ้งเตือน</button>' : '';
     box.innerHTML = `<div class="bell-head"><span>รอคุณดำเนินการ</span>${clearBtn}</div>${waitN ? subLines + w.slice(0, 30).map((c) => `<a class="bell-item" href="#/sv/${esc(c.id)}">${icon('triangle-alert', 'i16')}<span>ห้อง ${esc(c.room_code)} พบเรื่องที่ต้องปรับปรุง · ${UI.fmtDate(c.at_date)}</span></a>`).join('') : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}
@@ -263,6 +266,7 @@
       if (path === 'news') return News.newsPage(q);
       if (path === 'cal') return News.calPage(q);
       if (path === 'sub' || path === 'sub/mine' || path.startsWith('sub/leave/')) return SUB.page(q, path);
+      if (path.startsWith('sub/form/')) return SUBF.page(path.slice(9));
       if (path === 'admins') return Store.isAdmin() ? admins(q) : lock('ผู้ดูแลเว็บ', 'เฉพาะผู้ดูแล TK-Academic');
       if (q.get('tab') === 'history') return setPage('หน้าแรก', `${CL.bar(['#/', 'ภาพรวม'], '#/?tab=history', true)}<div style="margin-top:12px">${CL.html('home')}</div>`);
       return Home.render();
@@ -394,7 +398,7 @@
       Store.arranger = Store.profile.acad || (sr || []).length > 0;
       Store.settings = st; Store.rooms = rooms || [];
       Store.myHomes = (tr || []).map((t) => `${t.grade}/${t.room}`);
-      await Promise.all([Store.loadRecent(), Store.loadNotices(), Store.loadSubs(), Store.loadLp()]);
+      await Promise.all([Store.loadRecent(), Store.loadNotices(), Store.loadSubs(), Store.loadLp(), Store.loadSigns()]);
       $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
       $('#user-name').textContent = Store.profile.name; syncTheme();
       myAvatar();
@@ -445,8 +449,8 @@
   // problems from other people: re-read every 60 s while the tab is shown; redraw only the home page / bell, never a form being filled
   setInterval(async () => {
     if (document.hidden || !Store.profile) return;
-    const sig = () => JSON.stringify([Store.recent.map((c) => [c.id, c.status]), Store.notices.map((n) => n.id), Store.subsToday.map((r) => [r.id, r.status, r.sub_user]), Store.lpInbox, ls.get(bellKey())]), before = sig();
-    try { await Promise.all([Store.loadRecent(), Store.loadNotices(), Store.loadSubs(), Store.loadLp()]); } catch (e) { return; }
+    const sig = () => JSON.stringify([Store.recent.map((c) => [c.id, c.status]), Store.notices.map((n) => n.id), Store.subsToday.map((r) => [r.id, r.status, r.sub_user]), Store.lpInbox, Store.signTodo, ls.get(bellKey())]), before = sig();
+    try { await Promise.all([Store.loadRecent(), Store.loadNotices(), Store.loadSubs(), Store.loadLp(), Store.loadSigns()]); } catch (e) { return; }
     if (sig() === before) return;
     if (!route.split('?')[0] && !$('#dialog-root').innerHTML) render(); else bell();
   }, 60000);

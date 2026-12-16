@@ -56,7 +56,7 @@ t('summary: per aspect counts and broken totals, cancelled left out', () => {
   assert.equal(s.broken[0].rooms.join(), '247,246');
 });
 t('no browser pop-ups and no raw confirm/alert in js/', () => {
-  for (const f of ['app.js', 'supervise.js', 'timetable.js', 'push.js', 'substitute.js', 'home.js', 'lessonplan.js', 'news.js']) assert.ok(!/(^|[^.\w])(confirm|alert|prompt)\(/m.test(fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8')), f);
+  for (const f of ['app.js', 'supervise.js', 'timetable.js', 'push.js', 'substitute.js', 'subform.js', 'signpad.js', 'home.js', 'lessonplan.js', 'news.js']) assert.ok(!/(^|[^.\w])(confirm|alert|prompt)\(/m.test(fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8')), f);
 });
 t('phone bottom bar: inside the shell, filled by nav(), bell count copied, hidden on computers and in print', () => {
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8'), app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../css/academic.css', import.meta.url), 'utf8');
@@ -124,6 +124,21 @@ t('จัดสอนแทน: choice text for สอนแทน / แลก�
   const r = reasonText({ same: { total: 8, free: 0, class: 6, leave: 1, sub: 1, swap: 0 }, other: { free: 0, total: 40 }, swap: { teachers: 5, options: 0 } });
   assert.ok(r.includes('ติดสอน 6') && r.includes('แลกคาบ') && r.includes('กลุ่มอื่นว่าง 0'));
 });
+vm.runInContext(fs.readFileSync(new URL('../js/subform.js', import.meta.url), 'utf8'), ctx);
+t('แบบจัดสอนแทน: pages by day count (2 = page 1, 3 = page 2, 4 = page 1 twice), every period row printed, text escaped', () => {
+  const { sizes, layoutOf, sheet } = ctx.SUBF._test;
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map((n) => JSON.parse(JSON.stringify(sizes(n)))), [[1], [2], [3], [2, 2], [3, 2], [3, 3], [3, 2, 2]]);
+  assert.deepEqual([1, 2, 3].map(layoutOf), [1, 1, 2]);
+  const item = (p, day, x) => ({ id: 'i' + p + day, day, period: p, grade: 1, room: 2, subject: '<b>วิชา</b>', starts: '08:30', ends: '09:20', status: 'assigned', kind: 'sub', sub_name: '<i>ครู</i>', ...x });
+  const form = { leave: { name: '<s>ผู้ลา</s>', dept: 'คณิตศาสตร์', subject_kind: 'personal', from_date: '2026-12-21', to_date: '2026-12-24', days: 4, ways: ['sub'], position: 'ครู', rank: '' },
+    items: [1, 2, 3, 4, 5, 6, 7].map((p) => item(p, '2026-12-21')).concat([item(1, '2026-12-22', { kind: 'swap', swap_day: '2026-12-25', swap_period: 4 }), item(2, '2026-12-23'), item(3, '2026-12-24')]),
+    signs: [], heads: [], deputy: { name: 'นายยุทธนา กองโค' } };
+  const h = sheet(form, new Map());
+  assert.equal((h.match(/class="ssf-page"/g) || []).length, 2, 'four days = two pages');
+  assert.equal((h.match(/class="ssf-row"/g) || []).length, 10, 'every period has its row (7 on the first day)');
+  assert.ok(!h.includes('<b>วิชา</b>') && !h.includes('<i>ครู</i>') && !h.includes('<s>ผู้ลา</s>'));
+  assert.ok(h.includes('นายยุทธนา กองโค') && h.includes('ปีการศึกษา ๒๕๖๙'));
+});
 vm.runInContext(fs.readFileSync(new URL('../js/home.js', import.meta.url), 'utf8'), ctx);
 t('หน้าแรก: checks per week (Monday weeks, cancelled left out) and rooms done', () => {
   const { weekCounts, roomsDone } = ctx.Home._test;
@@ -168,7 +183,7 @@ t('แผนการสอน: PDF only, 20 MB, 10 files; send only an editable
 t('แผนการสอน: menu, route and bell lines are wired in app.js', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.ok(app.includes("a('lp', 'file-text', 'แผนการสอน')") && app.includes("if (path === 'lp') return LP.page(q);"));
-  assert.ok(app.includes("rpc('lp_inbox')") && app.includes('lines.lp = lpWait') && app.includes('Store.loadLp()]'));
+  assert.ok(app.includes("rpc('lp_inbox')") && app.includes('lines.lp = lpWait') && app.includes('Store.loadLp(), Store.loadSigns()]'));
   const lp = fs.readFileSync(new URL('../js/lessonplan.js', import.meta.url), 'utf8');
   assert.ok(lp.includes("isManager() ? [['settings'") && lp.includes("Store.isAdmin() ? settingsPage() : duePage()") && lp.includes("rpc('lp_due_save'") && lp.includes("rpc('lp_manager_set'"), 'ผู้กำหนดเวลาส่ง: due dates only');
 });
@@ -276,7 +291,7 @@ t('top bar: own staff photo next to the name (staffAvatar + hydratePhotos)', () 
 });
 t('files in Google Drive: sv-photos / lesson-plans open through acad-drive (fallback signed link), move after upload, PDFs open on click only', () => {
   const a = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), l = fs.readFileSync(new URL('../js/lessonplan.js', import.meta.url), 'utf8');
-  assert.ok(a.includes("ACAD_BUCKETS = ['sv-photos', 'lesson-plans', 'acad-news']") && a.includes("'/functions/v1/acad-drive'") && a.includes("action: 'put'") && a.includes('need.push(...miss)'));
+  assert.ok(a.includes("ACAD_BUCKETS = ['sv-photos', 'lesson-plans', 'acad-news', 'ss-signs']") && a.includes("'/functions/v1/acad-drive'") && a.includes("action: 'put'") && a.includes('need.push(...miss)'));
   assert.ok(l.includes("window.open('', '_blank')") && !/signedUrls\(BUCKET, links/.test(l));
   const f = fs.readFileSync(new URL('../supabase/functions/acad-drive/index.ts', import.meta.url), 'utf8');
   assert.ok(f.includes('acad_file_read') && f.includes('up !== who.user.id') && /if \(de\) return/.test(f), 'right checked, only the uploader moves, bucket copy kept when the record fails');

@@ -419,3 +419,27 @@ html.dark .hs-dots button{background:rgba(219,231,243,.3)}html.dark .hs-dots but
   .ss-arr .btn{min-height:44px}
 }
 .ss-arr .row-acts{display:flex !important;flex-direction:row !important;flex-wrap:wrap;gap:6px;align-items:center}
+/* แบบจัดสอนแทน / แลกคาบ (school paper form) */
+.ssf .ssf-page{padding-bottom:8px}
+.ssf .ssf-page+.ssf-page{border-top:1px dashed #999;margin-top:14px;padding-top:10px}
+.ssf .ssf-title{text-align:center;font-size:15px;margin:0 0 6px}
+.ssf p{margin:4px 0}
+.ssf .ssf-in{text-indent:2em}
+.ssf .ssf-ways{padding-left:4em}
+.ssf .ssf-day{margin-top:8px}
+.ssf .ssf-t{font-size:11.5px}
+.ssf .ssf-t th{font-weight:600;text-align:center;padding:2px 3px}
+.ssf .ssf-t th:nth-child(1),.ssf .ssf-t th:nth-child(8){width:7%}
+.ssf .ssf-t th:nth-child(2){width:11%}
+.ssf .ssf-t th:nth-child(6){width:19%}
+.ssf .ssf-t th:nth-child(9){width:15%}
+.ssf .ssf-sig{height:26px;max-width:100%;object-fit:contain;vertical-align:middle}
+.ssf .ssf-req{text-align:right;margin:10px 6% 10px 0}
+.ssf .ssf-req>div{text-align:center;display:inline-block;min-width:55%}
+.ssf .ssf-opin{display:grid;grid-template-columns:1fr 1fr;gap:16px;text-align:center}
+.ssf .ssf-ln{margin-top:10px}
+.ssf-status{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ssf-opt{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 10px}
+@media print{.ssf .ssf-page{break-after:page}.ssf .ssf-page:last-child{break-after:auto}.ssf .ssf-page+.ssf-page{border-top:0;margin-top:0}}
+/* phones: the paper keeps its A4 width and scrolls inside its box (a squeezed table is unreadable) */
+@media (max-width:760px){.sv-preview .svq.ssf{width:190mm;max-width:none;font-size:12px}}
