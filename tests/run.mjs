@@ -393,6 +393,9 @@ t('ศูนย์สอบจำลอง: student part escapes, confirm only 2
   assert.equal((h.match(/data-acs-mx="cert"/g) || []).length, 1, 'certificate only when results are out and the student came');
   assert.ok(h.includes('ที่นั่งเต็ม') && (h.match(/data-acs-mx="reg"/g) || []).length === 1, 'full round has no register button');
   assert.ok(!/class="(?!acs)[^"]*"/.test(h), 'only acs- classes');
+  const empty = mxHtml({ today, intro: '', kids: [{ sid: '1', name: 'n', g: 5, r: 1, rounds: [], mine: [] }] }, [{ sid: '1', name: 'n', g: 5, r: 1, rounds: [], mine: [] }]);
+  assert.ok(empty.includes('ยังไม่มีรอบที่เปิดรับสมัคร'), 'no open round = a line saying so');
+  assert.ok(/Number\(k\.g\) >= 4/.test(src), 'ม.4–ม.6 always see the card');
   assert.ok(!/\.(insert|update|upsert)\(|from\([^)]*\)\.delete\(/.test(src), 'students write only through RPCs');
   const mx = fs.readFileSync(new URL('../js/mockexam.js', import.meta.url), 'utf8'), app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.ok(!/\.(insert|update|delete|upsert)\(/.test(mx), 'staff write only through RPCs');

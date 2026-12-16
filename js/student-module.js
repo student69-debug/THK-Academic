@@ -113,7 +113,7 @@
     <div class="acs-msg" role="status" aria-live="polite"></div>
     ${kids.map((k) => `${kids.length > 1 ? `<div class="acs-muted"><b>${esc(k.name)}</b> ม.${esc(k.g)}/${esc(k.r)}</div>` : ''}
       ${(k.mine || []).length ? `<div class="acs-sub">การสมัครของฉัน</div>${k.mine.map((x) => mxMine(x, data.today)).join('')}` : ''}
-      ${(k.rounds || []).length ? `<div class="acs-sub">รอบที่เปิดรับสมัคร</div>${k.rounds.map((r) => mxOpen(r, k, k.mine || [])).join('')}` : ''}`).join('')}</section>`;
+      ${(k.rounds || []).length ? `<div class="acs-sub">รอบที่เปิดรับสมัคร</div>${k.rounds.map((r) => mxOpen(r, k, k.mine || [])).join('')}` : '<div class="acs-room acs-off"><div class="acs-muted">ยังไม่มีรอบที่เปิดรับสมัคร ติดตามประกาศจากฝ่ายวิชาการ เมื่อเปิดรับสมัครจะขึ้นที่นี่</div></div>'}`).join('')}</section>`;
   // certificate: drawn in a new window from the data on screen and printed there (the host page is never printed)
   const LOGO = (() => { try { return new URL('../img/logo.png?v=20261213j', document.currentScript.src).href; } catch (e) { return ''; } })();
   function certificate(data, regId) {
@@ -146,7 +146,8 @@
     { id: 'mx', async html(sb, st) {   // ศูนย์สอบจำลอง: mx_student_view answers only for role parent (own linked children)
       const { data, error } = await sb.rpc('mx_student_view');
       if (error || !data || !Array.isArray(data.kids)) return '';
-      const kids = data.kids.filter((k) => (k.rounds || []).length || (k.mine || []).length);
+      // ม.4–ม.6 always see the card (it says when nothing is open); other grades only when a round is open for them or they registered
+      const kids = data.kids.filter((k) => (k.rounds || []).length || (k.mine || []).length || Number(k.g) >= 4);
       if (!kids.length) return '';
       st.mx = data;
       return mxHtml(data, kids);
