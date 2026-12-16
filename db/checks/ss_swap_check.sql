@@ -64,3 +64,68 @@ begin
   r := r || case when n = 3 then 'PASS' else 'FAIL' end || ' new tables: RLS, guard, select only' || E'\n';
   raise exception 'ROLLED BACK%', E'\n' || r;
 end $$;
+
+-- Block 2 (Task 2): choose / lock / auto, run as real accounts.
+do $$
+declare r text := ''; ar uuid; tch uuid; ta uuid; sl record; c record; wk date; d date; lv uuid; it uuid; it2 uuid; busy uuid; o record; o2 record;
+  n int; before jsonb; j jsonb; today date := (now() at time zone 'Asia/Bangkok')::date;
+begin
+  select * into c from private.ss_term();
+  wk := date_trunc('week', today + 7)::date;
+  select id into ar from public.profiles where (app_access->>'acad_admin')::boolean and role not in ('pending','parent','security','executive') limit 1;
+  -- A = a confirmed teacher who has 2+ classes in one room that week, so two items exist
+  select s.*, n.user_id u into sl from public.tt_slots s join public.tt_teachers n on n.year = s.year and n.term = s.term and n.name = s.teacher and n.confirmed and n.user_id is not null
+    where s.year = c.y and s.term = c.t and s.kind = 'class' and s.day between 1 and 5 and n.user_id <> ar
+      and cardinality(private.ss_day_periods(n.user_id, wk + s.day - 1)) >= 2
+    order by s.grade, s.room, s.day, s.period limit 1;
+  ta := sl.u; d := wk + sl.day - 1;
+  select p.id into tch from public.profiles p where p.role = 'teacher' and p.id <> ta and coalesce((p.app_access->>'acad_admin')::boolean, false) = false
+    and not exists (select 1 from public.ss_roles x where x.user_id = p.id) limit 1;
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', ar, 'role', 'authenticated')::text, true);
+  lv := (public.ss_leave_save(jsonb_build_object('user_id', ta, 'from_date', d, 'to_date', d, 'subject_kind', 'personal', 'form', true, 'ways', '["sub","swap"]'::jsonb))->>'id')::uuid;
+  select count(*) into n from public.ss_subs where leave_id = lv and status = 'waiting';
+  r := r || case when n >= 2 and (select form and kind = 'personal' from public.ss_leaves where id = lv) then 'PASS' else 'FAIL ' || n end || ' new-flow leave makes waiting items' || E'\n';
+  select id into it from public.ss_subs where leave_id = lv order by period limit 1;
+  select id into it2 from public.ss_subs where leave_id = lv and id <> it order by period limit 1;
+
+  -- a teacher who is busy (has a class) at that period
+  select (e->>'user_id')::uuid into busy from jsonb_array_elements(public.ss_choices(it)->'sub') e where e->>'busy' = 'class' limit 1;
+  begin perform public.ss_choose(it, jsonb_build_object('kind', 'sub', 'user', busy)); r := r || 'FAIL busy teacher chosen' || E'\n';
+  exception when others then r := r || case when sqlerrm like '%ติด%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' busy teacher refused' || E'\n'; end;
+  begin perform public.ss_choose(it, jsonb_build_object('kind', 'none', 'note', 'ab')); r := r || 'FAIL 2-char note' || E'\n';
+  exception when others then r := r || case when sqlerrm like '%3–200%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' none needs a 3–200 note' || E'\n'; end;
+  begin perform public.ss_assign(it, null, 'เหตุผลทดสอบ'); r := r || 'FAIL old assign on a new-flow leave' || E'\n';
+  exception when others then r := r || case when sqlerrm like '%หน้าจัดคาบ%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' old ss_assign refused on a new-flow leave' || E'\n'; end;
+
+  -- swap, then the same slot for the second item must be refused
+  j := public.ss_choices(it)->'swap'->0;
+  if j is not null then
+    perform public.ss_choose(it, jsonb_build_object('kind', 'swap', 'user', j->>'user_id', 'swap_day', j->>'swap_day', 'swap_period', j->>'swap_period'));
+    r := r || case when (select kind = 'swap' and locked and status = 'assigned' from public.ss_subs where id = it) then 'PASS' else 'FAIL' end || ' swap chosen and locked' || E'\n';
+    begin perform public.ss_choose(it2, jsonb_build_object('kind', 'swap', 'user', j->>'user_id', 'swap_day', j->>'swap_day', 'swap_period', j->>'swap_period'));
+      r := r || 'FAIL same slot twice' || E'\n';
+    exception when others then r := r || case when sqlerrm like '%แลกคาบ%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' same swap slot refused for a second item' || E'\n'; end;
+  else r := r || 'SKIP no swap option' || E'\n'; end if;
+
+  -- auto keeps the locked row byte for byte
+  select to_jsonb(s) - 'at' into before from public.ss_subs s where id = it;
+  j := public.ss_auto(lv, null, null);
+  r := r || case when (select to_jsonb(s) - 'at' from public.ss_subs s where id = it) = before then 'PASS' else 'FAIL' end || ' auto leaves a locked row alone' || E'\n';
+  r := r || case when jsonb_array_length(j->'items') >= 1 then 'PASS' else 'FAIL' end || ' auto decides the open rows' || E'\n';
+  r := r || case when (select count(*) from public.acad_notices where tag like 'sub-%' and at > now() - interval '1 minute') = 0 then 'PASS' else 'FAIL' end || ' draft sends no notices' || E'\n';
+  perform public.ss_lock(it, false);
+  r := r || case when not (select locked from public.ss_subs where id = it) then 'PASS' else 'FAIL' end || ' unlock' || E'\n';
+  j := public.ss_choices(it2);
+  r := r || case when j ? 'sub' and j ? 'swap' and j ? 'reasons' then 'PASS' else 'FAIL' end || ' choices shape' || E'\n';
+  r := r || case when (public.ss_list(d, d) -> 0) ? 'kind' and (public.ss_list(d, d) -> 0) ? 'locked' then 'PASS' else 'FAIL' end || ' ss_list carries kind / lock' || E'\n';
+
+  perform set_config('request.jwt.claims', json_build_object('sub', tch, 'role', 'authenticated')::text, true);
+  begin perform public.ss_choose(it, jsonb_build_object('kind', null)); r := r || 'FAIL teacher arranged' || E'\n';
+  exception when others then r := r || case when sqlstate = '42501' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' non-arranger refused' || E'\n'; end;
+  select count(*) into n from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+    where s.nspname = 'public' and p.proname in ('ss_choose','ss_lock','ss_auto','ss_choices')
+      and (has_function_privilege('anon', p.oid, 'execute') or not ('search_path=""' = any(p.proconfig)) or not p.prosecdef);
+  r := r || case when n = 0 then 'PASS' else 'FAIL ' || n end || ' RPCs definer, search_path, no anon' || E'\n';
+  raise exception 'ROLLED BACK%', E'\n' || r;
+end $$;
