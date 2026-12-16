@@ -33,7 +33,7 @@ function doPost(e) {
 // only files this site put there (description = "<bucket>/<path>" of a THK-Academic bucket)
 function get_(id) {
   const f = DriveApp.getFileById(String(id || ''));
-  if (!/^(sv-photos|lesson-plans|acad-news)\//.test(f.getDescription() || '')) return out_({ ok: false, error: 'forbidden' });
+  if (!/^(sv-photos|lesson-plans|acad-news|ss-signs)\//.test(f.getDescription() || '')) return out_({ ok: false, error: 'forbidden' });
   const blob = f.getBlob();
   return out_({ ok: true, mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) });
 }

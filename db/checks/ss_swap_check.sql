@@ -129,3 +129,114 @@ begin
   r := r || case when n = 0 then 'PASS' else 'FAIL ' || n end || ' RPCs definer, search_path, no anon' || E'\n';
   raise exception 'ROLLED BACK%', E'\n' || r;
 end $$;
+
+-- Block 3 (Task 3): publish, signing order and rights, edit after signing.
+do $$
+declare r text := ''; ar uuid; ta uuid; tch uuid; dp uuid; hd uuid; sl record; c record; wk date; d date; lv uuid; x record; it uuid; old_u uuid; new_u uuid;
+  n int; j jsonb; p text; today date := (now() at time zone 'Asia/Bangkok')::date; v_dept text;
+  procedure_as text;
+begin
+  select * into c from private.ss_term(); wk := date_trunc('week', today + 7)::date;
+  select id into ar from public.profiles where (app_access->>'acad_admin')::boolean and role not in ('pending','parent','security','executive') limit 1;
+  select s.*, n.user_id u into sl from public.tt_slots s join public.tt_teachers n on n.year = s.year and n.term = s.term and n.name = s.teacher and n.confirmed and n.user_id is not null
+    where s.year = c.y and s.term = c.t and s.kind = 'class' and s.day between 1 and 5 and n.user_id <> ar order by s.grade, s.room, s.day, s.period limit 1;
+  ta := sl.u; d := wk + sl.day - 1;
+  select p2.id into tch from public.profiles p2 where p2.role = 'teacher' and p2.id <> ta and coalesce((p2.app_access->>'acad_admin')::boolean, false) = false
+    and not exists (select 1 from public.ss_roles z where z.user_id = p2.id) order by p2.id limit 1;
+  select p2.id into dp from public.profiles p2 where p2.role = 'teacher' and p2.id not in (ta, tch) and coalesce((p2.app_access->>'acad_admin')::boolean, false) = false order by p2.id limit 1;
+  select p2.id into hd from public.profiles p2 where p2.role = 'teacher' and p2.id not in (ta, tch, dp) and coalesce((p2.app_access->>'acad_admin')::boolean, false) = false order by p2.id limit 1;
+  select dept into v_dept from public.ss_people where user_id = ta;
+  if v_dept is null then v_dept := 'ทดสอบ'; insert into public.ss_people (user_id, dept) values (ta, v_dept) on conflict (user_id) do update set dept = excluded.dept; end if;
+  delete from public.ss_heads where dept = v_dept; insert into public.ss_heads (dept, user_id) values (v_dept, hd);
+  update public.ss_settings set deputy_user = dp where id = 1;
+
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', ar, 'role', 'authenticated')::text, true);
+  lv := (public.ss_leave_save(jsonb_build_object('user_id', ta, 'from_date', d, 'to_date', d, 'subject_kind', 'personal', 'form', true))->>'id')::uuid;
+  begin perform public.ss_publish(lv); r := r || 'FAIL published with waiting rows' || E'\n';
+  exception when others then r := r || case when sqlerrm like '%รอจัด%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' publish refused while rows wait' || E'\n'; end;
+  perform public.ss_auto(lv);
+  for x in select id from public.ss_subs where leave_id = lv and status = 'waiting' loop
+    perform public.ss_choose(x.id, jsonb_build_object('kind', 'none', 'note', 'ให้ทำใบงาน')); end loop;
+  perform public.ss_publish(lv);
+  r := r || case when (select flow from public.ss_leaves where id = lv) = 'published' then 'PASS' else 'FAIL' end || ' published' || E'\n';
+  perform set_config('role', 'postgres', true);
+  select count(*) into n from public.acad_notices where tag = 'sub-sign' and at > now() - interval '1 minute' and user_id = ta;
+  r := r || case when n = 1 then 'PASS' else 'FAIL ' || n end || ' requester told to sign' || E'\n';
+  perform set_config('role', 'authenticated', true);
+
+  -- outsider / out of turn
+  perform set_config('request.jwt.claims', json_build_object('sub', tch, 'role', 'authenticated')::text, true);
+  begin perform public.ss_form(lv); r := r || 'FAIL outsider read the form' || E'\n';
+  exception when others then r := r || case when sqlstate = '42501' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' outsider cannot read the form' || E'\n'; end;
+  begin insert into storage.objects (bucket_id, name, owner) values ('ss-signs', lv || '/requester-abcdef.jpg', tch); r := r || 'FAIL outsider uploaded' || E'\n';
+  exception when others then r := r || 'PASS outsider cannot upload a signature' || E'\n'; end;
+  perform set_config('request.jwt.claims', json_build_object('sub', hd, 'role', 'authenticated')::text, true);
+  begin insert into storage.objects (bucket_id, name, owner) values ('ss-signs', lv || '/head-abcdef.jpg', hd); r := r || 'FAIL head uploaded before the requester signed' || E'\n';
+  exception when others then r := r || 'PASS head cannot upload before the requester' || E'\n'; end;
+
+  -- requester: someone else's file refused, own file ok
+  perform set_config('role', 'postgres', true);
+  insert into storage.objects (bucket_id, name, owner) values ('ss-signs', lv || '/requester-zzzzzz.jpg', ar);
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', ta, 'role', 'authenticated')::text, true);
+  begin perform public.ss_sign(lv, 'requester', null, null, null, lv || '/requester-zzzzzz.jpg'); r := r || 'FAIL signed with another person''s file' || E'\n';
+  exception when others then r := r || case when sqlerrm like '%ลายมือชื่อ%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' another person''s file refused' || E'\n'; end;
+  insert into storage.objects (bucket_id, name, owner) values ('ss-signs', lv || '/requester-aaaaaa.jpg', ta);
+  perform public.ss_sign(lv, 'requester', null, null, null, lv || '/requester-aaaaaa.jpg');
+  r := r || case when exists (select 1 from public.ss_signs where leave_id = lv and role = 'requester') then 'PASS' else 'FAIL' end || ' requester signed' || E'\n';
+
+  -- every row signer
+  for x in select id, sub_user from public.ss_subs where leave_id = lv and status = 'assigned' loop
+    perform set_config('request.jwt.claims', json_build_object('sub', x.sub_user, 'role', 'authenticated')::text, true);
+    p := lv || '/' || x.id || '-bbbbbb.jpg';
+    insert into storage.objects (bucket_id, name, owner) values ('ss-signs', p, x.sub_user);
+    perform public.ss_sign(lv, 'row', x.id, null, null, p);
+  end loop;
+  r := r || case when not exists (select 1 from public.ss_subs where leave_id = lv and status = 'assigned' and signed_at is null) then 'PASS' else 'FAIL' end || ' every row signed by its teacher' || E'\n';
+
+  perform set_config('request.jwt.claims', json_build_object('sub', dp, 'role', 'authenticated')::text, true);
+  begin perform public.ss_sign(lv, 'deputy', null, 'allow', null, lv || '/deputy-cccccc.jpg'); r := r || 'FAIL deputy before head' || E'\n';
+  exception when others then r := r || case when sqlstate = '42501' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' deputy waits for the head' || E'\n'; end;
+  perform set_config('request.jwt.claims', json_build_object('sub', hd, 'role', 'authenticated')::text, true);
+  insert into storage.objects (bucket_id, name, owner) values ('ss-signs', lv || '/head-dddddd.jpg', hd);
+  begin perform public.ss_sign(lv, 'head', null, 'other', '', lv || '/head-dddddd.jpg'); r := r || 'FAIL other without text' || E'\n';
+  exception when others then r := r || case when sqlerrm like '%ระบุ%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' "other" needs text' || E'\n'; end;
+  perform public.ss_sign(lv, 'head', null, 'allow', null, lv || '/head-dddddd.jpg');
+  perform set_config('request.jwt.claims', json_build_object('sub', ta, 'role', 'authenticated')::text, true);
+  begin perform public.ss_sign(lv, 'deputy', null, 'allow', null, lv || '/requester-aaaaaa.jpg'); r := r || 'FAIL wrong deputy' || E'\n';
+  exception when others then r := r || case when sqlstate = '42501' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' only the deputy account signs as deputy' || E'\n'; end;
+  perform set_config('request.jwt.claims', json_build_object('sub', dp, 'role', 'authenticated')::text, true);
+  insert into storage.objects (bucket_id, name, owner) values ('ss-signs', lv || '/deputy-eeeeee.jpg', dp);
+  perform public.ss_sign(lv, 'deputy', null, 'allow', null, lv || '/deputy-eeeeee.jpg');
+  perform set_config('role', 'postgres', true);   -- ss_leaves RLS hides the leave from the deputy
+  r := r || case when (select flow from public.ss_leaves where id = lv) = 'signed' then 'PASS' else 'FAIL' end || ' all signed -> flow signed' || E'\n';
+  perform set_config('role', 'authenticated', true);
+  j := public.ss_form(lv);
+  r := r || case when j ? 'leave' and j ? 'items' and j ? 'signs' and jsonb_array_length(j->'signs') = 3 then 'PASS' else 'FAIL' end || ' deputy reads the form' || E'\n';
+
+  -- edit after signing: new teacher on a signed row
+  perform set_config('request.jwt.claims', json_build_object('sub', ar, 'role', 'authenticated')::text, true);
+  select s.id, s.sub_user into it, old_u from public.ss_subs s where s.leave_id = lv and s.status = 'assigned' and s.kind = 'sub' limit 1;
+  if it is not null then
+    select (e->>'user_id')::uuid into new_u from jsonb_array_elements(public.ss_choices(it)->'sub') e
+      where e->>'busy' = '' and (e->>'user_id')::uuid <> old_u limit 1;
+    perform public.ss_choose(it, jsonb_build_object('kind', 'sub', 'user', new_u));
+    r := r || case when (select signed_at is null and sign_path is null from public.ss_subs where id = it) then 'PASS' else 'FAIL' end || ' changed row needs a new signature' || E'\n';
+    r := r || case when (select array_agg(role order by role) from public.ss_signs where leave_id = lv) = array['requester'] then 'PASS' else 'FAIL' end || ' head + deputy cleared, requester kept' || E'\n';
+    r := r || case when (select flow from public.ss_leaves where id = lv) = 'published' then 'PASS' else 'FAIL' end || ' flow back to published' || E'\n';
+    perform set_config('role', 'postgres', true);
+    r := r || case when exists (select 1 from public.acad_notices where user_id = old_u and tag = 'sub-removed' and at > now() - interval '1 minute') then 'PASS' else 'FAIL' end || ' old teacher told' || E'\n';
+    perform set_config('role', 'authenticated', true);
+    perform set_config('request.jwt.claims', json_build_object('sub', new_u, 'role', 'authenticated')::text, true);
+    r := r || case when public.ss_sign_todo() @> jsonb_build_array(jsonb_build_object('role', 'row', 'item_id', it)) then 'PASS' else 'FAIL' end || ' new teacher sees the signature to do' || E'\n';
+  else r := r || 'SKIP no assigned sub row' || E'\n'; end if;
+
+  perform set_config('role', 'postgres', true);
+  select count(*) into n from pg_proc p2 join pg_namespace s on s.oid = p2.pronamespace
+    where s.nspname = 'public' and p2.proname in ('ss_publish','ss_sign','ss_form','ss_sign_todo','ss_heads_set','ss_settings_save')
+      and (has_function_privilege('anon', p2.oid, 'execute') or not ('search_path=""' = any(p2.proconfig)) or not p2.prosecdef);
+  r := r || case when n = 0 then 'PASS' else 'FAIL ' || n end || ' RPCs definer, search_path, no anon' || E'\n';
+  r := r || case when (select not public from storage.buckets where id = 'ss-signs') then 'PASS' else 'FAIL' end || ' bucket private' || E'\n';
+  raise exception 'ROLLED BACK%', E'\n' || r;
+end $$;
