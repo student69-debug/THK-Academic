@@ -399,3 +399,4 @@ html.dark .hs-dots button{background:rgba(219,231,243,.3)}html.dark .hs-dots but
 .mx-att{width:96px;min-width:84px}
 #mx-t td:nth-child(2){min-width:170px}#mx-t td:nth-child(4){white-space:nowrap}
 @media screen{html.dark .mx-card{background:var(--surf);border-color:var(--ink-200)}html.dark .chip-tick{border-color:var(--ink-200)}}
+.stu-acts{display:flex;gap:8px;margin-top:12px}.stu-acts .btn{flex:1 1 0;min-height:44px}

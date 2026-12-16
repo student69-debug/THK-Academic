@@ -354,8 +354,11 @@
       <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261213j" alt="ตราโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม" width="180"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">ข่าวสาร ศูนย์สอบจำลอง และกลุ่ม LINE ห้องเรียนของฉัน</div></div>
       <div style="margin-top:16px">${window.Push ? Push.slot('แจ้งเมื่อมีข่าวสารและประกาศใหม่สำหรับระดับชั้นของคุณ') : ''}</div>
       <div id="acs-me" style="margin-top:16px">กำลังโหลด…</div>
-      <button type="button" class="btn ghost" id="si-out" style="width:100%;margin-top:12px">${icon('log-out', 'i16')}ออกจากระบบ</button></div>`;
+      <div class="stu-acts"><button type="button" class="btn secondary" id="si-back">${icon('arrow-left', 'i16')}กลับ</button>
+        <button type="button" class="btn ghost" id="si-out">${icon('log-out', 'i16')}ออกจากระบบ</button></div></div>`;
     UI.refreshIcons(); syncTheme();
+    // กลับ: back to the page that opened this one (TK Life's icon); opened directly = TK Life's address
+    $('#si-back').addEventListener('click', () => { if (history.length > 1 && document.referrer) history.back(); else location.href = '../TK-Life/'; });
     $('#si-out').addEventListener('click', () => sb.auth.signOut().then(() => { ls.set('acad-si', 'stu'); location.reload(); }));
     if (window.Push) { Push.register(); Push.fillAll(g); }   // students: TK-Academic news notifications (push_subscribe allows role parent)
     // the same module TK Life loads (js/student-module.js): news + class LINE group, rights decided by the database
