@@ -419,6 +419,18 @@ html.dark .hs-dots button{background:rgba(219,231,243,.3)}html.dark .hs-dots but
   .ss-arr .btn{min-height:44px}
 }
 .ss-arr .row-acts{display:flex !important;flex-direction:row !important;flex-wrap:wrap;gap:6px;align-items:center}
+/* จับคู่ชื่อครู on phones: one card per name (name + status, account select, button), no sideways scroll */
+@media (max-width:640px){
+  #tt-m thead{display:none}
+  #tt-m,#tt-m tbody,#tt-m tr,#tt-m td{display:block;width:auto}
+  #tt-m tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;border-bottom:1px solid var(--line);padding:10px 0}
+  #tt-m td,#tt-m td.pin-acts{border:0;padding:0;min-width:0 !important;position:static !important;background:none !important;box-shadow:none !important}
+  #tt-m td:nth-child(1){order:1}#tt-m td:nth-child(3){order:2}
+  #tt-m td:nth-child(2){order:3;flex:1 1 100%}#tt-m td:nth-child(4){order:4;flex:1 1 100%}
+  #tt-m tr.pg-hide{display:none}
+  #tt-m select{width:100%}
+  #tt-m td .btn{width:100% !important;min-height:44px;justify-content:center}
+}
 /* แบบจัดสอนแทน / แลกคาบ (school paper form) */
 .ssf .ssf-page{padding-bottom:8px}
 .ssf .ssf-page+.ssf-page{border-top:1px dashed #999;margin-top:14px;padding-top:10px}
