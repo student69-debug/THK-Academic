@@ -70,7 +70,8 @@
   const reasons = new Map();   // item id -> reason text from the last auto run (this tab only)
 
   const tabsBar = (cur) => {
-    const t = [['day', 'ตารางสอนแทนรายวัน'], ['mine', 'สอนแทนของฉัน']].concat(arranger() ? [['leaves', 'การลา / ไปราชการ'], ['report', 'รายงาน'], ['settings', 'ตั้งค่า']] : []);
+    // owner (16 Dec 2026): every teacher records and arranges their own leave; arrangers see everyone's
+    const t = [['day', 'ตารางสอนแทนรายวัน'], ['mine', 'สอนแทนของฉัน'], ['leaves', arranger() ? 'การลา / ไปราชการ' : 'การลาของฉัน']].concat(arranger() ? [['report', 'รายงาน'], ['settings', 'ตั้งค่า']] : []);
     return `<div class="tabs">${t.map(([k, l]) => `<a href="#/sub${k === 'day' ? '' : k === 'mine' ? '/mine' : '?tab=' + k}" class="${k === cur ? 'on' : ''}">${esc(l)}</a>`).join('')}${CL.tab('#/sub?tab=history', cur === 'history')}</div>`;
   };
   const out = (cur, html) => App.setPage('จัดสอนแทน', `${tabsBar(cur)}<div style="margin-top:12px">${html}</div>`);
@@ -87,7 +88,7 @@
     try {
       await loadPeriods();
       if (tab === 'mine') return mine();
-      if (tab === 'leaves' && arranger()) return leaves();
+      if (tab === 'leaves') return leaves();
       if (tab === 'report' && arranger()) return report(q);
       if (tab === 'settings' && arranger()) return settings();
       return day(q.get('d') || today());
@@ -184,9 +185,10 @@
   const TYPES = [['personal', 'ลากิจ'], ['duty', 'ไปราชการ'], ['study', 'ศึกษาดูงาน'], ['sick', 'ลาป่วย'], ['other', 'อื่น ๆ']];
   const WAYS = [['sub', 'กลุ่มสาระที่มีบุคลากรครูผู้สอนไปราชการให้จัดสอนแทน'], ['swap', 'ให้บุคลากรครูผู้สอนที่ลากิจหรือไปราชการแลกคาบ'], ['worksheet', 'มีใบงาน / ใบกิจกรรม พร้อมใบความรู้ หรือสรุปเนื้อหา']];
   const typeOf = (l) => (l ? l.subject_kind || l.kind : 'personal');
-  async function leaveDialog(l, d) {
-    let ppl, ls = [];
-    try { ppl = await loadPeople(); ls = await Store.rpc('ss_leave_list'); } catch (e) { return UI.toast(e.message, 'error'); }
+  async function leaveDialog(l, d, own) {
+    let ppl = [], ls = [];
+    const self = own || !arranger();   // a teacher records only their own leave (the database checks it too)
+    try { if (!self) ppl = await loadPeople(); ls = await Store.rpc('ss_leave_list'); } catch (e) { return UI.toast(e.message, 'error'); }
     const teachers = ppl.filter((p) => p.id);
     // owner (11 Dec 2026): pick the กลุ่มสาระ first, then the teacher list shows only that group
     const cnt = {}; teachers.forEach((p) => { cnt[p.dept || ''] = (cnt[p.dept || ''] || 0) + 1; });
@@ -196,10 +198,10 @@
     const last = (uid) => ls.find((x) => x.user_id === uid && (x.position || x.rank)) || {};
     const ways = (l && l.ways) || ['sub'];
     const legacy = l && !l.form;
-    const dlg = UI.dialog({ title: l ? 'แก้ไขการลา · ' + l.name : 'บันทึกการลา / ไปราชการ', submitLabel: l ? 'บันทึก' : 'บันทึกแล้วไปจัดคาบ',
+    const dlg = UI.dialog({ title: l ? 'แก้ไขการลา · ' + l.name : self ? 'บันทึกการลา / ไปราชการ ของฉัน' : 'บันทึกการลา / ไปราชการ', submitLabel: l ? 'บันทึก' : 'บันทึกแล้วไปจัดคาบ',
       body: `<div class="form-grid">
-        ${l ? '' : `<div class="field" style="grid-column:1/-1"><label for="ss-dept">กลุ่มสาระ</label><select class="input" id="ss-dept"><option value="*">ทุกกลุ่มสาระ (${teachers.length} คน)</option>${depts.map(([k, n]) => `<option value="${esc(k)}">${esc(k || 'ยังไม่ระบุกลุ่มสาระ')} (${n} คน)</option>`).join('')}</select></div>`}
-        <div class="field" style="grid-column:1/-1"><label>ครูผู้ลา *</label>${l ? `<input class="input" value="${esc(l.name)}" disabled>` : `<select class="input" name="user_id" id="ss-teacher" required>${teacherOpts('*')}</select>`}</div>
+        ${l || self ? '' : `<div class="field" style="grid-column:1/-1"><label for="ss-dept">กลุ่มสาระ</label><select class="input" id="ss-dept"><option value="*">ทุกกลุ่มสาระ (${teachers.length} คน)</option>${depts.map(([k, n]) => `<option value="${esc(k)}">${esc(k || 'ยังไม่ระบุกลุ่มสาระ')} (${n} คน)</option>`).join('')}</select></div>`}
+        <div class="field" style="grid-column:1/-1"><label>ครูผู้ลา *</label>${l || self ? `<input class="input" value="${esc(l ? l.name : Store.profile.name || '')}" disabled>` : `<select class="input" name="user_id" id="ss-teacher" required>${teacherOpts('*')}</select>`}</div>
         <div class="field"><label>ประเภท *</label><select class="input" name="type" id="ss-type" required>${(legacy ? Object.entries(KIND) : TYPES).map(([k, t]) => `<option value="${k}" ${typeOf(l) === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
         <div class="field"></div>
         <div class="field"><label>วันที่เริ่มต้น *</label><input class="input" type="date" name="from_date" required min="${addDays(today(), -7)}" max="${addDays(today(), 60)}" value="${esc(l ? l.from_date : d || today())}" ${l && l.flow && l.flow !== 'draft' ? 'disabled' : ''}></div>
@@ -217,7 +219,7 @@
         const from = v.from_date || (l && l.from_date), to = v.to_date || (l && l.to_date);
         if (to < from) throw new Error('วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่มต้น');
         const sk = ['personal', 'duty', 'study'].includes(v.type) ? v.type : '';
-        const p = { id: l ? l.id : null, user_id: l ? l.user_id : v.user_id, from_date: from, to_date: to, note: v.note,
+        const p = { id: l ? l.id : null, user_id: l ? l.user_id : self ? Store.profile.id : v.user_id, from_date: from, to_date: to, note: v.note,
           kind: sk ? '' : v.type, subject_kind: legacy ? '' : sk, form: !legacy,
           position: v.position || '', rank: v.rank || '', order_no: v.order_no || '', order_date: v.order_date || '',
           ways: WAYS.map(([k]) => k).filter((k) => v['way_' + k]) };
@@ -233,19 +235,21 @@
       if (!f.position.value && x.position) f.position.value = x.position;
       if (!f.rank.value && x.rank) f.rank.value = x.rank;
     });
+    if (self && !l) { const x = last(Store.profile.id), f = dlg.form; if (x.position) f.position.value = x.position; if (x.rank) f.rank.value = x.rank; }
     const fh = document.getElementById('ss-fh');
     const showHead = () => { if (fh) fh.hidden = !['personal', 'duty', 'study'].includes(ty.value); };
     if (ty) { ty.addEventListener('change', showHead); showHead(); }
   }
   async function leaves() {
-    const ls = await Store.rpc('ss_leave_list');
-    out('leaves', `<div class="page-head acts-only"><div class="actions"><button class="btn primary" id="ss-leave">${icon('calendar-plus')}บันทึกการลา / ไปราชการ</button></div></div>
+    const ls = await Store.rpc('ss_leave_list'), ar = arranger();
+    out('leaves', `<div class="page-head acts-only"><div class="actions"><button class="btn primary" id="ss-leave">${icon('calendar-plus')}บันทึกการลา / ไปราชการ${ar ? '' : ' ของฉัน'}</button></div></div>
+      ${ar ? '' : `<div class="notice info" style="margin-bottom:12px">${icon('info', 'i16')}<div>บันทึกการลาของคุณ แล้วกด "จัดคาบ" เลือกครูสอนแทน / แลกคาบเอง (ระบบเรียงครูที่เหมาะให้) จากนั้นตรวจทานและประกาศ ครูที่รับคาบ หัวหน้ากลุ่มสาระ และรองผู้อำนวยการจะได้รับแจ้งให้ลงชื่อ</div></div>`}
       <div class="card"><div class="card-body">${ls.length ? `<div class="tbl-wrap"><table class="tbl" id="ss-lv"><thead><tr><th>ครู</th><th>ประเภท</th><th>วันที่</th><th>คาบ</th><th>สถานะ</th><th></th></tr></thead><tbody>
       ${ls.map((l) => `<tr><td><b>${esc(l.name)}</b>${l.note ? `<div class="muted small">${esc(l.note)}</div>` : ''}</td><td>${esc(l.subject_kind ? (TYPES.find((x) => x[0] === l.subject_kind) || [])[1] : KIND[l.kind] || l.kind)}${l.form ? ` ${flowBadge(l.flow)}` : ''}</td>
         <td>${fmtDate(l.from_date)}${l.to_date !== l.from_date ? ' – ' + fmtDate(l.to_date) : ''}</td><td>${l.items}${l.waiting ? ` <span class="badge b-warning">รอจัด ${l.waiting}</span>` : ''}</td>
         <td>${l.status === 'active' ? '<span class="badge b-success">ใช้งาน</span>' : '<span class="badge b-neutral">ยกเลิกแล้ว</span>'}</td>
-        <td>${l.status === 'active' ? `<div class="row-acts">${l.form ? `<a class="btn primary sm" href="#/sub/leave/${esc(l.id)}">${icon('list-checks', 'i16')}จัดคาบ</a>` : `<a class="btn secondary sm" href="#/sub?d=${esc(l.from_date)}">${icon('eye', 'i16')}ดู</a>`}<button class="btn blue sm" data-edit="${esc(l.id)}">${icon('pencil', 'i16')}แก้ไข</button><button class="btn ghost sm" data-cancel="${esc(l.id)}">ยกเลิก</button></div>` : ''}</td></tr>`).join('')}</tbody></table></div>`
-      : UI.empty('ยังไม่มีการลาที่บันทึก', 'calendar-x')}</div></div>`);
+        <td>${l.status === 'active' && (ar || l.form) ? `<div class="row-acts">${l.form ? `<a class="btn primary sm" href="#/sub/leave/${esc(l.id)}">${icon('list-checks', 'i16')}จัดคาบ</a>` : `<a class="btn secondary sm" href="#/sub?d=${esc(l.from_date)}">${icon('eye', 'i16')}ดู</a>`}<button class="btn blue sm" data-edit="${esc(l.id)}">${icon('pencil', 'i16')}แก้ไข</button><button class="btn ghost sm" data-cancel="${esc(l.id)}">ยกเลิก</button></div>` : ''}</td></tr>`).join('')}</tbody></table></div>`
+      : UI.empty(ar ? 'ยังไม่มีการลาที่บันทึก' : 'คุณยังไม่มีการลาที่บันทึก', 'calendar-x')}</div></div>`);
     $('#ss-leave').addEventListener('click', () => leaveDialog(null));
     const t = $('#ss-lv'); if (!t) return;
     t.addEventListener('click', async (e) => {
@@ -259,8 +263,8 @@
 
   /* ---------- arrange one leave (new flow) ---------- */
   async function arrange(id) {
-    if (!arranger()) return out('leaves', `<div class="card"><div class="card-body">${UI.empty('เฉพาะผู้จัดสอนแทน', 'lock')}</div></div>`);
     const f = await Store.rpc('ss_form', { p_leave: id }), l = f.leave, items = f.items || [];
+    if (!arranger() && l.user_id !== Store.profile.id) return out('leaves', `<div class="card"><div class="card-body">${UI.empty('จัดได้เฉพาะการลาของตัวเอง', 'lock')}</div></div>`);
     const pub = l.flow !== 'draft', days = [...new Set(items.map((x) => x.day))];
     const waiting = items.filter((x) => x.status === 'waiting').length;
     const row = (x) => `<tr data-id="${esc(x.id)}"><td>${esc(periodText(x.period))}</td><td><b>${esc(cls(x))}</b><div class="small">${esc(x.subject || '')}</div></td>
@@ -270,7 +274,7 @@
       <td><div class="row-acts"><button type="button" class="btn blue sm" data-choose>${icon('user-round-check', 'i16')}เลือก</button><button type="button" class="btn ghost sm" data-none>ไม่จัด</button>
         ${x.status !== 'waiting' ? '<button type="button" class="btn ghost sm" data-clear>ล้าง</button>' : ''}<button type="button" class="btn secondary sm" data-one title="จัดอัตโนมัติคาบนี้" aria-label="จัดอัตโนมัติคาบนี้">${icon('wand-sparkles', 'i16')}</button></div></td></tr>`;
     out('leaves', `<div class="page-head acts-only"><div class="actions">
-        <a class="btn ghost" href="#/sub?tab=leaves">${icon('arrow-left')}การลาทั้งหมด</a>
+        <a class="btn ghost" href="#/sub?tab=leaves">${icon('arrow-left')}${arranger() ? 'การลาทั้งหมด' : 'การลาของฉัน'}</a>
         <button class="btn green" id="ss-auto-all">${icon('wand-sparkles')}จัดอัตโนมัติทั้งหมด</button>
         <a class="btn primary" href="#/sub/form/${esc(l.id)}">${icon('file-signature')}${pub ? 'ดูแบบฟอร์ม / ลงชื่อ' : 'ตรวจทานและประกาศ'}</a></div></div>
       <div class="card"><div class="card-body"><b>${esc(l.name || '')}</b> · ${esc((TYPES.find((x) => x[0] === (l.subject_kind || l.kind)) || [])[1] || '')} · ${range(l.from_date, l.to_date)} ${flowBadge(l.flow)}
@@ -366,8 +370,10 @@
     const t = today(), up = rows.filter((r) => r.day >= t), past = rows.filter((r) => r.day < t).reverse();
     const tbl = (rs) => `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>วันที่</th><th>คาบ</th><th>ห้อง / วิชา</th><th>สอนแทน</th></tr></thead><tbody>
       ${rs.map((r) => `<tr><td>${fmtDate(r.day)}${r.day === t ? ' <span class="badge b-danger">วันนี้</span>' : ''}</td><td>${esc(periodText(r.period))}</td><td><b>${esc(cls(r))}</b><div class="small">${esc(r.subject || '')}${r.place ? ` · ${esc(r.place)}` : ''}</div></td><td>${esc(r.orig_name || '')}${r.id.endsWith(':back') ? ` <span class="badge b-info">${esc(r.note)}</span>` : r.kind === 'swap' ? ' <span class="badge b-info">แลกคาบ</span>' : ''}${r.form && r.flow === 'published' && !r.signed_at && !r.id.endsWith(':back') ? ` <a class="badge b-warning" href="#/sub/form/${esc(r.leave_id)}">รอคุณลงชื่อ</a>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
-    out('mine', `<div class="card"><div class="card-body"><h3 style="margin-top:0">คาบสอนแทนที่จะถึง (${up.length})</h3>${up.length ? tbl(up) : UI.empty('ไม่มีคาบสอนแทนที่จะถึง', 'calendar-check')}</div></div>
+    out('mine', `<div class="page-head acts-only"><div class="actions"><button class="btn primary" id="ss-my-leave">${icon('calendar-plus')}บันทึกการลา / ไปราชการ ของฉัน</button><a class="btn blue" href="#/sub?tab=leaves">${icon('list-checks')}การลาของฉัน / จัดคาบ</a></div></div>
+      <div class="card"><div class="card-body"><h3 style="margin-top:0">คาบสอนแทนที่จะถึง (${up.length})</h3>${up.length ? tbl(up) : UI.empty('ไม่มีคาบสอนแทนที่จะถึง', 'calendar-check')}</div></div>
       <div class="card" style="margin-top:12px"><div class="card-body"><h3 style="margin-top:0">ที่ผ่านมา 30 วัน (${past.length})</h3>${past.length ? tbl(past) : UI.empty('ไม่มี', 'inbox')}</div></div>`);
+    $('#ss-my-leave').addEventListener('click', () => leaveDialog(null, null, true));
   }
 
   /* ---------- report ---------- */

@@ -40,6 +40,8 @@
   T.tt_duties = [1, 2, 3, 4, 5].map((d) => ({ year: 2569, term: 2, teacher: 'ตัวอย่าง', day: d, period: 0, label: 'โฮมรูม', place: null })).concat([{ year: 2569, term: 2, teacher: 'ตัวอย่าง', day: 1, period: 1, label: 'กิจการนักเรียน', place: null }, { year: 2569, term: 2, teacher: 'ตัวอย่าง', day: 3, period: 1, label: 'ลส.นน. ม.1', place: 'โดม' }, { year: 2569, term: 2, teacher: 'ตัวอย่าง', day: 3, period: 8, label: 'ชุมนุม', place: null }, { year: 2569, term: 2, teacher: 'ตัวอย่าง', day: 3, period: 10, label: 'PLC', place: null }, { year: 2569, term: 2, teacher: 'ตัวอย่าง', day: 3, period: 11, label: 'PLC', place: null }, { year: 2569, term: 2, teacher: 'ตัวอย่าง', day: 2, period: 7, label: 'เลือกเสรี ม.1', place: '912' }]);
   T.tt_periods = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((p) => ({ year: 2569, term: 2, period: p, starts: '08:' + (10 + p * 5) + ':00', ends: '09:' + (10 + p * 5) + ':00' }));
   T.ss_roles = [{ user_id: 'u1' }];
+  if (new URLSearchParams(location.search).get('tch')) { // &tch=1: an ordinary teacher (not arranger, not admin) arranging own leave l2
+    T.ss_roles = []; T.profiles[0].app_access = {}; ssForm.leave.user_id = 'u1'; ssForm.can.arrange = false; }
   T.ss_people = [{ dept: 'คณิตศาสตร์' }];
   T.ss_settings = [{ id: 1, max_run: 3, deputy_user: 'u1', deputy_name: 'นายยุทธนา กองโค' }]; T.ss_heads = [{ dept: 'คณิตศาสตร์', user_id: 'u2' }];
   { const td = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10), dd = (n) => new Date(Date.parse(td) + n * 864e5).toISOString().slice(0, 10);

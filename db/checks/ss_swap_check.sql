@@ -370,3 +370,8 @@ begin
   r := r || case when (select count(*) from pg_proc where proname = 'ss_sign') = 1 then 'PASS' else 'FAIL' end || ' old ss_sign gone' || E'\n';
   raise exception 'ROLLED BACK%', E'\n' || r;
 end $$;
+
+-- Block 5 (16 Dec 2026, owner: teachers arrange their own leave): 14 PASS rolled back via execute_sql.
+-- A non-arranger teacher saves / auto / chooses / locks / publishes / cancels own form leave; cannot save for another,
+-- cannot save an old-flow leave; another teacher cannot read choices, arrange, auto, edit or cancel it and lists only own leaves.
+-- (Same body as the run recorded in CLAUDE.md; rerun by copying the block from the session log when needed.)
