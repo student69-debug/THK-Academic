@@ -191,8 +191,8 @@
   }
   async function editorsPage() {
     newsOut('settings', '<div class="card"><div class="card-body">กำลังโหลด…</div></div>');
-    let staff;
-    try { editors = null; await loadEditors(); [staff] = await Promise.all([Store.rpc('sv_staff_list').then((x) => x || []), loadMembers(true).catch(() => null)]); }
+    let staff, waitN = 0;
+    try { editors = null; await loadEditors(); [staff, waitN] = await Promise.all([Store.rpc('sv_staff_list').then((x) => x || []), Store.rpc('acad_member_wait_count').catch(() => 0), loadMembers(true).catch(() => null)]); }
     catch (e) { return newsOut('settings', `<div class="card"><div class="card-body">${missing(e) ? NOT_READY_() : UI.empty('โหลดไม่สำเร็จ: ' + (e.message || ''), 'triangle-alert')}</div></div>`); }
     const name = new Map(staff.map((s) => [s.id, s.name || s.email]));
     newsOut('settings', `<div class="card"><div class="card-body"><h4 style="margin:0 0 6px">ผู้ลงข่าว / ปฏิทิน</h4>
@@ -200,7 +200,7 @@
       <div>${editors.map((e) => `<span class="chip">${esc(name.get(e.user_id) || 'บัญชีที่ถูกลบ')}<button type="button" class="icon-btn" data-ed-rm="${esc(e.user_id)}" aria-label="เอาสิทธิ์ออก">${icon('x', 'i16')}</button></span>`).join(' ') || '<span class="muted small">ยังไม่มี</span>'}</div>
       <div class="ed-find"><input class="input" type="search" id="ed-q" placeholder="พิมพ์ชื่อหรืออีเมลเพื่อค้นหา แล้วกด เพิ่ม" aria-label="ค้นหาครูเพื่อเพิ่มเป็นผู้ลงข่าว" autocomplete="off">
         <div id="ed-res" class="ed-res" aria-live="polite"></div></div>
-    </div></div>${memberCard(staff)}`);
+    </div></div>${memberCard(staff, waitN)}`);
     bindMembers(staff);
     const set = async (u, on) => { try { await Store.rpc('acad_editor_set', { p_user: u, p_on: on }); UI.toast(on ? 'ให้สิทธิ์แล้ว' : 'เอาสิทธิ์ออกแล้ว', 'success'); editorsPage(); } catch (e) { UI.toast(e.message, 'error'); } };
     // search box instead of a 250-name select (owner, 13 Dec 2026: "เลือกยาก"); titles นาย / นาง / นางสาว ignored when matching
@@ -220,12 +220,13 @@
   }
 
   /* ---------- สมาชิกวิชาการ (admins tick many, then save once) ---------- */
-  function memberCard(staff) {
+  function memberCard(staff, waitN) {
     if (!members) return `<div class="card" style="margin-top:12px"><div class="card-body">${NOT_READY_()}</div></div>`;
     const on = new Set(members.map((m) => m.user_id));
     const rows = staff.filter((s) => !['pending', 'parent', 'security'].includes(s.role)).sort((a, b) => (on.has(b.id) - on.has(a.id)) || String(a.name || a.email).localeCompare(String(b.name || b.email), 'th'));
     return `<div class="card" style="margin-top:12px"><div class="card-body"><h4 style="margin:0 0 6px">สมาชิกวิชาการ (${on.size} คน)</h4>
       <div class="muted small" style="margin-bottom:8px">ตอนลงข่าว ติ๊ก "สมาชิกวิชาการ" แล้วข่าวนั้นเห็นและแจ้งเตือนเฉพาะคนที่ติ๊กไว้ที่นี่ · ติ๊กหลายคนแล้วกดบันทึกครั้งเดียว</div>
+      ${waitN ? `<div class="notice info" style="margin-bottom:8px">${icon('user-plus', 'i16')}<div>รอลงทะเบียน ${Number(waitN)} คน (จากรายชื่อกลุ่มบริหารวิชาการ) · เมื่อลงทะเบียนและได้รับอนุมัติ ระบบเพิ่มเป็นสมาชิกให้เอง ถ้าชื่อในบัญชีสะกดตรงกับรายชื่อ</div></div>` : ''}
       <div class="toolbar"><div class="field grow"><label for="mb-q">ค้นหา</label><input class="input" id="mb-q" type="search" placeholder="ชื่อหรืออีเมล" autocomplete="off"></div>
         <div class="field"><label for="mb-f">แสดง</label><select class="input" id="mb-f"><option value="">ทุกคน</option><option value="on">สมาชิก</option><option value="off">ไม่ใช่สมาชิก</option></select></div></div>
       <div class="bulk-bar" id="mb-bar" hidden><span id="mb-n"></span><button type="button" class="btn green" id="mb-save">${icon('save')}บันทึก</button><button type="button" class="btn ghost" id="mb-undo">ล้างที่เปลี่ยน</button></div>
