@@ -124,6 +124,18 @@ t('จัดสอนแทน: choice text for สอนแทน / แลก�
   const r = reasonText({ same: { total: 8, free: 0, class: 6, leave: 1, sub: 1, swap: 0 }, other: { free: 0, total: 40 }, swap: { teachers: 5, options: 0 } });
   assert.ok(r.includes('ติดสอน 6') && r.includes('แลกคาบ') && r.includes('กลุ่มอื่นว่าง 0'));
 });
+t('สอนแทนของฉัน: covers + the classes the leave teacher takes back through a swap, each on its own day', () => {
+  const { myRows } = ctx.SUB._test;
+  const rows = [{ id: 'a', day: '2026-12-21', period: 2, grade: 1, room: 1, subject: 'คณิต', status: 'assigned', kind: 'sub', sub_user: 'me', orig_user: 'x', orig_name: 'ครูลา' },
+    { id: 'b', day: '2026-12-21', period: 3, grade: 2, room: 4, subject: 'ไทย', status: 'assigned', kind: 'swap', sub_user: 'y', orig_user: 'me', orig_name: 'ฉัน', sub_name: 'ครูวาย',
+      swap_day: '2026-12-23', swap_period: 5, swap_grade: 2, swap_room: 4, swap_subject: 'สังคม' },
+    { id: 'c', day: '2026-12-22', period: 1, grade: 3, room: 1, status: 'waiting', sub_user: null, orig_user: 'z' }];
+  const m = JSON.parse(JSON.stringify(myRows(rows, 'me')));
+  assert.equal(m.length, 2);
+  assert.deepEqual(m.map((r) => [r.day, r.period, r.subject]), [['2026-12-21', 2, 'คณิต'], ['2026-12-23', 5, 'สังคม']]);
+  assert.ok(m[1].note.includes('แลกคาบ') && m[1].note.includes('ครูวาย'));
+  assert.equal(JSON.parse(JSON.stringify(ctx.SUB._test.dayRows(rows, '2026-12-23'))).length, 0, 'a swap row stays on its own day in the day table');
+});
 vm.runInContext(fs.readFileSync(new URL('../js/subform.js', import.meta.url), 'utf8'), ctx);
 t('แบบจัดสอนแทน: pages by day count (2 = page 1, 3 = page 2, 4 = page 1 twice), every period row printed, text escaped', () => {
   const { sizes, layoutOf, sheet } = ctx.SUBF._test;

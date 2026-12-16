@@ -41,6 +41,7 @@
   T.tt_periods = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((p) => ({ year: 2569, term: 2, period: p, starts: '08:' + (10 + p * 5) + ':00', ends: '09:' + (10 + p * 5) + ':00' }));
   T.ss_roles = [{ user_id: 'u1' }];
   T.ss_people = [{ dept: 'คณิตศาสตร์' }];
+  T.ss_settings = [{ id: 1, max_run: 3, deputy_user: 'u1', deputy_name: 'นายยุทธนา กองโค' }]; T.ss_heads = [{ dept: 'คณิตศาสตร์', user_id: 'u2' }];
   { const td = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10), dd = (n) => new Date(Date.parse(td) + n * 864e5).toISOString().slice(0, 10);
     T.acad_editors = [{ user_id: 'u2' }];
     T.acad_news = [{ id: 'n1', title: 'ประกาศ: กำหนดการสอบกลางภาคเรียนที่ 2/2569 และการส่งคะแนนเก็บของทุกกลุ่มสาระ', body: 'ขอให้ครูทุกท่านส่งคะแนนเก็บภายในวันศุกร์\nรายละเอียดตามไฟล์แนบ <b>ทดสอบ</b>', aud_staff: true, aud_grades: [4, 5, 6], pinned: true, files: [{ path: 'n1/a.jpg', name: 'ประกาศ.jpg', type: 'image' }, { path: 'n1/b.pdf', name: 'กำหนดการสอบกลางภาคเรียนที่สองฉบับเต็ม.pdf', type: 'pdf' }], by_name: 'ผู้ดูแลตัวอย่าง', at: new Date().toISOString() },

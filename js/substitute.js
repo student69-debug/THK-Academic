@@ -59,6 +59,14 @@
     return `ครูกลุ่มสาระเดียวกัน ${s.total || 0} คน: ว่าง ${s.free || 0} · ติดสอน ${s.class || 0} · ลา ${s.leave || 0} · สอนแทน / แลกคาบอื่น ${(s.sub || 0) + (s.swap || 0)}`
       + ` · กลุ่มอื่นว่าง ${o.free || 0} · แลกคาบ: ครูที่สอนห้องนี้ ${w.teachers || 0} คน ทางเลือก ${w.options || 0}`;
   }
+  // ss_list also returns swaps whose swap_day is in the range; the day table shows each row on its own day only
+  const dayRows = (rows, d) => rows.filter((r) => r.day === d);
+  // my periods: covers (sub or swap partner) + the classes I take back through a swap (on the swap day)
+  const myRows = (rows, me) => rows.filter((r) => r.status === 'assigned' && r.sub_user === me)
+    .concat(rows.filter((r) => r.status === 'assigned' && r.kind === 'swap' && r.orig_user === me && r.swap_day)
+      .map((r) => ({ ...r, id: r.id + ':back', day: r.swap_day, period: r.swap_period, grade: r.swap_grade, room: r.swap_room, subject: r.swap_subject, place: '',
+        orig_name: r.sub_name, note: `แลกคาบกับ ${r.sub_name || ''}` })))
+    .sort((a, b) => (a.day + String(a.period).padStart(2, '0')).localeCompare(b.day + String(b.period).padStart(2, '0')));
   const reasons = new Map();   // item id -> reason text from the last auto run (this tab only)
 
   const tabsBar = (cur) => {
@@ -88,7 +96,7 @@
 
   /* ---------- day table ---------- */
   async function day(d) {
-    const rows = await list(d, d), ar = arranger();
+    const rows = dayRows(await list(d, d), d), ar = arranger();
     const n = (s) => rows.filter((r) => r.status === s).length;
     const oldWaiting = rows.filter((r) => r.status === 'waiting' && !r.form).length;   // the day button only arranges old-style leaves
     const away = new Set(rows.map((r) => r.orig_user)).size;
@@ -354,10 +362,10 @@
 
   /* ---------- mine ---------- */
   async function mine() {
-    const rows = (await list(addDays(today(), -30), addDays(today(), 60))).filter((r) => r.sub_user === Store.profile.id && r.status === 'assigned');
+    const rows = myRows(await list(addDays(today(), -30), addDays(today(), 60)), Store.profile.id);
     const t = today(), up = rows.filter((r) => r.day >= t), past = rows.filter((r) => r.day < t).reverse();
     const tbl = (rs) => `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>วันที่</th><th>คาบ</th><th>ห้อง / วิชา</th><th>สอนแทน</th></tr></thead><tbody>
-      ${rs.map((r) => `<tr><td>${fmtDate(r.day)}${r.day === t ? ' <span class="badge b-danger">วันนี้</span>' : ''}</td><td>${esc(periodText(r.period))}</td><td><b>${esc(cls(r))}</b><div class="small">${esc(r.subject || '')}${r.place ? ` · ${esc(r.place)}` : ''}</div></td><td>${esc(r.orig_name || '')}</td></tr>`).join('')}</tbody></table></div>`;
+      ${rs.map((r) => `<tr><td>${fmtDate(r.day)}${r.day === t ? ' <span class="badge b-danger">วันนี้</span>' : ''}</td><td>${esc(periodText(r.period))}</td><td><b>${esc(cls(r))}</b><div class="small">${esc(r.subject || '')}${r.place ? ` · ${esc(r.place)}` : ''}</div></td><td>${esc(r.orig_name || '')}${r.id.endsWith(':back') ? ` <span class="badge b-info">${esc(r.note)}</span>` : r.kind === 'swap' ? ' <span class="badge b-info">แลกคาบ</span>' : ''}${r.form && r.flow === 'published' && !r.signed_at && !r.id.endsWith(':back') ? ` <a class="badge b-warning" href="#/sub/form/${esc(r.leave_id)}">รอคุณลงชื่อ</a>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
     out('mine', `<div class="card"><div class="card-body"><h3 style="margin-top:0">คาบสอนแทนที่จะถึง (${up.length})</h3>${up.length ? tbl(up) : UI.empty('ไม่มีคาบสอนแทนที่จะถึง', 'calendar-check')}</div></div>
       <div class="card" style="margin-top:12px"><div class="card-body"><h3 style="margin-top:0">ที่ผ่านมา 30 วัน (${past.length})</h3>${past.length ? tbl(past) : UI.empty('ไม่มี', 'inbox')}</div></div>`);
   }
@@ -385,12 +393,43 @@
   /* ---------- settings ---------- */
   async function settings() {
     const ppl = await loadPeople(true), admin = Store.isAdmin();
-    out('settings', `<div class="card"><div class="card-body"><div class="notice info">${icon('info', 'i16')}<div>กลุ่มสาระใช้ให้คะแนน "กลุ่มสาระเดียวกัน" (+10) ตอนเรียงรายชื่อครูแทน · ครูที่มีป้าย "ยังไม่มีตารางสอน" เลือกเป็นครูแทนได้ด้วยมือ แต่ปุ่มจัดอัตโนมัติจะไม่เลือก ให้จับคู่ชื่อที่ ตารางสอน → จับคู่ชื่อครู · ${admin ? 'ติ๊ก "ผู้จัดสอนแทน" ให้ครูที่บันทึกการลาและจัดครูแทนได้' : 'ผู้ดูแล TK-Academic เป็นคนให้สิทธิ์ผู้จัดสอนแทน'}</div></div>
+    const [{ data: st }, { data: hs }, staff] = await Promise.all([Store.sb.from('ss_settings').select('*').eq('id', 1).maybeSingle(), Store.sb.from('ss_heads').select('dept,user_id'),
+      admin ? Store.rpc('sv_staff_list') : Promise.resolve([])]);
+    const nameOf = new Map((staff || []).map((u) => [u.id, u.name || u.email])); ppl.forEach((p) => nameOf.set(p.id, p.name));
+    const set = st || { max_run: 3, deputy_name: 'นายยุทธนา กองโค' };
+    const signCard = `<div class="card" style="margin-bottom:12px"><div class="card-body"><h3 style="margin-top:0">ผู้ลงนามแบบจัดสอนแทน / แลกคาบ</h3>
+      <div class="notice info">${icon('info', 'i16')}<div>หัวหน้ากลุ่มสาระลงนาม "เห็นควรอนุญาต" ในแบบของครูกลุ่มสาระตัวเอง (กลุ่มที่ยังไม่ได้ตั้ง ผู้ดูแล TK-Academic ลงนามแทน) · รองผู้อำนวยการลงนาม "อนุญาต" ด้วยบัญชีที่เลือกด้านล่าง</div></div>
+      ${admin ? `<div class="form-grid"><div class="field"><label for="st-dep">บัญชีรองผู้อำนวยการกลุ่มบริหารวิชาการ</label><select class="input" id="st-dep"><option value="">— ยังไม่ตั้ง —</option>${(staff || []).map((u) => `<option value="${esc(u.id)}" ${u.id === set.deputy_user ? 'selected' : ''}>${esc(u.name || u.email)}</option>`).join('')}</select></div>
+        <div class="field"><label for="st-depn">ชื่อที่พิมพ์ใต้ช่องลงนาม</label><input class="input" id="st-depn" maxlength="100" value="${esc(set.deputy_name || '')}"></div>
+        <div class="field"><label for="st-run">คาบที่ครูแทนสอนติดกันได้สูงสุด</label><input class="input" id="st-run" type="number" min="1" max="8" value="${esc(set.max_run)}"></div>
+        <div class="field"><label>&nbsp;</label><button class="btn primary" id="st-save">${icon('save', 'i16')}บันทึก</button></div></div>` : `<div class="muted small">รองผู้อำนวยการ: ${esc(nameOf.get(set.deputy_user) || 'ยังไม่ตั้ง')} · คาบติดกันสูงสุด ${Number(set.max_run)}</div>`}
+      <div class="tbl-wrap" style="margin-top:8px"><table class="tbl" data-no-page id="st-heads"><thead><tr><th>กลุ่มสาระ</th><th>หัวหน้ากลุ่มสาระ (ลงนาม)</th></tr></thead><tbody>
+      ${DEPTS.map((dp) => { const mine = (hs || []).filter((h) => h.dept === dp);
+        return `<tr><td>${esc(dp)}</td><td><div class="ss-tags">${mine.map((h) => `<span class="badge b-purple">${esc(nameOf.get(h.user_id) || '-')}${admin ? ` <button type="button" class="btn ghost sm" data-hd="${esc(dp)}|${esc(h.user_id)}" aria-label="เอาออก">✕</button>` : ''}</span>`).join('') || '<span class="muted small">ยังไม่ตั้ง</span>'}</div>
+          ${admin ? `<select class="input" data-ha="${esc(dp)}" aria-label="เพิ่มหัวหน้ากลุ่มสาระ ${esc(dp)}" style="margin-top:6px;max-width:320px"><option value="">+ เพิ่มหัวหน้ากลุ่มสาระ</option>${ppl.filter((p) => p.dept === dp && !mine.some((h) => h.user_id === p.id)).map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>` : ''}</td></tr>`; }).join('')}</tbody></table></div></div></div>`;
+    out('settings', signCard + `<div class="card"><div class="card-body"><div class="notice info">${icon('info', 'i16')}<div>กลุ่มสาระใช้ให้คะแนน "กลุ่มสาระเดียวกัน" (+10) ตอนเรียงรายชื่อครูแทน · ครูที่มีป้าย "ยังไม่มีตารางสอน" เลือกเป็นครูแทนได้ด้วยมือ แต่ปุ่มจัดอัตโนมัติจะไม่เลือก ให้จับคู่ชื่อที่ ตารางสอน → จับคู่ชื่อครู · ${admin ? 'ติ๊ก "ผู้จัดสอนแทน" ให้ครูที่บันทึกการลาและจัดครูแทนได้' : 'ผู้ดูแล TK-Academic เป็นคนให้สิทธิ์ผู้จัดสอนแทน'}</div></div>
       <div class="toolbar"><div class="field grow"><label>ค้นหา</label><input class="input" id="st-f" placeholder="ชื่อครู"></div></div>
       <div class="tbl-wrap"><table class="tbl" id="st-t"><thead><tr><th>ชื่อ</th><th>กลุ่มสาระ</th><th>ผู้จัดสอนแทน</th></tr></thead><tbody>
       ${ppl.map((p) => `<tr data-s="${esc(String(p.name || '').toLowerCase())}"><td>${esc(p.name)}${p.tt === false ? ' <span class="badge b-warning">ยังไม่มีตารางสอน</span>' : ''}</td>
         <td><select class="input" data-dept="${esc(p.id)}" aria-label="กลุ่มสาระของ ${esc(p.name)}"><option value="">— ไม่ระบุ —</option>${DEPTS.map((x) => `<option ${x === p.dept ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></td>
         <td>${p.acad ? '<span class="badge b-info">ผู้ดูแลเว็บ</span>' : `<label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" data-role="${esc(p.id)}" ${p.arranger ? 'checked' : ''} ${admin ? '' : 'disabled'}> ผู้จัดสอนแทน</label>`}</td></tr>`).join('')}</tbody></table></div></div></div>`);
+    const sv = $('#st-save');
+    if (sv) sv.addEventListener('click', async () => {
+      sv.disabled = true;
+      try { await Store.rpc('ss_settings_save', { p: { max_run: Number($('#st-run').value), deputy_user: $('#st-dep').value || null, deputy_name: $('#st-depn').value } }); UI.toast('บันทึกแล้ว', 'success'); }
+      catch (err) { UI.toast(err.message, 'error'); } finally { sv.disabled = false; }
+    });
+    const ht = $('#st-heads');
+    ht.addEventListener('change', async (e) => {
+      const s2 = e.target.closest('[data-ha]'); if (!s2 || !s2.value) return;
+      try { await Store.rpc('ss_heads_set', { p_dept: s2.dataset.ha, p_user: s2.value, p_on: true }); UI.toast('เพิ่มหัวหน้ากลุ่มสาระแล้ว', 'success'); App.render(); } catch (err) { UI.toast(err.message, 'error'); }
+    });
+    ht.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-hd]'); if (!b) return;
+      const [dp, u] = b.dataset.hd.split('|');
+      if (!(await UI.confirm(`เอา ${nameOf.get(u) || ''} ออกจากหัวหน้ากลุ่มสาระ ${dp}?`, { title: 'หัวหน้ากลุ่มสาระ', ok: 'เอาออก', tone: 'warn' }))) return;
+      try { await Store.rpc('ss_heads_set', { p_dept: dp, p_user: u, p_on: false }); App.render(); } catch (err) { UI.toast(err.message, 'error'); }
+    });
     $('#st-f').addEventListener('input', (e) => { const s = e.target.value.trim().toLowerCase(); $('#st-t').querySelectorAll('tbody tr').forEach((tr) => tr.classList.toggle('pg-hide', !!s && !tr.dataset.s.includes(s))); });
     $('#st-t').addEventListener('change', async (e) => {
       const s = e.target.closest('[data-dept]'), c = e.target.closest('[data-role]');
@@ -438,5 +477,5 @@
     });
   }
 
-  window.SUB = { page, choiceText, periodText: (p) => periodText(p), loadPeriods, printSheet, flowBadge, _test: { tagsOf, perTeacher, choiceText, reasonText, daySheet: (d, rows, p) => { periods = p; return daySheet(d, rows); } } };
+  window.SUB = { page, choiceText, periodText: (p) => periodText(p), loadPeriods, printSheet, flowBadge, _test: { tagsOf, perTeacher, choiceText, reasonText, myRows, dayRows, daySheet: (d, rows, p) => { periods = p; return daySheet(d, rows); } } };
 })();
