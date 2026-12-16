@@ -50,7 +50,7 @@
     try { await base(); } catch (e) { return out(UI.empty('โหลดตารางสอนไม่สำเร็จ: ' + e.message, 'triangle-alert')); }
     if (!term) return out(UI.empty('ยังไม่มีตารางสอนในระบบ', 'calendar-x'));
     const head = `<div class="muted small" style="margin-bottom:8px">ภาคเรียนที่ ${term.term}/${term.year}</div>`;
-    if (tab === 'match') return admin ? match(out, head) : out(UI.empty('เฉพาะผู้ดูแล TK-Academic', 'lock'));
+    if (tab === 'match') return admin ? match(out, head, q.get('done') === '1') : out(UI.empty('เฉพาะผู้ดูแล TK-Academic', 'lock'));
 
     if (tab === 'teacher') {
       let list; try { list = await loadNames(); } catch (e) { return out(UI.empty(e.message, 'triangle-alert')); }
@@ -113,7 +113,7 @@
   }
 
   // admin: printed name → staff account (suggestion pre-filled; only "ยืนยัน" counts)
-  async function match(out, head) {
+  async function match(out, head, showDone) {
     let list, staff;
     try { [list, staff] = await Promise.all([loadNames(), Store.rpc('sv_staff_list')]); } catch (e) { return out(UI.empty(e.message, 'triangle-alert')); }
     staff = (staff || []).filter((u) => !['pending', 'parent', 'security'].includes(u.role)).sort((a, b) => String(a.name || a.email).localeCompare(String(b.name || b.email), 'th'));
@@ -121,15 +121,17 @@
     const sugg = list.filter((n) => n.user_id && !n.confirmed);
     const done = list.filter((n) => n.confirmed).length;
     // owner (16 Dec 2026): show only names still to match; a confirmed name leaves the list
-    const todo = list.filter((n) => !n.confirmed);
+    const todo = list.filter((n) => !n.confirmed), shown = showDone ? list.filter((n) => n.confirmed) : todo;
     out(`${head}<div class="notice info">${icon('info', 'i16')}<div>ยืนยันแล้ว ${done} จาก ${list.length} ชื่อ · ระบบแนะนำ ${sugg.length} ชื่อ (ชื่อจริงขึ้นต้นตรงกันเพียงคนเดียว) · ชื่อที่ยืนยันแล้วทำให้ครูคนนั้นเห็นพฤติกรรมของห้องที่สอนใน Student Life</div></div>
-      ${sugg.length ? `<div class="actions" style="margin:8px 0"><button class="btn green" id="tt-all">${icon('check-check')}ยืนยันที่ระบบแนะนำทั้งหมด (${sugg.length})</button></div>` : ''}
+      <div class="actions" style="margin:8px 0">${showDone ? `<a class="btn blue" href="#/tt?tab=match">${icon('arrow-left')}กลับไปชื่อที่ยังไม่จับคู่ (${todo.length})</a>`
+        : `<a class="btn blue" href="#/tt?tab=match&done=1">${icon('list-checks')}ดูชื่อที่ยืนยันแล้ว (${done})</a>${sugg.length ? `<button class="btn green" id="tt-all">${icon('check-check')}ยืนยันที่ระบบแนะนำทั้งหมด (${sugg.length})</button>` : ''}`}</div>
+      ${showDone ? `<div class="notice warn">${icon('triangle-alert', 'i16')}<div>ชื่อที่ยืนยันแล้ว: เปลี่ยนบัญชีแล้วกด "บันทึก" · เลือก "— ไม่ใช่บัญชีในระบบ / ยังไม่รู้ —" แล้วบันทึก = ยกเลิกการจับคู่ (ชื่อกลับไปอยู่ในรายการที่ยังไม่จับคู่)</div></div>` : ''}
       <div class="toolbar"><div class="field grow"><label>ค้นหา</label><input class="input" id="tt-f" placeholder="ชื่อในตาราง"></div></div>
-      ${todo.length ? '' : UI.empty('จับคู่ชื่อครบทุกชื่อแล้ว', 'check-check')}
-      <div class="tbl-wrap"${todo.length ? '' : ' hidden'}><table class="tbl" id="tt-m"><thead><tr><th>ชื่อในตาราง</th><th>บัญชีครู</th><th>สถานะ</th><th></th></tr></thead><tbody>
-      ${todo.map((n) => `<tr data-n="${esc(n.name)}"><td><b>${esc(n.name)}</b></td><td><select class="input">${opts(n.user_id)}</select></td>
-        <td>${n.user_id ? '<span class="badge b-warning">ระบบแนะนำ</span>' : '<span class="badge b-neutral">ยังไม่จับคู่</span>'}</td>
-        <td><button class="btn blue" data-save>${icon('check')}ยืนยัน</button></td></tr>`).join('')}</tbody></table></div>`);
+      ${shown.length ? '' : UI.empty(showDone ? 'ยังไม่มีชื่อที่ยืนยัน' : 'จับคู่ชื่อครบทุกชื่อแล้ว', 'check-check')}
+      <div class="tbl-wrap"${shown.length ? '' : ' hidden'}><table class="tbl" id="tt-m"><thead><tr><th>ชื่อในตาราง</th><th>บัญชีครู</th><th>สถานะ</th><th></th></tr></thead><tbody>
+      ${shown.map((n) => `<tr data-n="${esc(n.name)}"><td><b>${esc(n.name)}</b></td><td><select class="input">${opts(n.user_id)}</select></td>
+        <td>${n.confirmed ? '<span class="badge b-success">ยืนยันแล้ว</span>' : n.user_id ? '<span class="badge b-warning">ระบบแนะนำ</span>' : '<span class="badge b-neutral">ยังไม่จับคู่</span>'}</td>
+        <td><button class="btn blue" data-save>${icon('check')}${n.confirmed ? 'บันทึก' : 'ยืนยัน'}</button></td></tr>`).join('')}</tbody></table></div>`);
     const save = async (name, user) => Store.rpc('tt_teacher_set', { p_year: term.year, p_term: term.term, p_name: name, p_user: user || null });
     document.getElementById('tt-f').addEventListener('input', (e) => { const s = e.target.value.trim(); document.querySelectorAll('#tt-m tbody tr').forEach((tr) => tr.classList.toggle('pg-hide', !!s && !tr.dataset.n.includes(s))); });
     document.getElementById('tt-m').addEventListener('click', async (e) => {
