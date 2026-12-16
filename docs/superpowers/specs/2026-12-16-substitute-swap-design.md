@@ -14,6 +14,9 @@ The owner wants the whole paper process inside the site: choose สอนแท�
 - Build it into the existing จัดสอนแทน menu, not a separate system.
 - **The arranger (ผู้จัดสอนแทน) does all the arranging** (ข). Teachers do not arrange their own cover.
 - **Signatures on screen, each person in their own account** (ก): the requester (ผู้ขออนุญาต), every ครูผู้รับแลก / ผู้ปฏิบัติหน้าที่แทน on their row, the หัวหน้ากลุ่มสาระ ("เห็นควรอนุญาต" or other + text), the รองผู้อำนวยการกลุ่มบริหารวิชาการ ("อนุญาต" or other + text). The form prints the deputy's name as (นายยุทธนา กองโค).
+- **หัวหน้ากลุ่มสาระ** = a list per กลุ่มสาระ the admin sets on the จัดสอนแทน settings tab (ss_heads), not the lesson-plan checkers (owner, 16 Dec 2026: "ตามที่เสนอ").
+- **Swap window** = Mon–Fri of the same week as the leave day, outside the leave, not in the past (owner: "ตามที่เสนอ").
+- **Edit after publish** clears that row's signature and the head / deputy signatures; the requester's stays (owner: "ตามที่เสนอ").
 - Pages: 2 days → page-1 layout (2 day tables); 3 days → page-2 layout (3 day tables); 4 days → page-1 layout twice, in day order.
 
 ## Owner's rules, as given
@@ -136,7 +139,6 @@ For an item with no candidate the page shows counts from the database, e.g. "ค
 
 ## Builder calls (owner may change)
 
-- Swap window = the same Mon–Fri week as the leave day, outside the leave, not in the past.
 - `max_run` = 3 periods in a row.
 - tt_duties not busy; shown as a tag "มีภาระงาน <label>" in the ranking.
 - Head fallback: when no ss_heads for the dept, a THK-Academic admin may sign as head (printed with their own name).
