@@ -150,6 +150,10 @@ t('แบบจัดสอนแทน: pages by day count (2 = page 1, 3 = pag
   assert.equal((h.match(/class="ssf-row"/g) || []).length, 10, 'every period has its row (7 on the first day)');
   assert.ok(!h.includes('<b>วิชา</b>') && !h.includes('<i>ครู</i>') && !h.includes('<s>ผู้ลา</s>'));
   assert.ok(h.includes('นายยุทธนา กองโค') && h.includes('ปีการศึกษา ๒๕๖๙'));
+  const one = sheet({ ...form, leave: { ...form.leave, to_date: '2026-12-21', days: 1 } }, new Map());
+  assert.equal((one.match(/class="ssf-t"/g) || []).length, 2, 'a one-day form prints the paper\'s two day tables, the second empty');
+  assert.ok(one.includes('วัน........... ที่'));
+  assert.ok(fs.readFileSync(new URL('../js/subform.js', import.meta.url), 'utf8').includes('p_rev: l.rev'), 'signing sends the form revision it shows');
 });
 vm.runInContext(fs.readFileSync(new URL('../js/home.js', import.meta.url), 'utf8'), ctx);
 t('หน้าแรก: checks per week (Monday weeks, cancelled left out) and rooms done', () => {

@@ -27,7 +27,7 @@
     const rows = (d) => f.items.filter((x) => x.day === d);
     const table = (d, k) => {
       const rs = rows(d), pad = Math.max(0, (layoutOf(k) === 1 ? 5 : 4) - rs.length);
-      return `<p class="ssf-day">${tick(rs.length > 0)} การจัดสอนแทน/แลกคาบ ${esc(dayText(d))} โดยมีผู้ปฏิบัติหน้าที่แทนเรียบร้อยแล้ว พร้อมลงลายมือชื่อรับทราบและรับปฏิบัติ ดังนี้</p>
+      return `<p class="ssf-day">${tick(rs.length > 0)} การจัดสอนแทน/แลกคาบ ${d ? esc(dayText(d)) : 'วัน........... ที่ ........ เดือน ..................... พ.ศ. ........'} โดยมีผู้ปฏิบัติหน้าที่แทนเรียบร้อยแล้ว พร้อมลงลายมือชื่อรับทราบและรับปฏิบัติ ดังนี้</p>
         <table class="ssf-t"><thead><tr><th>คาบที่</th><th>เวลา</th><th>ห้องเรียน</th><th>วิชา</th><th>ระดับชั้น / ห้องเรียน</th><th>ผู้ปฏิบัติหน้าที่แทน (ตัวบรรจง)</th><th>วันที่แลกคาบ</th><th>คาบที่</th><th>ลงชื่อ (ครูผู้รับแลก)</th></tr></thead><tbody>
         ${rs.map((x) => `<tr class="ssf-row"><td>${esc(x.period)}</td><td>${esc(x.starts || '')}${x.ends ? '–' + esc(x.ends) : ''}</td><td>${esc(x.place || '')}</td><td>${esc(x.subject || '')}</td><td>ม.${esc(x.grade)}/${esc(x.room)}</td>
           <td>${x.status === 'assigned' ? esc(x.sub_name || '') : x.status === 'none' ? 'ไม่จัด' + (x.note ? ` (${esc(x.note)})` : '') : ''}</td>
@@ -52,7 +52,8 @@
           <div class="ssf-ln">(ลงชื่อ) ${img(dep.sign_path) || '........................................'}</div><div>( ${esc((f.deputy && f.deputy.name) || '')} )</div><div>รองผู้อำนวยการปฏิบัติราชการแทนผู้อำนวยการฯ</div></div></div>`;
     let i = 0;
     return sizes(days.length).map((k) => { const part = days.slice(i, i + k); i += k;
-      return `<div class="ssf-page">${top}${part.map((d) => table(d, k)).join('')}${foot}</div>`; }).join('');
+      // the paper's first page always has two day tables: a one-day form keeps the second one empty
+      return `<div class="ssf-page">${top}${part.map((d) => table(d, k)).join('')}${k === 1 ? table(null, 1) : ''}${foot}</div>`; }).join('');
   }
 
   /* ---------- page ---------- */
@@ -122,7 +123,7 @@
           const path = `${l.id}/${part}-${rand()}.jpg`;
           const { error } = await Store.sb.storage.from('ss-signs').upload(path, blob, { contentType: 'image/jpeg' });
           if (error) throw new Error('อัปโหลดลายมือชื่อไม่สำเร็จ: ' + error.message);
-          await Store.rpc('ss_sign', { p_leave: l.id, p_role: myRole === 'row' ? 'row' : myRole, p_item: myRole === 'row' ? part : null, p_decision: dec, p_note: note ? note.value : null, p_path: path });
+          await Store.rpc('ss_sign', { p_leave: l.id, p_role: myRole === 'row' ? 'row' : myRole, p_item: myRole === 'row' ? part : null, p_decision: dec, p_note: note ? note.value : null, p_path: path, p_rev: l.rev });
           Store.driveSync(path, 'ss-signs');
         }
         UI.toast('ลงลายมือชื่อแล้ว', 'success'); page(id);
