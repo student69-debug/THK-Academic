@@ -262,7 +262,7 @@
       if (path === 'mx') return MX.page(q);
       if (path === 'news') return News.newsPage(q);
       if (path === 'cal') return News.calPage(q);
-      if (path === 'sub' || path === 'sub/mine') return SUB.page(q, path);
+      if (path === 'sub' || path === 'sub/mine' || path.startsWith('sub/leave/')) return SUB.page(q, path);
       if (path === 'admins') return Store.isAdmin() ? admins(q) : lock('ผู้ดูแลเว็บ', 'เฉพาะผู้ดูแล TK-Academic');
       if (q.get('tab') === 'history') return setPage('หน้าแรก', `${CL.bar(['#/', 'ภาพรวม'], '#/?tab=history', true)}<div style="margin-top:12px">${CL.html('home')}</div>`);
       return Home.render();

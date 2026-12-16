@@ -85,6 +85,13 @@
 .ss-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .ss-score{font:600 18px var(--font-display);color:var(--ink-700);min-width:52px;text-align:right}
 @media (max-width:640px){.ss-cand{flex-wrap:wrap}.ss-cand .btn{min-height:44px;flex:1 0 100%}}
+.ss-dayhead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.ss-dayhead h3{margin:0}
+.ss-formhead{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+.ss-formhead legend{font-weight:600;padding:0 6px}
+.ss-way{display:flex;gap:8px;align-items:flex-start;min-height:44px;padding:6px 0}
+.ss-way input{margin-top:3px}
+.ss-arr td:nth-child(3){min-width:180px}
 
 /* ---- Student Life layout in this site's colours (11 Dec 2026, owner: "ทำหน้า ui ให้เหมือน student life ซิ แต่ยังคงสีเว็บนี้นะ"):
    solid blue side menu with a coral bar on the active item, white top bar, white cards on a light canvas (Student Life's styles.css does the rest).
@@ -400,3 +407,15 @@ html.dark .hs-dots button{background:rgba(219,231,243,.3)}html.dark .hs-dots but
 #mx-t td:nth-child(2){min-width:170px}#mx-t td:nth-child(4){white-space:nowrap}
 @media screen{html.dark .mx-card{background:var(--surf);border-color:var(--ink-200)}html.dark .chip-tick{border-color:var(--ink-200)}}
 .stu-acts{display:flex;gap:8px;margin-top:12px}.stu-acts .btn{flex:1 1 0;min-height:44px}
+/* จัดคาบ on phones: one card per period, no sideways scroll */
+@media (max-width:640px){
+  .ss-arr thead{display:none}
+  .ss-arr,.ss-arr tbody,.ss-arr tr,.ss-arr td{display:block;width:auto}
+  .ss-arr tr{border-bottom:1px solid var(--line);padding:10px 0}
+  .ss-arr td,.ss-arr td.pin-acts{border:0;padding:2px 0;min-width:0 !important;position:static !important;background:none !important;box-shadow:none !important}
+  .ss-arr td:first-child{font-weight:600}
+  .ss-arr td:nth-child(4),.ss-arr td:nth-child(5){display:inline-block;vertical-align:top;margin:4px 6px 0 0}
+  .ss-arr .row-acts{display:flex !important;flex-direction:row !important;flex-wrap:wrap;gap:6px;align-items:center}
+  .ss-arr .btn{min-height:44px}
+}
+.ss-arr .row-acts{display:flex !important;flex-direction:row !important;flex-wrap:wrap;gap:6px;align-items:center}

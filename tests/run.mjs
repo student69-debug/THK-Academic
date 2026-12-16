@@ -114,6 +114,16 @@ t('จัดสอนแทน: per-teacher counts only assigned rows; printed d
   const html = daySheet('2026-12-14', [{ period: 1, grade: 1, room: 2, subject: '<b>x</b>', orig_name: 'ค', status: 'none', note: '<i>' }], [{ period: 1, starts: '08:30:00', ends: '09:20:00' }]);
   assert.ok(!html.includes('<b>x</b>') && !html.includes('<i>') && html.includes('คาบ 1 (08:30–09:20)') && html.includes('ไม่จัดครูแทน'));
 });
+t('จัดสอนแทน: choice text for สอนแทน / แลกคาบ / ไม่จัด / รอจัด (escaped) and the "nobody fits" reasons', () => {
+  const { choiceText, reasonText } = ctx.SUB._test;
+  assert.ok(!choiceText({ status: 'assigned', kind: 'sub', sub_name: '<b>' }).includes('<b>'));
+  const s = choiceText({ status: 'assigned', kind: 'swap', sub_name: 'ข', swap_day: '2026-12-22', swap_period: 3, swap_subject: 'คณิต' });
+  assert.ok(s.startsWith('แลกกับ ข · ') && s.includes('คาบ 3') && s.includes('คณิต'));
+  assert.equal(choiceText({ status: 'none', kind: 'none', note: 'ใบงาน' }), 'ไม่จัด: ใบงาน');
+  assert.equal(choiceText({ status: 'waiting' }), 'รอจัด');
+  const r = reasonText({ same: { total: 8, free: 0, class: 6, leave: 1, sub: 1, swap: 0 }, other: { free: 0, total: 40 }, swap: { teachers: 5, options: 0 } });
+  assert.ok(r.includes('ติดสอน 6') && r.includes('แลกคาบ') && r.includes('กลุ่มอื่นว่าง 0'));
+});
 vm.runInContext(fs.readFileSync(new URL('../js/home.js', import.meta.url), 'utf8'), ctx);
 t('หน้าแรก: checks per week (Monday weeks, cancelled left out) and rooms done', () => {
   const { weekCounts, roomsDone } = ctx.Home._test;
