@@ -12,7 +12,14 @@
   const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
   const missing = (e) => e && (e.code === '42P01' || e.code === 'PGRST205' || /does not exist|schema cache/.test(e.message || ''));
   const NOT_READY_ = () => UI.empty('ระบบข่าวสารและปฏิทินยังไม่ได้ติดตั้งในฐานข้อมูล (ผู้ดูแลรันไฟล์ติดตั้งก่อน)', 'database');
-  let editors = null;
+  let editors = null, members = null;
+  // สมาชิกวิชาการ (owner, 16 Dec 2026): a news can be shown to / notify only these accounts; DB: acad_members + private.acad_member()
+  async function loadMembers(fresh) {
+    if (members && !fresh) return members;
+    const { data, error } = await Store.sb.from('acad_members').select('user_id');
+    if (error) throw error;
+    return (members = data || []);
+  }
 
   /* ---------- pure helpers (tests/run.mjs) ---------- */
   // events that touch the day d (multi-day events show on every day)
@@ -35,7 +42,7 @@
   const gradesText = (gs) => { const g = [...(gs || [])].map(Number).sort((x, y) => x - y);
     if (g.length === 6) return 'นักเรียนทุกระดับ'; if (g.join() === '1,2,3') return 'นักเรียน ม.ต้น'; if (g.join() === '4,5,6') return 'นักเรียน ม.ปลาย';
     return g.length ? 'นักเรียน ' + g.map((x) => 'ม.' + x).join(' ') : ''; };
-  const audText = (n) => [n.aud_staff !== false ? 'ครูและบุคลากร' : '', gradesText(n.aud_grades)].filter(Boolean).join(' · ');
+  const audText = (n) => [n.aud_staff !== false ? 'ครูและบุคลากร' : n.aud_members ? 'สมาชิกวิชาการ' : '', gradesText(n.aud_grades)].filter(Boolean).join(' · ');
   const audHtml = (n) => `<div class="nw-aud">${['1', '2', '3', '4', '5', '6'].map((g) => `<label class="nw-g"><input type="checkbox" name="g${g}" value="${g}"${(n ? n.aud_grades || [] : []).map(String).includes(g) ? ' checked' : ''}> ม.${g}</label>`).join('')}
     <span class="nw-quick"><button type="button" class="btn ghost sm" data-aud="1,2,3,4,5,6">ทุกระดับ</button><button type="button" class="btn ghost sm" data-aud="1,2,3">ม.ต้น</button><button type="button" class="btn ghost sm" data-aud="4,5,6">ม.ปลาย</button><button type="button" class="btn ghost sm" data-aud="">ไม่ให้นักเรียนเห็น</button></span></div>`;
 
@@ -96,7 +103,7 @@
 
   /* ---------- ข่าวสารและประกาศ ---------- */
   let newsList = [];
-  const newsTabs = (cur) => `<div class="tabs"><a href="#/news" class="${cur === 'list' ? 'on' : ''}">ข่าวทั้งหมด</a>${Store.isAdmin() ? `<a href="#/news?tab=settings" class="${cur === 'settings' ? 'on' : ''}">ผู้ลงข่าว / ปฏิทิน</a>` : ''}${CL.tab('#/news?tab=history', cur === 'history')}</div>`;
+  const newsTabs = (cur) => `<div class="tabs"><a href="#/news" class="${cur === 'list' ? 'on' : ''}">ข่าวทั้งหมด</a>${Store.isAdmin() ? `<a href="#/news?tab=settings" class="${cur === 'settings' ? 'on' : ''}">ผู้ลงข่าว / สมาชิกวิชาการ</a>` : ''}${CL.tab('#/news?tab=history', cur === 'history')}</div>`;
   const newsOut = (cur, html) => App.setPage('ข่าวสารและประกาศ', `${newsTabs(cur)}<div style="margin-top:12px">${html}</div>`);
   async function newsPage(q) {
     const tab = q.get('tab') || 'list';
@@ -134,10 +141,12 @@
       body: `<div class="field"><label>หัวข้อ</label><input class="input" name="title" required maxlength="150" value="${esc(n ? n.title : '')}"></div>
         <div class="field"><label>เนื้อหา</label><textarea class="input" name="body" rows="7" maxlength="5000">${esc(n ? n.body : '')}</textarea></div>
         <fieldset class="nw-fs"><legend>ใครเห็นประกาศนี้</legend>
-          <label class="nw-check"><input type="checkbox" name="aud_staff"${!n || n.aud_staff !== false ? ' checked' : ''}> ครูและบุคลากร</label>
+          <label class="nw-check"><input type="checkbox" name="aud_staff"${!n || n.aud_staff !== false ? ' checked' : ''}> ครูและบุคลากร (ทุกคน)</label>
+          <label class="nw-check"><input type="checkbox" name="aud_members"${n && n.aud_members ? ' checked' : ''}> สมาชิกวิชาการ <span class="muted small" id="nw-mc"></span></label>
+          <div class="muted small">เลือก "สมาชิกวิชาการ" โดยไม่ติ๊ก "ครูและบุคลากร" = เห็นเฉพาะสมาชิกวิชาการ (รายชื่ออยู่ที่แท็บ ผู้ลงข่าว / สมาชิกวิชาการ)</div>
           <div class="muted small">นักเรียน (เห็นเมื่อเข้า TK-Academic ด้วยรหัสนักเรียน)</div>${audHtml(n)}</fieldset>
         <label class="nw-check"><input type="checkbox" name="pinned"${n && n.pinned ? ' checked' : ''}> ปักหมุดไว้บนสุด</label>
-        ${n ? '' : '<label class="nw-check"><input type="checkbox" name="notify" checked> ส่งแจ้งเตือนถึงทุกคนที่เลือก (ครู / นักเรียนระดับที่เลือก)</label>'}
+        ${n ? '' : '<label class="nw-check"><input type="checkbox" name="notify" checked> ส่งแจ้งเตือนถึงทุกคนที่เลือก (ครู / สมาชิกวิชาการ / นักเรียนระดับที่เลือก)</label>'}
         <div class="field" style="margin-top:10px"><label>แนบรูป (JPG / PNG) หรือ PDF ได้ไม่เกิน 5 ไฟล์ · PDF ไม่เกิน 10 MB</label>
           <input class="input" type="file" name="files" multiple accept="image/*,application/pdf"><div id="nw-kept" style="margin-top:6px">${keptHtml()}</div>
           <div class="muted small">ไฟล์แนบเก็บใน Google Drive ของโรงเรียน เปิดดูได้เฉพาะคนที่เห็นประกาศนี้</div></div>`,
@@ -147,7 +156,7 @@
         const bad = picked.find((f) => !(f.type === 'application/pdf' || /^image\//.test(f.type)) || (f.type === 'application/pdf' && f.size > 10 * 1048576));
         if (bad) { UI.toast(`ไฟล์ ${bad.name}: ต้องเป็นรูปหรือ PDF ไม่เกิน 10 MB`); return false; }
         const grades = [...form.querySelectorAll('.nw-g input:checked')].map((x) => Number(x.value));
-        if (!v.aud_staff && !grades.length) { UI.toast('เลือกผู้เห็นประกาศอย่างน้อย 1 กลุ่ม'); return false; }
+        if (!v.aud_staff && !v.aud_members && !grades.length) { UI.toast('เลือกผู้เห็นประกาศอย่างน้อย 1 กลุ่ม'); return false; }
         const added = [];
         try {
         for (const f of picked) {
@@ -157,7 +166,7 @@
           if (error) throw new Error('อัปโหลด ' + f.name + ' ไม่สำเร็จ: ' + error.message);
           added.push({ path, name: f.name.slice(0, 120) });
         }
-        await Store.rpc('acad_news_save', { p: { id, title: v.title, body: v.body || '', pinned: !!v.pinned, notify: !!v.notify, aud_staff: !!v.aud_staff, aud_grades: grades, files: keep.concat(added).map((f) => ({ path: f.path, name: f.name })) } });
+        await Store.rpc('acad_news_save', { p: { id, title: v.title, body: v.body || '', pinned: !!v.pinned, notify: !!v.notify, aud_staff: !!v.aud_staff, aud_members: !!v.aud_members, aud_grades: grades, files: keep.concat(added).map((f) => ({ path: f.path, name: f.name })) } });
         } catch (e) {   // nothing saved: take back the files this try uploaded (they count against the 60-a-day cap)
           if (added.length) {
             const { data: rm, error: rmErr } = await Store.sb.storage.from(BUCKET).remove(added.map((f) => f.path)).catch((x) => ({ error: x }));
@@ -172,6 +181,7 @@
         added.forEach((f) => Store.driveSync(f.path, BUCKET));
         App.render();
       } });
+    loadMembers().then((m) => { const el = d.form.querySelector('#nw-mc'); if (el) el.textContent = `(${m.length} คน)`; }, () => {});
     d.form.addEventListener('click', (e) => {
       const q = e.target.closest('[data-aud]');
       if (q) { const on = q.dataset.aud.split(','); d.form.querySelectorAll('.nw-g input').forEach((x) => { x.checked = on.includes(x.value); }); return; }
@@ -182,7 +192,7 @@
   async function editorsPage() {
     newsOut('settings', '<div class="card"><div class="card-body">กำลังโหลด…</div></div>');
     let staff;
-    try { editors = null; await loadEditors(); staff = (await Store.rpc('sv_staff_list')) || []; }
+    try { editors = null; await loadEditors(); [staff] = await Promise.all([Store.rpc('sv_staff_list').then((x) => x || []), loadMembers(true).catch(() => null)]); }
     catch (e) { return newsOut('settings', `<div class="card"><div class="card-body">${missing(e) ? NOT_READY_() : UI.empty('โหลดไม่สำเร็จ: ' + (e.message || ''), 'triangle-alert')}</div></div>`); }
     const name = new Map(staff.map((s) => [s.id, s.name || s.email]));
     newsOut('settings', `<div class="card"><div class="card-body"><h4 style="margin:0 0 6px">ผู้ลงข่าว / ปฏิทิน</h4>
@@ -190,7 +200,8 @@
       <div>${editors.map((e) => `<span class="chip">${esc(name.get(e.user_id) || 'บัญชีที่ถูกลบ')}<button type="button" class="icon-btn" data-ed-rm="${esc(e.user_id)}" aria-label="เอาสิทธิ์ออก">${icon('x', 'i16')}</button></span>`).join(' ') || '<span class="muted small">ยังไม่มี</span>'}</div>
       <div class="ed-find"><input class="input" type="search" id="ed-q" placeholder="พิมพ์ชื่อหรืออีเมลเพื่อค้นหา แล้วกด เพิ่ม" aria-label="ค้นหาครูเพื่อเพิ่มเป็นผู้ลงข่าว" autocomplete="off">
         <div id="ed-res" class="ed-res" aria-live="polite"></div></div>
-    </div></div>`);
+    </div></div>${memberCard(staff)}`);
+    bindMembers(staff);
     const set = async (u, on) => { try { await Store.rpc('acad_editor_set', { p_user: u, p_on: on }); UI.toast(on ? 'ให้สิทธิ์แล้ว' : 'เอาสิทธิ์ออกแล้ว', 'success'); editorsPage(); } catch (e) { UI.toast(e.message, 'error'); } };
     // search box instead of a 250-name select (owner, 13 Dec 2026: "เลือกยาก"); titles นาย / นาง / นางสาว ignored when matching
     const pool = staff.filter((s) => !editors.some((e) => e.user_id === s.id));
@@ -206,6 +217,44 @@
     document.querySelectorAll('[data-ed-rm]').forEach((b) => b.addEventListener('click', async () => {
       if (await UI.confirm(`เอาสิทธิ์ผู้ลงข่าว / ปฏิทินของ ${name.get(b.dataset.edRm) || 'บัญชีนี้'} ออก?`, { title: 'เอาสิทธิ์ออก?', ok: 'เอาออก' })) set(b.dataset.edRm, false);
     }));
+  }
+
+  /* ---------- สมาชิกวิชาการ (admins tick many, then save once) ---------- */
+  function memberCard(staff) {
+    if (!members) return `<div class="card" style="margin-top:12px"><div class="card-body">${NOT_READY_()}</div></div>`;
+    const on = new Set(members.map((m) => m.user_id));
+    const rows = staff.filter((s) => !['pending', 'parent', 'security'].includes(s.role)).sort((a, b) => (on.has(b.id) - on.has(a.id)) || String(a.name || a.email).localeCompare(String(b.name || b.email), 'th'));
+    return `<div class="card" style="margin-top:12px"><div class="card-body"><h4 style="margin:0 0 6px">สมาชิกวิชาการ (${on.size} คน)</h4>
+      <div class="muted small" style="margin-bottom:8px">ตอนลงข่าว ติ๊ก "สมาชิกวิชาการ" แล้วข่าวนั้นเห็นและแจ้งเตือนเฉพาะคนที่ติ๊กไว้ที่นี่ · ติ๊กหลายคนแล้วกดบันทึกครั้งเดียว</div>
+      <div class="toolbar"><div class="field grow"><label for="mb-q">ค้นหา</label><input class="input" id="mb-q" type="search" placeholder="ชื่อหรืออีเมล" autocomplete="off"></div>
+        <div class="field"><label for="mb-f">แสดง</label><select class="input" id="mb-f"><option value="">ทุกคน</option><option value="on">สมาชิก</option><option value="off">ไม่ใช่สมาชิก</option></select></div></div>
+      <div class="bulk-bar" id="mb-bar" hidden><span id="mb-n"></span><button type="button" class="btn green" id="mb-save">${icon('save')}บันทึก</button><button type="button" class="btn ghost" id="mb-undo">ล้างที่เปลี่ยน</button></div>
+      <div class="tbl-wrap"><table class="tbl" id="mb-t"><thead><tr><th>สมาชิก</th><th>ชื่อ</th></tr></thead><tbody>
+      ${rows.map((s) => `<tr data-s="${esc(norm(s.name) + ' ' + String(s.email || '').toLowerCase())}"><td><label class="nw-check" style="margin:0"><input type="checkbox" data-mb="${esc(s.id)}" data-orig="${on.has(s.id) ? 1 : 0}"${on.has(s.id) ? ' checked' : ''} aria-label="สมาชิกวิชาการ ${esc(s.name || s.email)}"></label></td>
+        <td><b>${esc(s.name || s.email)}</b><div class="muted small">${esc(s.email || '')}</div></td></tr>`).join('')}</tbody></table></div></div></div>`;
+  }
+  function bindMembers(staff) {
+    const t = document.getElementById('mb-t'); if (!t) return;
+    const boxes = () => [...t.querySelectorAll('[data-mb]')];
+    const diff = () => boxes().filter((x) => x.checked !== (x.dataset.orig === '1'));
+    const upd = () => { const d = diff(), add = d.filter((x) => x.checked).length; $('#mb-bar').hidden = !d.length; $('#mb-n').textContent = `เพิ่ม ${add} · เอาออก ${d.length - add} คน`; };
+    const filt = () => { const q = norm($('#mb-q').value), f = $('#mb-f').value;
+      t.querySelectorAll('tbody tr').forEach((tr) => { const c = tr.querySelector('[data-mb]').checked;
+        tr.classList.toggle('pg-hide', (!!q && !tr.dataset.s.includes(q)) || (f === 'on' && !c) || (f === 'off' && c)); }); };
+    t.addEventListener('change', upd);
+    $('#mb-q').addEventListener('input', filt); $('#mb-f').addEventListener('change', filt);
+    $('#mb-undo').addEventListener('click', () => { boxes().forEach((x) => { x.checked = x.dataset.orig === '1'; }); upd(); });
+    $('#mb-save').addEventListener('click', async (e) => {
+      const d = diff(), add = d.filter((x) => x.checked).map((x) => x.dataset.mb), rm = d.filter((x) => !x.checked).map((x) => x.dataset.mb), b = e.currentTarget;
+      if (!d.length) return;
+      if (rm.length && !(await UI.confirm(`เอาออกจากสมาชิกวิชาการ ${rm.length} คน? คนที่เอาออกจะไม่เห็นข่าวที่ลงเฉพาะสมาชิกวิชาการ`, { title: 'บันทึกสมาชิกวิชาการ', ok: 'บันทึก', tone: 'warn' }))) return;
+      b.disabled = true;
+      try {
+        if (add.length) await Store.rpc('acad_member_set', { p_users: add, p_on: true });
+        if (rm.length) await Store.rpc('acad_member_set', { p_users: rm, p_on: false });
+        UI.toast(`บันทึกแล้ว · เพิ่ม ${add.length} เอาออก ${rm.length} คน`, 'success'); editorsPage();
+      } catch (err) { UI.toast(err.message, 'error'); b.disabled = false; }
+    });
   }
 
   /* ---------- ปฏิทิน ---------- */

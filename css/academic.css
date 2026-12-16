@@ -455,3 +455,4 @@ html.dark .hs-dots button{background:rgba(219,231,243,.3)}html.dark .hs-dots but
 @media print{.ssf .ssf-page{break-after:page}.ssf .ssf-page:last-child{break-after:auto}.ssf .ssf-page+.ssf-page{border-top:0;margin-top:0}}
 /* phones: the paper keeps its A4 width and scrolls inside its box (a squeezed table is unreadable) */
 @media (max-width:760px){.sv-preview .svq.ssf{width:190mm;max-width:none;font-size:12px}}
+#mb-t input[type=checkbox]{width:22px;height:22px}#mb-t td:first-child label{min-height:44px;min-width:44px;display:flex;align-items:center}

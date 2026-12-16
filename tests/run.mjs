@@ -228,6 +228,8 @@ t('ข่าวสาร / ปฏิทิน: Monday-first month grid, multi-da
   const { audText } = (ctx.window.News || ctx.News)._test;
   assert.equal(audText({ aud_staff: true, aud_grades: [] }), 'ครูและบุคลากร');
   assert.equal(audText({ aud_staff: false, aud_grades: [4, 5, 6] }), 'นักเรียน ม.ปลาย');
+  assert.equal(audText({ aud_staff: false, aud_members: true, aud_grades: [] }), 'สมาชิกวิชาการ');
+  assert.equal(audText({ aud_staff: true, aud_members: true, aud_grades: [] }), 'ครูและบุคลากร');
   assert.equal(audText({ aud_staff: true, aud_grades: [3, 1, 2] }), 'ครูและบุคลากร · นักเรียน ม.ต้น');
   assert.equal(audText({ aud_staff: false, aud_grades: [1, 2, 3, 4, 5, 6] }), 'นักเรียนทุกระดับ');
   assert.equal(audText({ aud_staff: false, aud_grades: [2, 5] }), 'นักเรียน ม.2 ม.5');
