@@ -75,6 +75,13 @@ t('every css/js/img link of index.html carries the same ?v= stamp', () => {
   const v = [...fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8').matchAll(/(?:css|js|img)\/[\w.-]+\?v=(\w+)/g)].map((m) => m[1]);
   assert.ok(v.length >= 8); assert.equal(new Set(v).size, 1);
 });
+t('timetable name matching: subjects and grades shown after each printed name', () => {
+  const m = ctx.TT._test.taughtText([{ teacher: 'ก', subject: 'คณิต พฐ', grade: 2 }, { teacher: 'ก', subject: 'คณิต พฐ', grade: 1 }, { teacher: 'ก', subject: 'คณิต พต', grade: 3 },
+    { teacher: 'ข', subject: 'a', grade: 4 }, { teacher: 'ข', subject: 'b', grade: 4 }, { teacher: 'ข', subject: 'c', grade: 4 }, { teacher: 'ข', subject: 'd', grade: 4 }, { teacher: null, subject: 'x', grade: 1 }]);
+  assert.equal(m.get('ก'), 'คณิต พฐ, คณิต พต · ม.1–ม.3');
+  assert.equal(m.get('ข'), 'a, b, c +1 · ม.4');
+  assert.equal(m.size, 2);
+});
 t('timetable grid: every school-day period (0–9) even when free, later periods only when used, breaks, class vs teacher view, text escaped', () => {
   const P = [0, 1, 2, 3, 10, 11].map((p) => ({ period: p, starts: '08:0' + p + ':00', ends: '08:3' + p + ':00' }));
   const S = [{ day: 1, period: 1, kind: 'class', subject: 'คณิต', teacher: 'ก', place: '247', grade: 1, room: 2 },

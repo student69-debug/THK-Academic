@@ -3,7 +3,27 @@
 (function () {
   const { esc, icon } = UI;
   const DAYS = ['', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์'];
-  let term = null, periods = [], names = null;
+  let term = null, periods = [], names = null, taught = null;
+  // printed name -> "วิชา, วิชา · ม.1–ม.2" so admins can tell who a short name is (owner, 16 Dec 2026)
+  const taughtText = (rows) => {
+    const m = new Map();
+    rows.forEach((x) => { if (!x.teacher) return; const o = m.get(x.teacher) || { s: new Set(), g: new Set() }; if (x.subject) o.s.add(x.subject); o.g.add(Number(x.grade)); m.set(x.teacher, o); });
+    const out = new Map();
+    m.forEach((o, k) => { const s = [...o.s], g = [...o.g].sort((a, b) => a - b);
+      out.set(k, `${s.slice(0, 3).join(', ')}${s.length > 3 ? ` +${s.length - 3}` : ''}${g.length ? ` · ม.${g[0]}${g.length > 1 ? `–ม.${g[g.length - 1]}` : ''}` : ''}`); });
+    return out;
+  };
+  async function loadTaught() {
+    if (taught) return taught;
+    const rows = [];
+    for (let from = 0; ; from += 1000) {   // the API returns at most 1000 rows a call
+      const { data, error } = await Store.sb.from('tt_slots').select('teacher,subject,grade').eq('year', term.year).eq('term', term.term).eq('kind', 'class')
+        .order('teacher').order('day').order('period').order('grade').order('room').range(from, from + 999);
+      if (error) throw error;
+      rows.push(...data); if (data.length < 1000) break;
+    }
+    return (taught = taughtText(rows));
+  }
 
   async function base() {
     if (term) return;
@@ -115,7 +135,8 @@
   // admin: printed name → staff account (suggestion pre-filled; only "ยืนยัน" counts)
   async function match(out, head, showDone) {
     let list, staff;
-    try { [list, staff] = await Promise.all([loadNames(), Store.rpc('sv_staff_list')]); } catch (e) { return out(UI.empty(e.message, 'triangle-alert')); }
+    let tg = new Map();
+    try { [list, staff, tg] = await Promise.all([loadNames(), Store.rpc('sv_staff_list'), loadTaught().catch(() => new Map())]); } catch (e) { return out(UI.empty(e.message, 'triangle-alert')); }
     staff = (staff || []).filter((u) => !['pending', 'parent', 'security'].includes(u.role)).sort((a, b) => String(a.name || a.email).localeCompare(String(b.name || b.email), 'th'));
     const opts = (sel) => `<option value="">— ไม่ใช่บัญชีในระบบ / ยังไม่รู้ —</option>${staff.map((u) => `<option value="${esc(u.id)}" ${u.id === sel ? 'selected' : ''}>${esc(u.name || u.email)}</option>`).join('')}`;
     const sugg = list.filter((n) => n.user_id && !n.confirmed);
@@ -126,14 +147,14 @@
       <div class="actions" style="margin:8px 0">${showDone ? `<a class="btn blue" href="#/tt?tab=match">${icon('arrow-left')}กลับไปชื่อที่ยังไม่จับคู่ (${todo.length})</a>`
         : `<a class="btn blue" href="#/tt?tab=match&done=1">${icon('list-checks')}ดูชื่อที่ยืนยันแล้ว (${done})</a>${sugg.length ? `<button class="btn green" id="tt-all">${icon('check-check')}ยืนยันที่ระบบแนะนำทั้งหมด (${sugg.length})</button>` : ''}`}</div>
       ${showDone ? `<div class="notice warn">${icon('triangle-alert', 'i16')}<div>ชื่อที่ยืนยันแล้ว: เปลี่ยนบัญชีแล้วกด "บันทึก" · เลือก "— ไม่ใช่บัญชีในระบบ / ยังไม่รู้ —" แล้วบันทึก = ยกเลิกการจับคู่ (ชื่อกลับไปอยู่ในรายการที่ยังไม่จับคู่)</div></div>` : ''}
-      <div class="toolbar"><div class="field grow"><label>ค้นหา</label><input class="input" id="tt-f" placeholder="ชื่อในตาราง"></div></div>
+      <div class="toolbar"><div class="field grow"><label>ค้นหา</label><input class="input" id="tt-f" placeholder="ชื่อในตาราง หรือวิชา"></div></div>
       ${shown.length ? '' : UI.empty(showDone ? 'ยังไม่มีชื่อที่ยืนยัน' : 'จับคู่ชื่อครบทุกชื่อแล้ว', 'check-check')}
       <div class="tbl-wrap"${shown.length ? '' : ' hidden'}><table class="tbl" id="tt-m"><thead><tr><th>ชื่อในตาราง</th><th>บัญชีครู</th><th>สถานะ</th><th></th></tr></thead><tbody>
-      ${shown.map((n) => `<tr data-n="${esc(n.name)}"><td><b>${esc(n.name)}</b></td><td><select class="input">${opts(n.user_id)}</select></td>
+      ${shown.map((n) => `<tr data-n="${esc(n.name)}"><td><b>${esc(n.name)}</b>${tg.get(n.name) ? ` <span class="muted small">(${esc(tg.get(n.name))})</span>` : ''}</td><td><select class="input">${opts(n.user_id)}</select></td>
         <td>${n.confirmed ? '<span class="badge b-success">ยืนยันแล้ว</span>' : n.user_id ? '<span class="badge b-warning">ระบบแนะนำ</span>' : '<span class="badge b-neutral">ยังไม่จับคู่</span>'}</td>
         <td><button class="btn blue" data-save>${icon('check')}${n.confirmed ? 'บันทึก' : 'ยืนยัน'}</button></td></tr>`).join('')}</tbody></table></div>`);
     const save = async (name, user) => Store.rpc('tt_teacher_set', { p_year: term.year, p_term: term.term, p_name: name, p_user: user || null });
-    document.getElementById('tt-f').addEventListener('input', (e) => { const s = e.target.value.trim(); document.querySelectorAll('#tt-m tbody tr').forEach((tr) => tr.classList.toggle('pg-hide', !!s && !tr.dataset.n.includes(s))); });
+    document.getElementById('tt-f').addEventListener('input', (e) => { const s = e.target.value.trim(); document.querySelectorAll('#tt-m tbody tr').forEach((tr) => tr.classList.toggle('pg-hide', !!s && !tr.cells[0].textContent.includes(s))); });
     document.getElementById('tt-m').addEventListener('click', async (e) => {
       const b = e.target.closest('[data-save]'); if (!b) return;
       const tr = b.closest('tr'); b.disabled = true;
@@ -148,5 +169,5 @@
     });
   }
 
-  window.TT = { page, _test: { grid: (s, b, p) => { periods = p; return grid(s, b); } } };
+  window.TT = { page, _test: { taughtText,  grid: (s, b, p) => { periods = p; return grid(s, b); } } };
 })();
