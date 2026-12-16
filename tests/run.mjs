@@ -402,7 +402,7 @@ await (async () => {   // ศูนย์สอบจำลอง (async: shortc
   assert.ok(/Number\(k\.g\) >= 4/.test(src), 'ม.4–ม.6 always see the card');
   assert.ok(/id: 'mx', shortcut: true/.test(src), 'TK Life (shortcuts:false) gets the mock exam as an icon, not the card');
   const sbView = (view) => ({ rpc: async (fn) => ({ data: fn === 'mx_student_view' ? view : [], error: null }) });
-  const sc5 = await c.AcadStudent.shortcuts(sbView({ today, kids: [{ sid: '1', g: 5, r: 1, rounds: [{ id: 'o' }], mine: [] }] }));
+  const sc5 = await c.AcadStudent.shortcuts(sbView({ today, kids: [{ sid: '1', g: 5, r: 1, rounds: [{ id: 'o', taken: 3, seats: 40 }, { id: 'f', taken: 40, seats: 40 }], mine: [] }] }));
   assert.ok(sc5.length === 1 && sc5[0].id === 'mx' && /#\/mx$/.test(sc5[0].href) && sc5[0].label === 'ศูนย์สอบจำลอง (1)', 'icon for ม.5 with the open round count');
   const sc2 = await c.AcadStudent.shortcuts(sbView({ today, kids: [{ sid: '1', g: 2, r: 1, rounds: [], mine: [] }] }));
   assert.equal(sc2.length, 0, 'no icon for ม.2 with nothing open');
@@ -417,6 +417,13 @@ await (async () => {   // ศูนย์สอบจำลอง (async: shortc
   assert.ok(/mgr = null;/.test(mx), 'manager right read again on every page');
   assert.ok(/pick\.exam_date <= t0 && pick\.full_score != null/.test(mx), 'publish tick only from the exam day with a full score');
   assert.ok(/document\.fonts/.test(src) && /family=Sarabun/.test(src), 'certificate waits for the Thai font');
+  // second AI team review
+  assert.ok(/validity\.badInput/.test(mx), 'a mistyped score stops the save instead of clearing it');
+  assert.ok(/was_att: x\.attended \?\? null, was_score/.test(mx) && /\.filter\(\(r\) => \{ const x = byId\.get/.test(mx), 'only changed rows, each with the loaded values');
+  assert.ok(/ถอนประกาศผล\?/.test(mx) && /ยังไม่ได้เลือกมา \/ ไม่มา/.test(mx), 'un-publish asks; publish warns about unmarked students');
+  assert.ok(/r\.score !== '' && r\.attended !== true/.test(mx), 'score only for มา (the database checks too)');
+  assert.ok(/=== null && msg\) msg\.textContent = 'เบราว์เซอร์กันหน้าต่างใหม่/.test(src), 'blocked certificate window is told');
+  assert.ok(/r\.taken < r\.seats && !\(k\.mine/.test(src), 'icon counts only rounds still open to this student');
   for (const m of mx.replace(/UI\.confirm\(`[^`]*`/g, '').matchAll(/\$\{(?:r|x|k)\.(name|title|subject|place|note|student_id)\}/g)) assert.fail('unescaped ' + m[0]);
 })(); n++; console.log('ok', 'ศูนย์สอบจำลอง: student part escapes, confirm only 2 days before, cancel / certificate rules, TK Life icon; staff menu, route and writes through mx_* RPCs');
 console.log(`${n} pass`);

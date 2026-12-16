@@ -122,9 +122,9 @@
   function certificate(data, regId) {
     let k, x;
     (data.kids || []).forEach((kk) => (kk.mine || []).forEach((m) => { if (m.id === regId) { k = kk; x = m; } }));
-    if (!x || !x.results || !x.attended) return;
+    if (!x || !x.results || !x.attended) return false;
     const w = window.open('', '_blank');
-    if (!w) return;
+    if (!w) return null;   // blocked: the caller says so
     w.opener = null;
     w.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>เกียรติบัตร · ${esc(x.subject)} · TK-Academic</title>
       <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
@@ -137,6 +137,7 @@
       <p>เมื่อวันที่ ${esc(fmtDate(x.date))} ณ ${esc(x.place)}</p></div>
       <script>window.onload=function(){(document.fonts?document.fonts.ready:Promise.resolve()).then(function(){setTimeout(function(){window.print()},200)})}<\/script></body></html>`);
     w.document.close();
+    return true;
   }
   const SECTIONS = [
     { id: 'news', async html(sb, st) {   // RLS gives a student only news for their own grade
@@ -181,7 +182,8 @@
   SHORTCUTS.push(async (sb) => {   // ศูนย์สอบจำลอง: ม.4–ม.6, or anyone with an open round / a registration
     const { data, error } = await sb.rpc('mx_student_view');
     if (error || !mxKids(data).length) return [];
-    const open = mxKids(data).reduce((n, k) => n + (k.rounds || []).length, 0);
+    // count only rounds the student can still register for (not full, not already registered)
+    const open = mxKids(data).reduce((n, k) => n + (k.rounds || []).filter((r) => r.taken < r.seats && !(k.mine || []).some((m) => m.round === r.id)).length, 0);
     return [{ id: 'mx', label: 'ศูนย์สอบจำลอง' + (open ? ` (${open})` : ''), svg: IC.exam, href: BASE + '#/mx' }];
   });
   async function shortcuts(sb) {
@@ -259,7 +261,7 @@
   }
   async function mxAct(el, b) {
     const what = b.dataset.acsMx, id = b.dataset.id, msg = el.querySelector('.acs-msg');
-    if (what === 'cert') return certificate(el.__acsMx || {}, id);
+    if (what === 'cert') { if (certificate(el.__acsMx || {}, id) === null && msg) msg.textContent = 'เบราว์เซอร์กันหน้าต่างใหม่ไว้ อนุญาตป๊อปอัปของเว็บนี้แล้วกด "พิมพ์เกียรติบัตร" อีกครั้ง'; return; }
     if (what === 'cancel' && b.dataset.sure !== '1') {   // tap twice (no browser pop-up inside another site)
       b.dataset.sure = '1'; b.querySelector('span').textContent = 'แตะอีกครั้งเพื่อยกเลิกการสมัคร';
       setTimeout(() => { if (b.isConnected) { b.dataset.sure = ''; b.querySelector('span').textContent = 'ยกเลิกการสมัคร'; } }, 4000);

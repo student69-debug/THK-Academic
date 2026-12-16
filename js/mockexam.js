@@ -174,11 +174,20 @@
       } catch (err) { UI.toast(err.message, 'error'); }
     });
     if ($('#mx-save')) $('#mx-save').addEventListener('click', async (e) => {
-      const btn = e.currentTarget;
-      const rows = [...document.querySelectorAll('#mx-t tbody tr[data-id]')].map((tr) => ({ id: tr.dataset.id,
-        attended: { 1: true, 0: false }[tr.querySelector('[data-att]').value] ?? null, score: tr.querySelector('[data-score]').value.trim() }));
-      const pub = $('#mx-pub').checked;
-      if (pub && !pick.results_at && !(await UI.confirm('ประกาศผลแล้วนักเรียนที่มาสอบจะได้รับแจ้งเตือนและเห็นคะแนนของตัวเอง', { title: 'ประกาศผล?', ok: 'บันทึกและประกาศผล' }))) return;
+      const btn = e.currentTarget, byId = new Map(regs.map((x) => [x.id, x])), all = [...document.querySelectorAll('#mx-t tbody tr[data-id]')];
+      const bad = all.find((tr) => tr.querySelector('[data-score]').validity.badInput);   // a typo would otherwise arrive as an empty score
+      if (bad) { UI.toast('คะแนนของ ' + (byId.get(bad.dataset.id).name || '') + ' ไม่ใช่ตัวเลข แก้ก่อนบันทึก', 'error'); bad.querySelector('[data-score]').focus(); return; }
+      const read = (tr) => ({ id: tr.dataset.id, attended: { 1: true, 0: false }[tr.querySelector('[data-att]').value] ?? null, score: tr.querySelector('[data-score]').value.trim() });
+      const noAtt = all.map(read).find((r) => r.score !== '' && r.attended !== true);
+      if (noAtt) { UI.toast('ใส่คะแนนได้เฉพาะคนที่เลือก "มา" · ' + (byId.get(noAtt.id).name || ''), 'error'); return; }
+      // only the rows changed on this page, each with the values it loaded: the database refuses a row another manager saved meanwhile
+      const rows = all.map(read).filter((r) => { const x = byId.get(r.id); return r.attended !== (x.attended ?? null) || r.score !== (x.score == null ? '' : String(x.score)); })
+        .map((r) => { const x = byId.get(r.id); return Object.assign(r, { was_att: x.attended ?? null, was_score: x.score == null ? '' : String(x.score) }); });
+      const pub = $('#mx-pub').checked, empty = all.map(read).filter((r) => r.attended === null).length;
+      if (pub && !pick.results_at && !(await UI.confirm('ประกาศผลแล้วนักเรียนที่มาสอบจะได้รับแจ้งเตือนและเห็นคะแนนของตัวเอง'
+        + (empty ? `\nยังมี ${empty} คนที่ยังไม่ได้เลือกมา / ไม่มา (ถ้าเลือก "มา" ภายหลัง ระบบแจ้งเตือนคนนั้นตอนบันทึก)` : ''), { title: 'ประกาศผล?', ok: 'บันทึกและประกาศผล', tone: empty ? 'warn' : 'info' }))) return;
+      if (!pub && pick.results_at && !(await UI.confirm('ถอนประกาศผลแล้วนักเรียนจะไม่เห็นคะแนนและเกียรติบัตรจนกว่าจะประกาศใหม่', { title: 'ถอนประกาศผล?', ok: 'ถอนประกาศผล', tone: 'warn' }))) return;
+      if (!rows.length && pub === !!pick.results_at) { UI.toast('ไม่มีอะไรเปลี่ยน', 'info'); return; }
       btn.disabled = true;
       try { const r = await Store.rpc('mx_results_save', { p_round: pick.id, p_rows: rows, p_publish: pub }); UI.toast(`บันทึกผลแล้ว ${r.saved} คน`, 'success'); regsPage(q); }
       catch (err) { UI.toast(err.message, 'error'); btn.disabled = false; }

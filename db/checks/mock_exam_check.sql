@@ -110,3 +110,55 @@ begin
      where pronamespace = 'public'::regnamespace and proname like 'mx\_%') then 'PASS' else 'FAIL' end || ' definer + search_path' || E'\n';
   raise exception 'ROLLED BACK%', E'\n' || r;
 end $$;
+
+-- second review (16 Dec 2026, .ai/1797387065385): run separately
+do $$
+declare r text := ''; a uuid; par uuid; sid text; rd uuid; rf uuid; reg uuid; n int; d date := (now() at time zone 'Asia/Bangkok')::date;
+begin
+  select id into a from public.profiles where (app_access->>'acad_admin')::boolean and role not in ('pending','parent','security','executive') limit 1;
+  select pl.user_id, s.id into par, sid from public.parent_links pl join public.students s on s.id = pl.student_id and s.status = 'studying' and s.grade between 4 and 6
+    join public.profiles p on p.id = pl.user_id and p.role = 'parent' limit 1;
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  rd := (public.mx_round_save(jsonb_build_object('subject', 'T1', 'title', 'T', 'exam_date', d + 3, 'seats', 5, 'grades', '[4,5,6]'::jsonb, 'full_score', 50))->>'id')::uuid;
+  rf := (public.mx_round_save(jsonb_build_object('subject', 'T2', 'title', 'T', 'exam_date', d + 3, 'seats', 5, 'grades', '[4,5,6]'::jsonb))->>'id')::uuid;
+  -- student: cancel and register again (allowed up to 3 cancels)
+  perform set_config('request.jwt.claims', json_build_object('sub', par, 'role', 'authenticated')::text, true);
+  for n in 1..3 loop reg := (public.mx_register(rd, sid)->>'id')::uuid; perform public.mx_reg_action(reg, 'cancel'); end loop;
+  begin perform public.mx_register(rd, sid); r := r || 'FAIL 4th register after 3 cancels' || E'\n';
+  exception when others then r := r || case when sqlerrm like '%ไม่เกิน 3 ครั้ง%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' register again limited to 3 cancels' || E'\n'; end;
+  reg := (public.mx_register(rf, sid)->>'id')::uuid;
+  r := r || case when reg is not null then 'PASS' else 'FAIL' end || ' registers in another round' || E'\n';
+  -- exam day: confirm / cancel refused
+  perform set_config('role', 'postgres', true); update public.mx_rounds set exam_date = d where id = rf; perform set_config('role', 'authenticated', true);
+  begin perform public.mx_reg_action(reg, 'confirm'); r := r || 'FAIL confirm on the exam day' || E'\n';
+  exception when others then r := r || case when sqlerrm like '%เลยกำหนด%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' no confirm on the exam day' || E'\n'; end;
+  begin perform public.mx_reg_action(reg, 'cancel'); r := r || 'FAIL cancel on the exam day' || E'\n';
+  exception when others then r := r || case when sqlerrm like '%เลยกำหนด%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' no cancel on the exam day' || E'\n'; end;
+  -- manager
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  begin perform public.mx_results_save(rf, '[]'::jsonb, true); r := r || 'FAIL published without full score' || E'\n';
+  exception when others then r := r || case when sqlerrm like '%ก่อนประกาศผล%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' no publish without full score' || E'\n'; end;
+  perform public.mx_round_save(jsonb_build_object('id', rf, 'subject', 'T2', 'title', 'T', 'exam_date', d, 'seats', 5, 'grades', '[4,5,6]'::jsonb, 'full_score', 50));
+  begin perform public.mx_results_save(rf, jsonb_build_array(jsonb_build_object('id', reg, 'attended', null, 'score', 10)), false); r := r || 'FAIL score without มา' || E'\n';
+  exception when others then r := r || case when sqlerrm like '%เฉพาะนักเรียนที่บันทึกว่ามาสอบ%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' score only for มา' || E'\n'; end;
+  begin perform public.mx_round_save(jsonb_build_object('id', rf, 'subject', 'T2', 'title', 'T', 'exam_date', d, 'seats', 5, 'full_score', 50,
+      'grades', to_jsonb(array_remove(array[4,5,6], (select grade from public.mx_regs where id = reg)))));   -- the student's own grade taken out
+    r := r || 'FAIL grade with students removed' || E'\n';
+  exception when others then r := r || case when sqlerrm like '%เอาระดับนั้นออกไม่ได้%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' grade with students kept' || E'\n'; end;
+  -- publish with the student not yet marked, then mark มา: one notice at that save
+  perform public.mx_results_save(rf, '[]'::jsonb, true);
+  perform set_config('role', 'postgres', true); select count(*) into n from public.acad_notices where tag = 'mx' and user_id = par; perform set_config('role', 'authenticated', true); r := r || case when n = 0 then 'PASS' else 'FAIL' end || ' no notice while not marked (' || n || ')' || E'\n';
+  perform public.mx_results_save(rf, jsonb_build_array(jsonb_build_object('id', reg, 'attended', true, 'score', 30, 'was_att', null, 'was_score', '')), true);
+  perform set_config('role', 'postgres', true); select count(*) into n from public.acad_notices where tag = 'mx' and user_id = par; perform set_config('role', 'authenticated', true); r := r || case when n = 1 then 'PASS' else 'FAIL' end || ' marked มา later gets the notice (' || n || ')' || E'\n';
+  perform public.mx_results_save(rf, jsonb_build_array(jsonb_build_object('id', reg, 'attended', true, 'score', 31)), true);
+  perform set_config('role', 'postgres', true); select count(*) into n from public.acad_notices where tag = 'mx' and user_id = par; perform set_config('role', 'authenticated', true); r := r || case when n = 1 then 'PASS' else 'FAIL' end || ' still one notice after another save (' || n || ')' || E'\n';
+  -- another manager's page still shows 30: refused
+  begin perform public.mx_results_save(rf, jsonb_build_array(jsonb_build_object('id', reg, 'attended', true, 'score', 40, 'was_att', true, 'was_score', '30')), true); r := r || 'FAIL overwrote a newer save' || E'\n';
+  exception when others then r := r || case when sqlstate = '40001' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' stale page refused' || E'\n'; end;
+  begin perform public.mx_round_save(jsonb_build_object('id', rf, 'subject', 'T2', 'title', 'T', 'exam_date', d + 7, 'seats', 5, 'grades', '[4,5,6]'::jsonb, 'full_score', 50)); r := r || 'FAIL published round moved ahead' || E'\n';
+  exception when others then r := r || case when sqlerrm like '%ย้ายวันสอบ%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' published round not moved ahead' || E'\n'; end;
+  begin perform public.mx_results_save(rf, jsonb_build_array(jsonb_build_object('id', reg, 'attended', 'maybe')), false); r := r || 'FAIL bad attended accepted' || E'\n';
+  exception when others then r := r || case when sqlerrm like '%ค่ามาสอบ%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' bad attended message' || E'\n'; end;
+  raise exception 'ROLLED BACK%', E'\n' || r;
+end $$;
