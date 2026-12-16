@@ -25,6 +25,7 @@
     pin: SVG('<path d="M12 17v5"/><path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.8l-1.8-.9A2 2 0 0 1 15 10.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>'),
     x: SVG('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
     next: SVG('<path d="m9 18 6-6-6-6"/>'),
+    exam: SVG('<path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>'),
     book: SVG('<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>'),
   };
 
@@ -78,6 +79,61 @@
   const sliderHtml = (list) => `<section class="acs-sec acs-hs${list.length < 2 ? ' acs-one' : ''}" aria-roledescription="carousel" aria-label="ข่าวสารและประกาศ ฝ่ายวิชาการ">
     <div class="acs-track">${list.map(slide).join('')}</div><div class="acs-dots"></div>
     <button type="button" class="acs-next" aria-label="ข่าวถัดไป">${IC.next}</button></section>`;
+  /* ศูนย์สอบจำลอง: register / confirm (2 days before … the day before) / cancel; results + certificate once published.
+     Every rule is checked again in the database (mx_register, mx_reg_action). */
+  const dayDiff = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 864e5);
+  const timeLine = (x) => esc(fmtDate(x.date)) + ' · ' + esc(x.s) + '–' + esc(x.e) + ' น. · ' + esc(x.place);
+  function mxMine(x, today) {
+    const left = dayDiff(x.date, today), past = left <= 0;
+    let st, acts = '';
+    if (x.results) {
+      st = x.attended ? `<span class="acs-tag acs-ok">มาสอบ</span>${x.score != null ? `<span class="acs-score">คะแนน <b>${esc(x.score)}</b>${x.full != null ? ' / ' + esc(x.full) : ''}</span>` : ''}` : '<span class="acs-tag">ไม่ได้เข้าสอบ</span>';
+      if (x.attended) acts = `<button type="button" class="acs-btn acs-ghost" data-acs-mx="cert" data-id="${esc(x.id)}">${IC.file}<span>พิมพ์เกียรติบัตร</span></button>`;
+    } else if (past) st = '<span class="acs-tag">รอประกาศผล</span>';
+    else {
+      st = x.status === 'confirmed' ? '<span class="acs-tag acs-ok">ยืนยันสิทธิ์แล้ว</span>' : '<span class="acs-tag acs-warn">ยังไม่ยืนยันสิทธิ์</span>';
+      if (x.status !== 'confirmed') acts += left <= 2 ? `<button type="button" class="acs-btn acs-green" data-acs-mx="confirm" data-id="${esc(x.id)}"><span>ยืนยันสิทธิ์เข้าสอบ</span></button>`
+        : `<span class="acs-muted">กดยืนยันสิทธิ์ได้ตั้งแต่ 2 วันก่อนสอบ</span>`;
+      acts += `<button type="button" class="acs-btn acs-ghost" data-acs-mx="cancel" data-id="${esc(x.id)}"><span>ยกเลิกการสมัคร</span></button>`;
+    }
+    return `<div class="acs-room"><div class="acs-room-h"><b>${esc(x.subject)}</b><span class="acs-muted">${esc(x.title)}</span></div>
+      <div class="acs-muted">${timeLine(x)}</div><div class="acs-acts">${st}</div>${acts ? `<div class="acs-acts">${acts}</div>` : ''}</div>`;
+  }
+  function mxOpen(r, k, mine) {
+    const done = mine.some((m) => m.round === r.id), full = r.taken >= r.seats, pct = Math.min(100, Math.round(r.taken * 100 / r.seats));
+    return `<div class="acs-room"><div class="acs-room-h"><b>${esc(r.subject)}</b><span class="acs-muted">${esc(r.title)}</span></div>
+      <div class="acs-muted">${timeLine(r)}</div>${r.note ? `<div class="acs-muted">${esc(r.note)}</div>` : ''}
+      <div class="acs-seat"><span>สมัครแล้ว ${esc(r.taken)}/${esc(r.seats)}</span><span>${full ? 'เต็ม' : 'ว่าง ' + esc(r.seats - r.taken) + ' ที่นั่ง'}</span></div>
+      <div class="acs-bar"><span style="width:${pct}%"></span></div>
+      <div class="acs-acts">${done ? '<span class="acs-tag acs-ok">คุณสมัครรอบนี้แล้ว</span>' : full ? '<span class="acs-tag">ที่นั่งเต็ม</span>'
+        : `<button type="button" class="acs-btn acs-green" data-acs-mx="reg" data-id="${esc(r.id)}" data-sid="${esc(k.sid)}"><span>สมัครรอบนี้</span></button>`}</div></div>`;
+  }
+  const mxHtml = (data, kids) => `<section class="acs-sec acs-mx"><h3 class="acs-h">${IC.exam}ศูนย์สอบจำลอง</h3>
+    ${data.intro ? `<details class="acs-room"><summary>รายละเอียดโครงการ</summary><div class="acs-body">${esc(data.intro)}</div></details>` : ''}
+    <div class="acs-msg" role="status" aria-live="polite"></div>
+    ${kids.map((k) => `${kids.length > 1 ? `<div class="acs-muted"><b>${esc(k.name)}</b> ม.${esc(k.g)}/${esc(k.r)}</div>` : ''}
+      ${(k.mine || []).length ? `<div class="acs-sub">การสมัครของฉัน</div>${k.mine.map((x) => mxMine(x, data.today)).join('')}` : ''}
+      ${(k.rounds || []).length ? `<div class="acs-sub">รอบที่เปิดรับสมัคร</div>${k.rounds.map((r) => mxOpen(r, k, k.mine || [])).join('')}` : ''}`).join('')}</section>`;
+  // certificate: drawn in a new window from the data on screen and printed there (the host page is never printed)
+  const LOGO = (() => { try { return new URL('../img/logo.png?v=20261213j', document.currentScript.src).href; } catch (e) { return ''; } })();
+  function certificate(data, regId) {
+    let k, x;
+    (data.kids || []).forEach((kk) => (kk.mine || []).forEach((m) => { if (m.id === regId) { k = kk; x = m; } }));
+    if (!x || !x.results || !x.attended) return;
+    const w = window.open('', '_blank');
+    if (!w) return;
+    w.opener = null;
+    w.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>เกียรติบัตร · ${esc(x.subject)} · TK-Academic</title>
+      <style>@page{size:A4 landscape;margin:0}body{margin:0;font-family:"Sarabun","Kanit",sans-serif;color:#1e2733}
+      .c{box-sizing:border-box;width:297mm;height:209mm;padding:18mm 22mm;border:6mm solid #2c5a86;outline:1.5mm solid #e07a5f;outline-offset:-10mm;text-align:center;display:flex;flex-direction:column;justify-content:center;gap:5mm}
+      img{width:28mm;margin:0 auto}h1{margin:0;font-size:30pt;color:#2c5a86}.n{font-size:26pt;font-weight:700}p{margin:0;font-size:16pt;line-height:1.5}</style></head>
+      <body><div class="c">${LOGO ? `<img src="${esc(LOGO)}" alt="">` : ''}<p>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม · กลุ่มบริหารวิชาการ</p><h1>เกียรติบัตร</h1>
+      <p>ให้ไว้เพื่อแสดงว่า</p><div class="n">${esc(k.name)}</div><p>นักเรียนชั้นมัธยมศึกษาปีที่ ${esc(k.g)}/${esc(k.r)}</p>
+      <p>ได้เข้าร่วมกิจกรรมศูนย์สอบจำลอง (Mock Exam Center) วิชา ${esc(x.subject)} ${esc(x.title)}</p>
+      <p>เมื่อวันที่ ${esc(fmtDate(x.date))} ณ ${esc(x.place)}</p></div>
+      <script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>`);
+    w.document.close();
+  }
   const SECTIONS = [
     { id: 'news', async html(sb, st) {   // RLS gives a student only news for their own grade
       const { data, error } = await sb.from('acad_news').select('id,at,title,body,pinned,files,by_name')
@@ -85,6 +141,14 @@
       if (error || !data || !data.length) return '';
       st.news = data;
       return sliderHtml(data.slice(0, 5));
+    } },
+    { id: 'mx', async html(sb, st) {   // ศูนย์สอบจำลอง: mx_student_view answers only for role parent (own linked children)
+      const { data, error } = await sb.rpc('mx_student_view');
+      if (error || !data || !Array.isArray(data.kids)) return '';
+      const kids = data.kids.filter((k) => (k.rounds || []).length || (k.mine || []).length);
+      if (!kids.length) return '';
+      st.mx = data;
+      return mxHtml(data, kids);
     } },
     { id: 'line', shortcut: true, async html(sb) {   // กลุ่ม LINE ห้องเรียน: ol_my_class answers only for role parent (own linked children)
       const { data, error } = await sb.rpc('ol_my_class');
@@ -182,10 +246,29 @@
     ov.__acsSb = sb; bind(ov);
     fillPics(ov, sb);
   }
+  async function mxAct(el, b) {
+    const what = b.dataset.acsMx, id = b.dataset.id, msg = el.querySelector('.acs-msg');
+    if (what === 'cert') return certificate(el.__acsMx || {}, id);
+    if (what === 'cancel' && b.dataset.sure !== '1') {   // tap twice (no browser pop-up inside another site)
+      b.dataset.sure = '1'; b.querySelector('span').textContent = 'แตะอีกครั้งเพื่อยกเลิกการสมัคร';
+      setTimeout(() => { if (b.isConnected) { b.dataset.sure = ''; b.querySelector('span').textContent = 'ยกเลิกการสมัคร'; } }, 4000);
+      return;
+    }
+    b.disabled = true;
+    const sb = el.__acsSb;
+    const { error } = what === 'reg' ? await sb.rpc('mx_register', { p_round: id, p_student: b.dataset.sid })
+      : await sb.rpc('mx_reg_action', { p_reg: id, p_action: what });
+    if (error) { b.disabled = false; if (msg) msg.textContent = error.message || 'ทำรายการไม่สำเร็จ'; return; }
+    await render(el, Object.assign({}, el.__acsOpts, { newsId: null }));
+    const m2 = el.querySelector('.acs-msg');
+    if (m2) m2.textContent = what === 'reg' ? 'สมัครแล้ว อย่าลืมกดยืนยันสิทธิ์ 1–2 วันก่อนสอบ' : what === 'confirm' ? 'ยืนยันสิทธิ์เข้าสอบแล้ว' : 'ยกเลิกการสมัครแล้ว';
+  }
   function bind(el) {
     if (el.__acsBound) return;   // one listener per element, even when render() is called again
     el.__acsBound = true;
     el.addEventListener('click', async (e) => {
+      const mx = e.target.closest('[data-acs-mx]');
+      if (mx) return mxAct(el, mx);
       const c = e.target.closest('[data-acs-copy]'), f = e.target.closest('[data-acs-file]'), p = e.target.closest('[data-acs-view]'), r = e.target.closest('[data-acs-read]');
       if (r) { const n = (el.__acsNews || []).find((x) => String(x.id) === r.dataset.acsRead); if (n) read(el.__acsSb, n); }
       else if (c) {
@@ -205,14 +288,14 @@
     const sb = opts && opts.sb;
     if (!el || !sb) return { shown: 0 };
     const seq = (el.__acsSeq || 0) + 1, st = {};
-    el.__acsSeq = seq; el.__acsSb = sb;
+    el.__acsSeq = seq; el.__acsSb = sb; el.__acsOpts = opts;
     const list = SECTIONS.filter((s) => !(opts.shortcuts === false && s.shortcut));
     const parts = await Promise.all(list.map((s) => s.html(sb, st).catch(() => '')));
     if (el.__acsSeq !== seq) return { shown: 0 };   // a newer render() took over
     const html = parts.filter(Boolean);
     el.innerHTML = html.length ? `<div class="acs">${html.join('')}</div>` : '';   // nothing for this student = nothing drawn
     if (!html.length) return { shown: 0 };
-    el.__acsNews = st.news || [];
+    el.__acsNews = st.news || []; el.__acsMx = st.mx || null;
     bind(el);
     const hs = el.querySelector('.acs-hs');
     if (hs) carousel(hs, sb);
@@ -225,5 +308,5 @@
     return { shown: html.length };
   }
 
-  window.AcadStudent = { render, shortcuts, version: 2, _test: { esc, sliderHtml, appHref, okUrl, sections: () => SECTIONS.map((s) => s.id) } };
+  window.AcadStudent = { render, shortcuts, version: 2, _test: { esc, sliderHtml, appHref, okUrl, mxHtml, mxMine, sections: () => SECTIONS.map((s) => s.id) } };
 })();

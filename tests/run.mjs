@@ -374,4 +374,29 @@ t('closing a replaced dialog cannot dismiss the current form or repeat cleanup',
   assert.equal(root.innerHTML, '');
   assert.equal(released, 1);
 });
+t('ศูนย์สอบจำลอง: student part escapes, confirm only 2 days before, cancel / certificate rules; staff menu, route and writes through mx_* RPCs', () => {
+  const src = fs.readFileSync(new URL('../js/student-module.js', import.meta.url), 'utf8');
+  const c = { console, navigator: { userAgent: 'Windows', maxTouchPoints: 0 }, setTimeout, URL, fetch: async () => ({ ok: false }), document: {} };
+  c.window = c; vm.createContext(c); vm.runInContext(src, c);
+  const { mxHtml } = c.AcadStudent._test;
+  const today = '2026-12-16', r = (d, extra) => Object.assign({ id: 'x' + d, round: 'm' + d, subject: '<b>S</b>', title: 'T', date: d, s: '14:20', e: '16:00', place: 'ห้อง 351' }, extra);
+  const data = { today, intro: '<i>i</i>', kids: [{ sid: '10001', name: '<x>', g: 5, r: 3, rounds: [
+      { id: 'o1', subject: 'TGAT', title: 't', date: '2026-12-30', s: '14:20', e: '16:00', place: 'p', seats: 40, taken: 40 },
+      { id: 'o2', subject: 'TPAT3', title: 't', date: '2026-12-30', s: '14:20', e: '16:00', place: 'p', seats: 40, taken: 3 }],
+    mine: [r('2026-12-18', { status: 'registered' }), r('2026-12-25', { status: 'registered' }), r('2026-12-01', { status: 'confirmed', results: true, attended: true, score: 78, full: 100 }),
+      r('2026-12-02', { status: 'confirmed', results: true, attended: false })] }] };
+  const h = mxHtml(data, data.kids);
+  assert.ok(!h.includes('<b>S') && !h.includes('<i>i') && h.includes('&lt;b&gt;S'), 'escaped');
+  assert.equal((h.match(/data-acs-mx="confirm"/g) || []).length, 1, 'confirm button only for the round 2 days away');
+  assert.ok(h.includes('กดยืนยันสิทธิ์ได้ตั้งแต่ 2 วันก่อนสอบ'));
+  assert.equal((h.match(/data-acs-mx="cancel"/g) || []).length, 2, 'cancel only before the exam day');
+  assert.equal((h.match(/data-acs-mx="cert"/g) || []).length, 1, 'certificate only when results are out and the student came');
+  assert.ok(h.includes('ที่นั่งเต็ม') && (h.match(/data-acs-mx="reg"/g) || []).length === 1, 'full round has no register button');
+  assert.ok(!/class="(?!acs)[^"]*"/.test(h), 'only acs- classes');
+  assert.ok(!/\.(insert|update|upsert)\(|from\([^)]*\)\.delete\(/.test(src), 'students write only through RPCs');
+  const mx = fs.readFileSync(new URL('../js/mockexam.js', import.meta.url), 'utf8'), app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(!/\.(insert|update|delete|upsert)\(/.test(mx), 'staff write only through RPCs');
+  assert.ok(/a\('mx', 'graduation-cap', 'ศูนย์สอบจำลอง'\)/.test(app) && /path === 'mx'\) return MX\.page/.test(app) && /\|mx\|/.test(app), 'menu, route, bell link');
+  for (const m of mx.replace(/UI\.confirm\(`[^`]*`/g, '').matchAll(/\$\{(?:r|x|k)\.(name|title|subject|place|note|student_id)\}/g)) assert.fail('unescaped ' + m[0]);
+});
 console.log(`${n} pass`);

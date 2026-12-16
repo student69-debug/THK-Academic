@@ -1,10 +1,14 @@
 /* THK-Academic: ประวัติการเปลี่ยนแปลง ของแต่ละเมนู (owner, 12 Dec 2026: every menu has it, and every new menu / function
    adds a line here in the same change). Newest first is done by the page; add lines anywhere in the menu's list.
-   Keys: home = ทั้งเว็บ, sv = นิเทศบรรยากาศห้องเรียน, lp = แผนการสอน, tt = ตารางสอน, sub = จัดสอนแทน, admins = ผู้ดูแลเว็บ. */
+   Keys: mx = ศูนย์สอบจำลอง, home = ทั้งเว็บ, sv = นิเทศบรรยากาศห้องเรียน, lp = แผนการสอน, tt = ตารางสอน, sub = จัดสอนแทน, admins = ผู้ดูแลเว็บ. */
 (function () {
   const { esc, icon, fmtDate } = UI;
   const LOG = {
+    mx: [
+      ['2026-12-16', 'เปิดเมนูศูนย์สอบจำลอง: ผู้ดูแลเพิ่มรอบสอบ (วิชา วันเวลา ที่นั่ง ระดับชั้น) ดูรายชื่อผู้สมัคร บันทึกมาสอบ / คะแนน ประกาศผล และส่งออก Excel · นักเรียนสมัคร ยืนยันสิทธิ์ ยกเลิก ดูคะแนน และพิมพ์เกียรติบัตรได้ที่หน้านักเรียน'],
+    ],
     home: [
+      ['2026-12-16', 'เมนูใหม่ "ศูนย์สอบจำลอง" (งานวิชาการ) และส่วนสมัครสอบจำลองในหน้านักเรียน'],
       ['2026-12-15', 'ขยายปุ่มบนมือถือ และแก้ปัญหาหน้าต่างใหม่ปิดเองเมื่อฟอร์มก่อนหน้าบันทึกเสร็จ'],
       ['2026-12-15', 'สไลด์ข่าว: กดจุดด้วยคีย์บอร์ดแล้วไม่หลุดโฟกัส · แตะบนมือถือแล้วสไลด์ยังเลื่อนเองต่อ · รูปเดียวกันไม่ดาวน์โหลดซ้ำ'],
       ['2026-12-15', 'ปุ่มจุดของสไลด์ข่าวหน้าแรกและปุ่ม ✕ ลบรูปในฟอร์มนิเทศใหญ่ขึ้น กดง่ายบนมือถือ'],
@@ -124,7 +128,7 @@
     return `${audit}<div class="card"><div class="card-head"><h3>${icon('sparkles')} ฟีเจอร์ใหม่${key === 'home' ? 'ของเว็บ' : 'ของเมนูนี้'}</h3></div>${feat}</div>`;
   }
 
-  const MENU = { sv: 'นิเทศบรรยากาศห้องเรียน', lp: 'แผนการสอน', tt: 'ตารางสอน', sub: 'จัดสอนแทน', ol: 'TK Online Classroom', news: 'ข่าวสารและประกาศ', cal: 'ปฏิทิน', admins: 'ผู้ดูแลเว็บ' };
+  const MENU = { sv: 'นิเทศบรรยากาศห้องเรียน', lp: 'แผนการสอน', tt: 'ตารางสอน', sub: 'จัดสอนแทน', ol: 'TK Online Classroom', mx: 'ศูนย์สอบจำลอง', news: 'ข่าวสารและประกาศ', cal: 'ปฏิทิน', admins: 'ผู้ดูแลเว็บ' };
   const canAudit = () => window.Store && (Store.isAdmin() || Store.isExec());
   const when = (ts) => { const d = new Date(Date.parse(ts) + 7 * 36e5).toISOString(); return `${fmtDate(d.slice(0, 10))} · ${d.slice(11, 16)} น.`; };
   // table of acad_history rows (newest first); key 'home' = every menu with a เมนู column

@@ -55,6 +55,15 @@
 .acs-dot:focus-visible,.acs-next:focus-visible,.acs-main:focus-visible{outline:2px solid #1f3b57;outline-offset:2px}
 .acs-one .acs-dots,.acs-one .acs-next{display:none}
 .acs-one .acs-slide{padding-bottom:22px}
+.acs-mx .acs-room{display:flex;flex-direction:column;gap:6px}
+.acs-mx details>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.acs-sub{font-weight:600;margin-top:4px}
+.acs-msg:empty{display:none}.acs-msg{background:var(--acs-soft);border-radius:10px;padding:8px 12px}
+.acs-tag{display:inline-flex;align-items:center;border-radius:999px;padding:3px 10px;font-size:.82rem;background:var(--acs-soft);color:var(--acs-mute);border:1px solid var(--acs-line)}
+.acs-tag.acs-ok{background:#e6f4ea;color:#16803c;border-color:#b9e1c6}.acs-tag.acs-warn{background:#fff4e0;color:#9a5b00;border-color:#f3d7a6}
+.acs-score{font-size:.95rem}.acs-score b{font-size:1.15rem}
+.acs-seat{display:flex;justify-content:space-between;gap:8px;font-size:.85rem;color:var(--acs-mute)}
+.acs-bar{height:6px;border-radius:999px;background:var(--acs-soft);overflow:hidden}.acs-bar>span{display:block;height:100%;background:var(--acs-green)}
 @media (max-width:640px){
   .acs-slide{padding:18px 16px 52px}.acs-stitle{font-size:1.15rem}.acs-sbg{width:100%;opacity:.18}
   .acs-reader{padding:56px 0 0}.acs-rd{padding:16px;border-radius:16px 16px 0 0;min-height:100%}
@@ -66,4 +75,4 @@
 /* TK-Academic's own dark mode (html.dark); another site without it is unaffected */
 @media screen{html.dark .acs{--acs-ink:#e6ebf2;--acs-mute:#a8b3c2;--acs-line:#2d3646;--acs-bg:#1c222d;--acs-soft:#161b24;--acs-blue:#8fc1ee}
   html.dark .acs-hs{background:linear-gradient(120deg,#1c2a3a,#203448 55%,#24405a);color:#dbe8f5}
-  html.dark .acs-stitle{color:#eef4fb}html.dark .acs-ssub{color:#a9bfd4}html.dark .acs-pill{background:rgba(255,255,255,.12);color:#dbe8f5}}
+  html.dark .acs-stitle{color:#eef4fb}html.dark .acs-tag.acs-ok{background:#163222;color:#8fd6a7;border-color:#24533a}html.dark .acs-tag.acs-warn{background:#3a2b12;color:#f0c27a;border-color:#5a4320}html.dark .acs-ssub{color:#a9bfd4}html.dark .acs-pill{background:rgba(255,255,255,.12);color:#dbe8f5}}

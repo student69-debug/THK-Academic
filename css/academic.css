@@ -385,3 +385,15 @@ html.dark .hs-dots button{background:rgba(219,231,243,.3)}html.dark .hs-dots but
   button,.btn,.icon-btn,.user-av{min-height:44px;min-width:44px}
   .nw-day{padding-inline:2px}
 }
+/* ศูนย์สอบจำลอง (js/mockexam.js) */
+.mx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.mx-card{background:var(--white);border:1px solid var(--ink-100);border-radius:var(--radius-lg,14px);padding:14px;display:flex;flex-direction:column;gap:6px;min-width:0;overflow-wrap:anywhere}
+.mx-top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px}
+.mx-title{line-height:1.35}
+.mx-seat{display:flex;justify-content:space-between;gap:8px;font-size:.88rem}.mx-free{color:var(--green-600,#16803c);font-weight:600}.mx-full{color:var(--red-600,#c0262d);font-weight:600}
+.mx-bar{height:6px;border-radius:999px;background:var(--ink-50);overflow:hidden}.mx-bar>span{display:block;height:100%;background:var(--green-600,#16803c)}
+.mx-intro{white-space:pre-wrap;line-height:1.6}
+.mx-ticks{display:flex;flex-wrap:wrap;gap:6px}
+.chip-tick{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid var(--ink-100);border-radius:999px;cursor:pointer}
+.mx-score{width:96px;min-width:80px}
+@media screen{html.dark .mx-card{background:var(--surf);border-color:var(--ink-200)}html.dark .chip-tick{border-color:var(--ink-200)}}

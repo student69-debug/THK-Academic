@@ -124,7 +124,7 @@
     const a = (href, ic, label) => `<a href="#/${href}" class="${is(href) ? 'active' : ''}">${icon(ic)}<span>${esc(label)}</span></a>`;
     $('#nav').innerHTML = a('', 'layout-dashboard', 'หน้าแรก') + a('news', 'megaphone', 'ข่าวสารและประกาศ') + a('cal', 'calendar', 'ปฏิทิน')
       + `<div class="nav-label">นิเทศภายในสถานศึกษา</div>${Store.canWrite() ? a('sv/new', 'clipboard-check', 'นิเทศบรรยากาศห้องเรียน') : ''}${a('sv/results', 'chart-column', 'ผลการนิเทศ')}`
-      + `<div class="nav-label">งานวิชาการ</div>${a('lp', 'file-text', 'แผนการสอน')}${a('ol', 'message-circle', 'TK Online Classroom')}`
+      + `<div class="nav-label">งานวิชาการ</div>${a('lp', 'file-text', 'แผนการสอน')}${a('ol', 'message-circle', 'TK Online Classroom')}${a('mx', 'graduation-cap', 'ศูนย์สอบจำลอง')}`
       + `<div class="nav-label">ตารางสอน</div>${a('tt', 'calendar-days', 'ตารางสอน')}${a('sub', 'user-round-check', 'จัดสอนแทน')}${a('sub/mine', 'calendar-check', 'สอนแทนของฉัน')}`
       + (Store.isAdmin() ? `<div class="nav-label">ระบบ</div>${a('sv/settings', 'settings', 'ตั้งค่านิเทศ')}${a('admins', 'shield-check', 'ผู้ดูแลเว็บ')}` : '');
     // phone / tablet bottom bar (Student Life's tab bar): home · supervision · round menu button · bell · my substitute periods
@@ -191,7 +191,7 @@
     const on = $('#content .tabs a.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });   // phones: the chosen tab stays in sight
   }
   // bell notice links we open as they are (pages of this site); anything else goes home
-  const NOTICE_URL = /^#\/(sv|sub|lp|news|cal|tt|ol|admins|academic)([\/?]|$)/;
+  const NOTICE_URL = /^#\/(sv|sub|lp|news|cal|tt|ol|mx|admins|academic)([\/?]|$)/;
   const lock = (title, text) => setPage(title, `<div class="card"><div class="card-body">${UI.empty(text, 'lock')}</div></div>`);
 
   // THK-Academic's own admins (DB: acad_admin_list / acad_admin_set); Student Life admins are NOT admins here unless ticked
@@ -259,6 +259,7 @@
       if (path === 'lp') return LP.page(q);
       if (path === 'tt') return TT.page(q);
       if (path === 'ol') return OL.page(q);
+      if (path === 'mx') return MX.page(q);
       if (path === 'news') return News.newsPage(q);
       if (path === 'cal') return News.calPage(q);
       if (path === 'sub' || path === 'sub/mine') return SUB.page(q, path);
@@ -291,7 +292,7 @@
       <div class="field"><label>รหัสนักเรียน <span class="req">*</span></label>${field('id-card', `<input class="input" name="sid" required ${UI.numAttrs('sid')}>`)}</div>
       <div class="field"><label>เลขประจำตัวประชาชน <span class="req">*</span></label>${field('lock', `<input class="input" name="cid" required ${UI.numAttrs('cid')}>`)}</div>
       <button class="btn primary" type="submit">เข้าสู่ระบบ ${icon('arrow-right', 'i16')}</button>
-      <p class="muted small" style="text-align:center;margin:0">ใช้รหัสเดียวกับการเข้าหน้านักเรียนใน Student Life · นักเรียนเห็นลิงก์กลุ่ม LINE ห้องเรียนของตัวเอง</p></form>
+      <p class="muted small" style="text-align:center;margin:0">ใช้รหัสเดียวกับการเข้าหน้านักเรียนใน Student Life · นักเรียนสมัครสอบจำลอง ดูข่าวสาร และกลุ่ม LINE ห้องเรียนของตัวเอง</p></form>
       <form class="login auth-form" id="si" novalidate style="margin:16px auto 0"${stu ? ' hidden' : ''}>
       <div class="field"><label>อีเมล <span class="req">*</span></label>${field('mail', '<input class="input" type="email" name="email" required autocomplete="email" placeholder="name@thk.ac.th">')}</div>
       <div class="field"><div class="field-head"><label>รหัสผ่าน <span class="req">*</span></label><a href="../Student-Affairs---Thk/">ลืมรหัสผ่าน?</a></div>${field('lock', '<input class="input" type="password" name="password" required autocomplete="current-password" placeholder="••••••••">', true)}</div>
@@ -350,7 +351,7 @@
     const g = $('#gate');
     g.hidden = false; document.querySelector('.shell').hidden = true;
     g.innerHTML = `${themeBtn()}<div class="card" style="max-width:520px;width:100%;margin:auto;padding:24px">
-      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261213j" alt="ตราโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม" width="180"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">ข่าวสารและกลุ่ม LINE ห้องเรียนของฉัน</div></div>
+      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261213j" alt="ตราโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม" width="180"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">ข่าวสาร ศูนย์สอบจำลอง และกลุ่ม LINE ห้องเรียนของฉัน</div></div>
       <div style="margin-top:16px">${window.Push ? Push.slot('แจ้งเมื่อมีข่าวสารและประกาศใหม่สำหรับระดับชั้นของคุณ') : ''}</div>
       <div id="acs-me" style="margin-top:16px">กำลังโหลด…</div>
       <button type="button" class="btn ghost" id="si-out" style="width:100%;margin-top:12px">${icon('log-out', 'i16')}ออกจากระบบ</button></div>`;
