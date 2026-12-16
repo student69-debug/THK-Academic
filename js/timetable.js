@@ -40,8 +40,9 @@
   }
 
   async function page(q) {
-    const tab = q.get('tab') || 'class', admin = Store.isAdmin();
-    const tabs = `<div class="tabs">${[['class', 'ตารางเรียนตามห้อง'], ['teacher', 'ตารางสอนตามครู']].concat(admin ? [['match', 'จับคู่ชื่อครู']] : [])
+    // owner (16 Dec 2026): ตารางสอนตามครู first and the default tab
+    const tab = q.get('tab') || (q.get('g') ? 'class' : 'teacher'), admin = Store.isAdmin();
+    const tabs = `<div class="tabs">${[['teacher', 'ตารางสอนตามครู'], ['class', 'ตารางเรียนตามห้อง']].concat(admin ? [['match', 'จับคู่ชื่อครู']] : [])
       .map(([k, l]) => `<a href="#/tt?tab=${k}" class="${k === tab ? 'on' : ''}">${l}</a>`).join('')}${CL.tab('#/tt?tab=history', tab === 'history')}</div>`;
     if (tab === 'history') return App.setPage('ตารางสอน', `${tabs}<div style="margin-top:12px">${CL.html('tt')}</div>`);
     const out = (html) => App.setPage('ตารางสอน', `${tabs}<div class="card" style="margin-top:12px"><div class="card-body">${html}</div></div>`);
@@ -119,12 +120,15 @@
     const opts = (sel) => `<option value="">— ไม่ใช่บัญชีในระบบ / ยังไม่รู้ —</option>${staff.map((u) => `<option value="${esc(u.id)}" ${u.id === sel ? 'selected' : ''}>${esc(u.name || u.email)}</option>`).join('')}`;
     const sugg = list.filter((n) => n.user_id && !n.confirmed);
     const done = list.filter((n) => n.confirmed).length;
+    // owner (16 Dec 2026): show only names still to match; a confirmed name leaves the list
+    const todo = list.filter((n) => !n.confirmed);
     out(`${head}<div class="notice info">${icon('info', 'i16')}<div>ยืนยันแล้ว ${done} จาก ${list.length} ชื่อ · ระบบแนะนำ ${sugg.length} ชื่อ (ชื่อจริงขึ้นต้นตรงกันเพียงคนเดียว) · ชื่อที่ยืนยันแล้วทำให้ครูคนนั้นเห็นพฤติกรรมของห้องที่สอนใน Student Life</div></div>
       ${sugg.length ? `<div class="actions" style="margin:8px 0"><button class="btn green" id="tt-all">${icon('check-check')}ยืนยันที่ระบบแนะนำทั้งหมด (${sugg.length})</button></div>` : ''}
       <div class="toolbar"><div class="field grow"><label>ค้นหา</label><input class="input" id="tt-f" placeholder="ชื่อในตาราง"></div></div>
-      <div class="tbl-wrap"><table class="tbl" id="tt-m"><thead><tr><th>ชื่อในตาราง</th><th>บัญชีครู</th><th>สถานะ</th><th></th></tr></thead><tbody>
-      ${list.map((n) => `<tr data-n="${esc(n.name)}"><td><b>${esc(n.name)}</b></td><td><select class="input">${opts(n.user_id)}</select></td>
-        <td>${n.confirmed ? '<span class="badge b-success">ยืนยันแล้ว</span>' : n.user_id ? '<span class="badge b-warning">ระบบแนะนำ</span>' : '<span class="badge b-neutral">ยังไม่จับคู่</span>'}</td>
+      ${todo.length ? '' : UI.empty('จับคู่ชื่อครบทุกชื่อแล้ว', 'check-check')}
+      <div class="tbl-wrap"${todo.length ? '' : ' hidden'}><table class="tbl" id="tt-m"><thead><tr><th>ชื่อในตาราง</th><th>บัญชีครู</th><th>สถานะ</th><th></th></tr></thead><tbody>
+      ${todo.map((n) => `<tr data-n="${esc(n.name)}"><td><b>${esc(n.name)}</b></td><td><select class="input">${opts(n.user_id)}</select></td>
+        <td>${n.user_id ? '<span class="badge b-warning">ระบบแนะนำ</span>' : '<span class="badge b-neutral">ยังไม่จับคู่</span>'}</td>
         <td><button class="btn blue" data-save>${icon('check')}ยืนยัน</button></td></tr>`).join('')}</tbody></table></div>`);
     const save = async (name, user) => Store.rpc('tt_teacher_set', { p_year: term.year, p_term: term.term, p_name: name, p_user: user || null });
     document.getElementById('tt-f').addEventListener('input', (e) => { const s = e.target.value.trim(); document.querySelectorAll('#tt-m tbody tr').forEach((tr) => tr.classList.toggle('pg-hide', !!s && !tr.dataset.n.includes(s))); });
