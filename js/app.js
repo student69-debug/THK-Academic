@@ -180,7 +180,7 @@
       + (lpWait ? `<a class="bell-item" href="#/lp?tab=check">${icon('file-text', 'i16')}<span>แผนการสอนรอคุณตรวจ ${lpWait} ฉบับ</span></a>` : '')
       + (lpBack ? `<a class="bell-item" href="#/lp">${icon('undo-2', 'i16')}<span>แผนการสอนของคุณถูกส่งกลับให้แก้</span></a>` : '')
       + (Store.signTodo.length ? `<a class="bell-item" href="#/sub/form/${esc(Store.signTodo[0].leave_id)}">${icon('pen-line', 'i16')}<span>รอคุณลงลายมือชื่อแบบจัดสอนแทน / แลกคาบ ${Store.signTodo.length} รายการ</span></a>` : '')
-      + (toPick ? `<a class="bell-item" href="#/sub">${icon('user-round-check', 'i16')}<span>คาบที่ยังไม่ได้จัดครูสอนแทนวันนี้ ${toPick} คาบ</span></a>` : '');
+      + (toPick ? `<a class="bell-item" href="#/sub?tab=day">${icon('user-round-check', 'i16')}<span>คาบที่ยังไม่ได้จัดครูสอนแทนวันนี้ ${toPick} คาบ</span></a>` : '');
     const clearBtn = (shown.length || total) ? '<button type="button" class="btn ghost sm" data-bell-clear>ล้างการแจ้งเตือน</button>' : '';
     box.innerHTML = `<div class="bell-head"><span>รอคุณดำเนินการ</span>${clearBtn}</div>${waitN ? subLines + w.slice(0, 30).map((c) => `<a class="bell-item" href="#/sv/${esc(c.id)}">${icon('triangle-alert', 'i16')}<span>ห้อง ${esc(c.room_code)} พบเรื่องที่ต้องปรับปรุง · ${UI.fmtDate(c.at_date)}</span></a>`).join('') : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}
       ${shown.length ? `<div class="bell-head">ที่ได้รับล่าสุด</div>${shown.map((n) => `<a class="bell-item" href="${NOTICE_URL.test(n.url || '') ? esc(n.url) : '#/'}">${icon('bell', 'i16')}<span>${esc(n.title)} · ${esc(n.body || '')}<span class="muted small"> · ${UI.fmtDate(n.at, true)}</span></span></a>`).join('')}` : ''}`;

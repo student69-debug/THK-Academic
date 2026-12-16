@@ -72,7 +72,7 @@
   const tabsBar = (cur) => {
     // owner (16 Dec 2026): every teacher records and arranges their own leave; arrangers see everyone's
     const t = [['mine', 'สอนแทนของฉัน'], ['day', 'ตารางสอนแทนรายวัน'], ['leaves', arranger() ? 'การลา / ไปราชการ' : 'การลาของฉัน']].concat(arranger() ? [['report', 'รายงาน'], ['settings', 'ตั้งค่า']] : []);
-    return `<div class="tabs">${t.map(([k, l]) => `<a href="#/sub${k === 'day' ? '' : k === 'mine' ? '/mine' : '?tab=' + k}" class="${k === cur ? 'on' : ''}">${esc(l)}</a>`).join('')}${CL.tab('#/sub?tab=history', cur === 'history')}</div>`;
+    return `<div class="tabs">${t.map(([k, l]) => `<a href="#/sub${k === 'mine' ? '/mine' : '?tab=' + k}" class="${k === cur ? 'on' : ''}">${esc(l)}</a>`).join('')}${CL.tab('#/sub?tab=history', cur === 'history')}</div>`;
   };
   const out = (cur, html) => App.setPage('จัดสอนแทน', `${tabsBar(cur)}<div style="margin-top:12px">${html}</div>`);
   const fail = (cur, e) => out(cur, `<div class="card"><div class="card-body">${UI.empty('โหลดไม่สำเร็จ: ' + (e.message || e), 'triangle-alert')}</div></div>`);
@@ -82,7 +82,8 @@
       out('leaves', '<div class="card"><div class="card-body">กำลังโหลด…</div></div>');
       try { await loadPeriods(); return await arrange(path.slice(10)); } catch (e) { return fail('leaves', e); }
     }
-    const tab = path === 'sub/mine' ? 'mine' : (q.get('tab') || 'day');
+    // owner (16 Dec 2026): the menu opens สอนแทนของฉัน first; a date (?d=) still opens the day table
+    const tab = path === 'sub/mine' ? 'mine' : (q.get('tab') || (q.get('d') ? 'day' : 'mine'));
     if (tab === 'history') return out(tab, CL.html('sub'));
     out(tab, '<div class="card"><div class="card-body">กำลังโหลด…</div></div>');
     try {
@@ -118,7 +119,7 @@
         <div class="toolbar"><div class="field"><label>วันที่</label><input class="input" type="date" id="ss-d" value="${esc(d)}"></div>
           <div class="field"><label>&nbsp;</label><button class="btn secondary" id="ss-print">${icon('printer', 'i16')}พิมพ์ตารางสอนแทน</button></div></div>
         <div class="muted small" style="margin:4px 0 8px">${fmtDate(d)}</div>${tbl}</div></div>`);
-    $('#ss-d').addEventListener('change', (e) => e.target.value && App.go('#/sub?d=' + e.target.value));
+    $('#ss-d').addEventListener('change', (e) => e.target.value && App.go('#/sub?tab=day&d=' + e.target.value));
     $('#ss-print').addEventListener('click', () => printSheet(daySheet(d, rows)));
     if (!ar) return;
     $('#ss-leave').addEventListener('click', () => leaveDialog(null, d));
@@ -226,7 +227,7 @@
         if (legacy) { p.kind = v.type; delete p.subject_kind; }
         const r = await Store.rpc('ss_leave_save', { p });
         if (!r.items) UI.toast('บันทึกการลาแล้ว แต่ไม่มีคาบที่ต้องจัด (ครูคนนี้ยังไม่มีตารางสอนในระบบ หรือไม่มีคาบในวันที่เลือก)', 'info');
-        if (legacy) { App.go(`#/sub?d=${from}`); App.render(); } else App.go('#/sub/leave/' + r.id);
+        if (legacy) { App.go(`#/sub?tab=day&d=${from}`); App.render(); } else App.go('#/sub/leave/' + r.id);
       } });
     const dsel = document.getElementById('ss-dept'), tsel = document.getElementById('ss-teacher'), ty = document.getElementById('ss-type');
     if (dsel) dsel.addEventListener('change', () => { tsel.innerHTML = teacherOpts(dsel.value); });
@@ -248,7 +249,7 @@
       ${ls.map((l) => `<tr><td><b>${esc(l.name)}</b>${l.note ? `<div class="muted small">${esc(l.note)}</div>` : ''}</td><td>${esc(l.subject_kind ? (TYPES.find((x) => x[0] === l.subject_kind) || [])[1] : KIND[l.kind] || l.kind)}${l.form ? ` ${flowBadge(l.flow)}` : ''}</td>
         <td>${fmtDate(l.from_date)}${l.to_date !== l.from_date ? ' – ' + fmtDate(l.to_date) : ''}</td><td>${l.items}${l.waiting ? ` <span class="badge b-warning">รอจัด ${l.waiting}</span>` : ''}</td>
         <td>${l.status === 'active' ? '<span class="badge b-success">ใช้งาน</span>' : '<span class="badge b-neutral">ยกเลิกแล้ว</span>'}</td>
-        <td>${l.status === 'active' && (ar || l.form) ? `<div class="row-acts">${l.form ? `<a class="btn primary sm" href="#/sub/leave/${esc(l.id)}">${icon('list-checks', 'i16')}จัดคาบ</a>` : `<a class="btn secondary sm" href="#/sub?d=${esc(l.from_date)}">${icon('eye', 'i16')}ดู</a>`}<button class="btn blue sm" data-edit="${esc(l.id)}">${icon('pencil', 'i16')}แก้ไข</button><button class="btn ghost sm" data-cancel="${esc(l.id)}">ยกเลิก</button></div>` : ''}</td></tr>`).join('')}</tbody></table></div>`
+        <td>${l.status === 'active' && (ar || l.form) ? `<div class="row-acts">${l.form ? `<a class="btn primary sm" href="#/sub/leave/${esc(l.id)}">${icon('list-checks', 'i16')}จัดคาบ</a>` : `<a class="btn secondary sm" href="#/sub?tab=day&d=${esc(l.from_date)}">${icon('eye', 'i16')}ดู</a>`}<button class="btn blue sm" data-edit="${esc(l.id)}">${icon('pencil', 'i16')}แก้ไข</button><button class="btn ghost sm" data-cancel="${esc(l.id)}">ยกเลิก</button></div>` : ''}</td></tr>`).join('')}</tbody></table></div>`
       : UI.empty(ar ? 'ยังไม่มีการลาที่บันทึก' : 'คุณยังไม่มีการลาที่บันทึก', 'calendar-x')}</div></div>`);
     $('#ss-leave').addEventListener('click', () => leaveDialog(null));
     const t = $('#ss-lv'); if (!t) return;

@@ -49,7 +49,7 @@
   function subsCard(rows) {
     const list = rows.slice().sort((a, b) => a.period - b.period || String(a.grade).localeCompare(String(b.grade)));
     const badge = (s) => { const [t, c] = ST[s] || [s, 'b-neutral']; return `<span class="badge ${c}">${esc(t)}</span>`; };
-    return `<div class="card"><div class="card-head"><h3>${icon('user-round-check')} สอนแทนวันนี้</h3><div class="actions"><a class="btn secondary sm" href="#/sub">ดูทั้งหมด ${icon('arrow-right', 'i16')}</a></div></div><div class="card-body">
+    return `<div class="card"><div class="card-head"><h3>${icon('user-round-check')} สอนแทนวันนี้</h3><div class="actions"><a class="btn secondary sm" href="#/sub?tab=day">ดูทั้งหมด ${icon('arrow-right', 'i16')}</a></div></div><div class="card-body">
       ${list.length ? `<div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>คาบ</th><th>ห้อง</th><th>วิชา</th><th>ครูที่ลา</th><th>ครูแทน</th><th>สถานะ</th></tr></thead><tbody>
       ${list.slice(0, 8).map((r) => `<tr><td>${esc(r.period)}</td><td>ม.${esc(r.grade)}/${esc(r.room)}</td><td>${esc(r.subject || '-')}</td><td>${esc(r.orig_name || '')}</td><td>${r.sub_name ? `<b>${esc(r.sub_name)}</b>` : '-'}</td><td>${badge(r.status)}</td></tr>`).join('')}
       </tbody></table></div>${list.length > 8 ? `<div class="muted small" style="margin-top:8px">และอีก ${list.length - 8} คาบ</div>` : ''}` : UI.empty('วันนี้ไม่มีคาบสอนแทน', 'calendar-check')}</div></div>`;
