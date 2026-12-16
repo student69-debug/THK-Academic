@@ -289,7 +289,7 @@
     g.hidden = false; document.querySelector('.shell').hidden = true;
     const field = (ic, inner, eye) => `<div class="input-ic">${icon(ic, 'i16')}${inner}${eye ? `<button type="button" class="eye" data-eye aria-label="แสดงรหัสผ่าน">${icon('eye', 'i16')}</button>` : ''}</div>`;
     g.innerHTML = `${themeBtn()}<div class="card" style="max-width:460px;width:100%;margin:auto;padding:28px">
-      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261213j" alt="ตราโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม" width="220"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">งานวิชาการ · ใช้บัญชีเดียวกับ Student Life</div></div>
+      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261216w" alt="โลโก้ TK Academic" width="220"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">งานวิชาการ · ใช้บัญชีเดียวกับ Student Life</div></div>
       <div class="seg si-tabs" role="tablist" style="display:flex;margin:16px 0 0"><button type="button" class="${stu ? '' : 'on'}" data-si="staff" role="tab" aria-selected="${!stu}">${icon('user-round', 'i16')}ครู / บุคลากร</button><button type="button" class="${stu ? 'on' : ''}" data-si="stu" role="tab" aria-selected="${stu}">${icon('graduation-cap', 'i16')}นักเรียน</button></div>
       ${msg ? `<div class="notice warn" style="margin-top:12px">${esc(msg)}</div>` : ''}
       <form class="login auth-form" id="si-s" novalidate style="margin:16px auto 0"${stu ? '' : ' hidden'}>
@@ -355,7 +355,7 @@
     const g = $('#gate');
     g.hidden = false; document.querySelector('.shell').hidden = true;
     g.innerHTML = `${themeBtn()}<div class="card" style="max-width:520px;width:100%;margin:auto;padding:24px">
-      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261213j" alt="ตราโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม" width="180"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">ข่าวสาร ศูนย์สอบจำลอง และกลุ่ม LINE ห้องเรียนของฉัน</div></div>
+      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261216w" alt="โลโก้ TK Academic" width="180"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">ข่าวสาร ศูนย์สอบจำลอง และกลุ่ม LINE ห้องเรียนของฉัน</div></div>
       <div style="margin-top:16px">${window.Push ? Push.slot('แจ้งเมื่อมีข่าวสารและประกาศใหม่สำหรับระดับชั้นของคุณ') : ''}</div>
       <div id="acs-me" style="margin-top:16px">กำลังโหลด…</div>
       <div class="stu-acts"><button type="button" class="btn secondary" id="si-back">${icon('arrow-left', 'i16')}กลับ</button>
