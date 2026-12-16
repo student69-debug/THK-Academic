@@ -6,7 +6,7 @@
    - window.AcadStudent.render(el, { sb, newsId, shortcuts }) draws everything TK-Academic shows students into el
      sb = the Supabase client of the signed-in student (role parent); newsId = optional news to open;
      shortcuts: false = leave out the sections that are shortcuts (TK Life puts them in its own icon row)
-   - window.AcadStudent.shortcuts(sb) → [{ id, label, svg, href }] (today: each class's LINE group, https://line.me only);
+   - window.AcadStudent.shortcuts(sb) → [{ id, label, svg, href }] (today: each class's LINE group, https://line.me only; ศูนย์สอบจำลอง → TK-Academic #/mx);
      a new shortcut = a new entry in SHORTCUTS below
    - every class starts with acs- ; nothing styles body / .btn / other global names
    - rights live in the database only (RLS on acad_news, function ol_my_class); nothing to show = el left empty
@@ -108,13 +108,16 @@
       <div class="acs-acts">${done ? '<span class="acs-tag acs-ok">คุณสมัครรอบนี้แล้ว</span>' : full ? '<span class="acs-tag">ที่นั่งเต็ม</span>'
         : `<button type="button" class="acs-btn acs-green" data-acs-mx="reg" data-id="${esc(r.id)}" data-sid="${esc(k.sid)}"><span>สมัครรอบนี้</span></button>`}</div></div>`;
   }
-  const mxHtml = (data, kids) => `<section class="acs-sec acs-mx"><h3 class="acs-h">${IC.exam}ศูนย์สอบจำลอง</h3>
+  const mxKids = (data) => (data && Array.isArray(data.kids) ? data.kids : []).filter((k) => (k.rounds || []).length || (k.mine || []).length || Number(k.g) >= 4);
+  const mxHtml = (data, kids) => `<section class="acs-sec acs-mx" id="acs-mx"><h3 class="acs-h">${IC.exam}ศูนย์สอบจำลอง</h3>
     ${data.intro ? `<details class="acs-room"><summary>รายละเอียดโครงการ</summary><div class="acs-body">${esc(data.intro)}</div></details>` : ''}
     <div class="acs-msg" role="status" aria-live="polite"></div>
     ${kids.map((k) => `${kids.length > 1 ? `<div class="acs-muted"><b>${esc(k.name)}</b> ม.${esc(k.g)}/${esc(k.r)}</div>` : ''}
       ${(k.mine || []).length ? `<div class="acs-sub">การสมัครของฉัน</div>${k.mine.map((x) => mxMine(x, data.today)).join('')}` : ''}
       ${(k.rounds || []).length ? `<div class="acs-sub">รอบที่เปิดรับสมัคร</div>${k.rounds.map((r) => mxOpen(r, k, k.mine || [])).join('')}` : '<div class="acs-room acs-off"><div class="acs-muted">ยังไม่มีรอบที่เปิดรับสมัคร ติดตามประกาศจากฝ่ายวิชาการ เมื่อเปิดรับสมัครจะขึ้นที่นี่</div></div>'}`).join('')}</section>`;
   // certificate: drawn in a new window from the data on screen and printed there (the host page is never printed)
+  // TK-Academic's own address, from this file's URL (TK Life loads it from there): the icon opens the student page at #/mx
+  const BASE = (() => { try { return new URL('../', document.currentScript.src).href; } catch (e) { return 'https://student69-debug.github.io/THK-Academic/'; } })();
   const LOGO = (() => { try { return new URL('../img/logo.png?v=20261213j', document.currentScript.src).href; } catch (e) { return ''; } })();
   function certificate(data, regId) {
     let k, x;
@@ -143,11 +146,11 @@
       st.news = data;
       return sliderHtml(data.slice(0, 5));
     } },
-    { id: 'mx', async html(sb, st) {   // ศูนย์สอบจำลอง: mx_student_view answers only for role parent (own linked children)
+    { id: 'mx', shortcut: true, async html(sb, st) {   // TK Life shows it as an icon (SHORTCUTS) instead   // ศูนย์สอบจำลอง: mx_student_view answers only for role parent (own linked children)
       const { data, error } = await sb.rpc('mx_student_view');
       if (error || !data || !Array.isArray(data.kids)) return '';
       // ม.4–ม.6 always see the card (it says when nothing is open); other grades only when a round is open for them or they registered
-      const kids = data.kids.filter((k) => (k.rounds || []).length || (k.mine || []).length || Number(k.g) >= 4);
+      const kids = mxKids(data);
       if (!kids.length) return '';
       st.mx = data;
       return mxHtml(data, kids);
@@ -175,6 +178,12 @@
       return ok.map((x) => ({ id: `line-${x.g}-${x.r}`, label: 'กลุ่ม LINE ห้องเรียน' + (ok.length > 1 ? ` ม.${x.g}/${x.r}` : ''), svg: IC.chat, href: appHref(x.url, phone) }));
     },
   ];
+  SHORTCUTS.push(async (sb) => {   // ศูนย์สอบจำลอง: ม.4–ม.6, or anyone with an open round / a registration
+    const { data, error } = await sb.rpc('mx_student_view');
+    if (error || !mxKids(data).length) return [];
+    const open = mxKids(data).reduce((n, k) => n + (k.rounds || []).length, 0);
+    return [{ id: 'mx', label: 'ศูนย์สอบจำลอง' + (open ? ` (${open})` : ''), svg: IC.exam, href: BASE + '#/mx' }];
+  });
   async function shortcuts(sb) {
     if (!sb) return [];
     const all = await Promise.all(SHORTCUTS.map((f) => f(sb).catch(() => [])));
@@ -310,5 +319,5 @@
     return { shown: html.length };
   }
 
-  window.AcadStudent = { render, shortcuts, version: 2, _test: { esc, sliderHtml, appHref, okUrl, mxHtml, mxMine, sections: () => SECTIONS.map((s) => s.id) } };
+  window.AcadStudent = { render, shortcuts, version: 2, _test: { esc, sliderHtml, appHref, okUrl, mxHtml, mxMine, mxKids, sections: () => SECTIONS.map((s) => s.id) } };
 })();

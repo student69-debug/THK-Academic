@@ -374,7 +374,7 @@ t('closing a replaced dialog cannot dismiss the current form or repeat cleanup',
   assert.equal(root.innerHTML, '');
   assert.equal(released, 1);
 });
-t('ศูนย์สอบจำลอง: student part escapes, confirm only 2 days before, cancel / certificate rules; staff menu, route and writes through mx_* RPCs', () => {
+await (async () => {   // ศูนย์สอบจำลอง (async: shortcuts)
   const src = fs.readFileSync(new URL('../js/student-module.js', import.meta.url), 'utf8');
   const c = { console, navigator: { userAgent: 'Windows', maxTouchPoints: 0 }, setTimeout, URL, fetch: async () => ({ ok: false }), document: {} };
   c.window = c; vm.createContext(c); vm.runInContext(src, c);
@@ -396,6 +396,12 @@ t('ศูนย์สอบจำลอง: student part escapes, confirm only 2
   const empty = mxHtml({ today, intro: '', kids: [{ sid: '1', name: 'n', g: 5, r: 1, rounds: [], mine: [] }] }, [{ sid: '1', name: 'n', g: 5, r: 1, rounds: [], mine: [] }]);
   assert.ok(empty.includes('ยังไม่มีรอบที่เปิดรับสมัคร'), 'no open round = a line saying so');
   assert.ok(/Number\(k\.g\) >= 4/.test(src), 'ม.4–ม.6 always see the card');
+  assert.ok(/id: 'mx', shortcut: true/.test(src), 'TK Life (shortcuts:false) gets the mock exam as an icon, not the card');
+  const sbView = (view) => ({ rpc: async (fn) => ({ data: fn === 'mx_student_view' ? view : [], error: null }) });
+  const sc5 = await c.AcadStudent.shortcuts(sbView({ today, kids: [{ sid: '1', g: 5, r: 1, rounds: [{ id: 'o' }], mine: [] }] }));
+  assert.ok(sc5.length === 1 && sc5[0].id === 'mx' && /#\/mx$/.test(sc5[0].href) && sc5[0].label === 'ศูนย์สอบจำลอง (1)', 'icon for ม.5 with the open round count');
+  const sc2 = await c.AcadStudent.shortcuts(sbView({ today, kids: [{ sid: '1', g: 2, r: 1, rounds: [], mine: [] }] }));
+  assert.equal(sc2.length, 0, 'no icon for ม.2 with nothing open');
   assert.ok(!/\.(insert|update|upsert)\(|from\([^)]*\)\.delete\(/.test(src), 'students write only through RPCs');
   const mx = fs.readFileSync(new URL('../js/mockexam.js', import.meta.url), 'utf8'), app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.ok(!/\.(insert|update|delete|upsert)\(/.test(mx), 'staff write only through RPCs');
@@ -408,5 +414,5 @@ t('ศูนย์สอบจำลอง: student part escapes, confirm only 2
   assert.ok(/pick\.exam_date <= t0 && pick\.full_score != null/.test(mx), 'publish tick only from the exam day with a full score');
   assert.ok(/document\.fonts/.test(src) && /family=Sarabun/.test(src), 'certificate waits for the Thai font');
   for (const m of mx.replace(/UI\.confirm\(`[^`]*`/g, '').matchAll(/\$\{(?:r|x|k)\.(name|title|subject|place|note|student_id)\}/g)) assert.fail('unescaped ' + m[0]);
-});
+})(); n++; console.log('ok', 'ศูนย์สอบจำลอง: student part escapes, confirm only 2 days before, cancel / certificate rules, TK Life icon; staff menu, route and writes through mx_* RPCs');
 console.log(`${n} pass`);

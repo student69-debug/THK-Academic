@@ -362,6 +362,7 @@
     const newsId = () => (/[?&]id=([0-9a-f-]{36})/.exec(location.hash) || [])[1];
     const me = $('#acs-me'), r = await AcadStudent.render(me, { sb, newsId: newsId() });
     if (!r.shown) me.innerHTML = UI.empty('ยังไม่มีข่าวสารหรือกลุ่ม LINE ห้องเรียนสำหรับบัญชีนี้', 'school');
+    if (/^#\/mx\b/.test(location.hash)) { const mx = document.getElementById('acs-mx'); if (mx) mx.scrollIntoView({ block: 'start' }); }   // the ศูนย์สอบจำลอง icon in TK Life opens here
     UI.refreshIcons();
     // a news notification tapped while this page is open only changes the hash: open that news now
     studentScreen.me = me;
