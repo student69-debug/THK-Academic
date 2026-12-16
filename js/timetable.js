@@ -135,10 +135,15 @@
   // admin: printed name → staff account (suggestion pre-filled; only "ยืนยัน" counts)
   async function match(out, head, showDone) {
     let list, staff;
-    let tg = new Map();
-    try { [list, staff, tg] = await Promise.all([loadNames(), Store.rpc('sv_staff_list'), loadTaught().catch(() => new Map())]); } catch (e) { return out(UI.empty(e.message, 'triangle-alert')); }
+    let tg = new Map(), depts = [];
+    try { [list, staff, tg, depts] = await Promise.all([loadNames(), Store.rpc('sv_staff_list'), loadTaught().catch(() => new Map()),
+      Store.sb.from('ss_people').select('user_id,dept').then((r) => r.data || [], () => [])]); } catch (e) { return out(UI.empty(e.message, 'triangle-alert')); }
     staff = (staff || []).filter((u) => !['pending', 'parent', 'security'].includes(u.role)).sort((a, b) => String(a.name || a.email).localeCompare(String(b.name || b.email), 'th'));
-    const opts = (sel) => `<option value="">— ไม่ใช่บัญชีในระบบ / ยังไม่รู้ —</option>${staff.map((u) => `<option value="${esc(u.id)}" ${u.id === sel ? 'selected' : ''}>${esc(u.name || u.email)}</option>`).join('')}`;
+    // account hint in the select (owner, 16 Dec 2026): กลุ่มสาระ, and for an account already matched the subjects of its printed name
+    const deptOf = new Map(depts.filter((d) => d.dept).map((d) => [d.user_id, d.dept]));
+    const ttOf = new Map(); list.forEach((n) => { if (n.confirmed && n.user_id && tg.get(n.name)) ttOf.set(n.user_id, tg.get(n.name)); });
+    const hint = (id) => [deptOf.get(id), ttOf.get(id)].filter(Boolean).join(' · ');
+    const opts = (sel) => `<option value="">— ไม่ใช่บัญชีในระบบ / ยังไม่รู้ —</option>${staff.map((u) => `<option value="${esc(u.id)}" ${u.id === sel ? 'selected' : ''}>${esc(u.name || u.email)}${hint(u.id) ? ` (${esc(hint(u.id))})` : ''}</option>`).join('')}`;
     const sugg = list.filter((n) => n.user_id && !n.confirmed);
     const done = list.filter((n) => n.confirmed).length;
     // owner (16 Dec 2026): show only names still to match; a confirmed name leaves the list
