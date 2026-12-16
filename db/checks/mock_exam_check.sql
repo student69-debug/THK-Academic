@@ -1,18 +1,20 @@
--- ศูนย์สอบจำลอง check (security section 108): run in the SQL Editor; ends with an error on purpose that lists PASS / FAIL and rolls back.
+-- ศูนย์สอบจำลอง check (security section 108, rewritten 16 Dec 2026 after the AI team review): run in the SQL Editor;
+-- ends with an error on purpose that lists PASS / FAIL and rolls back. Refusals count as PASS only with the expected message.
 do $$
 declare r text := ''; a uuid; t uuid; par uuid; sid text; par2 uuid; sid2 text; ex uuid;
-  rd uuid; rd5 uuid; reg uuid; n int; j jsonb; d date := (now() at time zone 'Asia/Bangkok')::date;
+  rd uuid; rd5 uuid; reg uuid; n int; d date := (now() at time zone 'Asia/Bangkok')::date;
 begin
-  select id into a from public.profiles where (app_access->>'acad_admin')::boolean and role not in ('pending','parent','security') limit 1;
+  select id into a from public.profiles where (app_access->>'acad_admin')::boolean and role not in ('pending','parent','security','executive') limit 1;
   select p.id into t from public.profiles p where p.role = 'teacher' and coalesce((p.app_access->>'acad_admin')::boolean, false) = false
     and not exists (select 1 from public.mx_staff m where m.user_id = p.id) limit 1;
+  select id into ex from public.profiles where role = 'executive' and coalesce((app_access->>'acad_admin')::boolean, false) = false
+    and not exists (select 1 from public.mx_staff m where m.user_id = profiles.id) limit 1;
   select pl.user_id, s.id into par, sid from public.parent_links pl join public.students s on s.id = pl.student_id and s.status = 'studying' and s.grade between 4 and 6
     join public.profiles p on p.id = pl.user_id and p.role = 'parent' limit 1;
   select pl.user_id, s.id into par2, sid2 from public.parent_links pl join public.students s on s.id = pl.student_id and s.status = 'studying' and s.grade between 1 and 3
     join public.profiles p on p.id = pl.user_id and p.role = 'parent' where pl.user_id <> par limit 1;
   perform set_config('role', 'authenticated', true);
 
-  -- manager makes two rounds (2 days ahead: confirm allowed; 5 days ahead: not yet), seats 1 on the first
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
   rd := (public.mx_round_save(jsonb_build_object('subject', 'TPAT1', 'title', 'ทดสอบ', 'exam_date', d + 2, 'seats', 1, 'grades', '[4,5,6]'::jsonb, 'full_score', 50))->>'id')::uuid;
   rd5 := (public.mx_round_save(jsonb_build_object('subject', 'TGAT', 'title', 'ทดสอบ', 'exam_date', d + 5, 'seats', 40, 'grades', '[4,5,6]'::jsonb))->>'id')::uuid;
@@ -20,55 +22,87 @@ begin
 
   perform set_config('request.jwt.claims', json_build_object('sub', t, 'role', 'authenticated')::text, true);
   begin perform public.mx_round_save(jsonb_build_object('subject', 'X', 'title', 'X', 'exam_date', d + 3)); r := r || 'FAIL teacher made a round' || E'\n';
-  exception when others then r := r || 'PASS teacher cannot make rounds' || E'\n'; end;
+  exception when others then r := r || case when sqlerrm like '%เฉพาะผู้ดูแลศูนย์สอบ%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' teacher cannot make rounds' || E'\n'; end;
   select count(*) into n from public.mx_regs; r := r || case when n = 0 then 'PASS' else 'FAIL' end || ' teacher reads 0 registrations' || E'\n';
-  begin perform public.mx_register(rd, sid); r := r || 'FAIL teacher registered' || E'\n'; exception when others then r := r || 'PASS teacher cannot register' || E'\n'; end;
+  begin perform public.mx_register(rd, sid); r := r || 'FAIL teacher registered' || E'\n';
+  exception when others then r := r || case when sqlerrm like '%เฉพาะนักเรียน%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' teacher cannot register' || E'\n'; end;
 
   -- student
   perform set_config('request.jwt.claims', json_build_object('sub', par, 'role', 'authenticated')::text, true);
-  j := public.mx_student_view();
-  r := r || case when j->'kids'->0->'rounds' @> jsonb_build_array(jsonb_build_object('id', rd)) then 'PASS' else 'FAIL' end || ' student sees the open round' || E'\n';
+  r := r || case when public.mx_student_view()->'kids'->0->'rounds' @> jsonb_build_array(jsonb_build_object('id', rd)) then 'PASS' else 'FAIL' end || ' student sees the open round' || E'\n';
   reg := (public.mx_register(rd, sid)->>'id')::uuid;
   r := r || case when reg is not null then 'PASS' else 'FAIL' end || ' student registers' || E'\n';
-  begin perform public.mx_register(rd, sid); r := r || 'FAIL registered twice' || E'\n'; exception when others then r := r || 'PASS one seat per student' || E'\n'; end;
+  begin perform public.mx_register(rd, sid); r := r || 'FAIL registered twice' || E'\n';
+  exception when others then r := r || case when sqlerrm like '%สมัครรอบนี้แล้ว%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' one seat per student' || E'\n'; end;
   perform public.mx_reg_action(reg, 'confirm');
   r := r || case when public.mx_student_view()::text like '%"status": "confirmed"%' then 'PASS' else 'FAIL' end || ' confirm 2 days before' || E'\n';
-  begin perform public.mx_register(rd, '00000'); r := r || 'FAIL registered someone else' || E'\n'; exception when others then r := r || 'PASS not someone else' || E'\n'; end;
+  begin perform public.mx_register(rd, '00000'); r := r || 'FAIL registered someone else' || E'\n';
+  exception when others then r := r || case when sqlerrm like '%เฉพาะนักเรียน%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' not someone else' || E'\n'; end;
   begin
     perform public.mx_reg_action((public.mx_register(rd5, sid)->>'id')::uuid, 'confirm'); r := r || 'FAIL confirmed 5 days before' || E'\n';
-  exception when others then r := r || 'PASS no confirm 5 days before' || E'\n'; end;
+  exception when others then r := r || case when sqlerrm like '%2 วันก่อนสอบ%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' no confirm 5 days before' || E'\n'; end;
   select count(*) into n from public.mx_rounds; r := r || case when n = 0 then 'PASS' else 'FAIL' end || ' student reads 0 table rows' || E'\n';
   begin insert into public.mx_regs (round_id, student_id) values (rd5, sid); r := r || 'FAIL direct insert' || E'\n';
-  exception when others then r := r || 'PASS no direct insert' || E'\n'; end;
+  exception when insufficient_privilege then r := r || 'PASS no direct insert' || E'\n'; end;
 
-  -- second student: seat full (seats 1), wrong grade
   if par2 is not null then
     perform set_config('request.jwt.claims', json_build_object('sub', par2, 'role', 'authenticated')::text, true);
-    begin perform public.mx_register(rd5, sid2); r := r || 'FAIL lower grade registered' || E'\n'; exception when others then r := r || 'PASS grade not open refused' || E'\n'; end;
+    begin perform public.mx_register(rd5, sid2); r := r || 'FAIL lower grade registered' || E'\n';
+    exception when others then r := r || case when sqlerrm like '%ระดับชั้น%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' grade not open refused' || E'\n'; end;
   end if;
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
   perform public.mx_round_save(jsonb_build_object('id', rd, 'subject', 'TPAT1', 'title', 'ทดสอบ', 'exam_date', d + 2, 'seats', 1, 'grades', '[1,2,3,4,5,6]'::jsonb, 'full_score', 50));
   if par2 is not null then
     perform set_config('request.jwt.claims', json_build_object('sub', par2, 'role', 'authenticated')::text, true);
-    begin perform public.mx_register(rd, sid2); r := r || 'FAIL seat over limit' || E'\n'; exception when others then r := r || 'PASS full round refused' || E'\n'; end;
+    begin perform public.mx_register(rd, sid2); r := r || 'FAIL seat over limit' || E'\n';
+    exception when others then r := r || case when sqlerrm like '%ที่นั่งเต็ม%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' full round refused' || E'\n'; end;
   end if;
 
-  -- results: score above full refused, then publish; student sees the score
+  -- results
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  begin perform public.mx_results_save(rd, '[]'::jsonb, true); r := r || 'FAIL published before the exam day' || E'\n';
+  exception when others then r := r || case when sqlerrm like '%ตั้งแต่วันสอบ%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' no publish before the exam day' || E'\n'; end;
   begin perform public.mx_results_save(rd, jsonb_build_array(jsonb_build_object('id', reg, 'attended', true, 'score', 60)), false); r := r || 'FAIL score over full' || E'\n';
-  exception when others then r := r || 'PASS score over full refused' || E'\n'; end;
+  exception when others then r := r || case when sqlerrm like '%ระหว่าง 0 ถึง%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' score over full refused' || E'\n'; end;
+  perform public.mx_results_save(rd, jsonb_build_array(jsonb_build_object('id', reg, 'attended', true, 'score', 42)), false);
+  select count(*) into n from public.mx_regs where id = reg and score = 42; r := r || case when n = 1 then 'PASS' else 'FAIL' end || ' manager saves 42 (not published)' || E'\n';
+  begin perform public.mx_round_save(jsonb_build_object('id', rd, 'subject', 'TPAT1', 'title', 'ทดสอบ', 'exam_date', d + 2, 'seats', 1, 'grades', '[4,5,6]'::jsonb)); r := r || 'FAIL full score cleared' || E'\n';
+  exception when others then r := r || case when sqlerrm like '%คะแนนเต็มต้องไม่ว่าง%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' full score cannot be cleared' || E'\n'; end;
+  begin perform public.mx_results_save(rd5, jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'score', 1)), false); r := r || 'FAIL score without full' || E'\n';
+  exception when others then r := r || case when sqlerrm like '%ตั้งคะแนนเต็ม%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' no score without full score' || E'\n'; end;
+  begin perform public.mx_round_delete(rd); r := r || 'FAIL deleted a round with students' || E'\n';
+  exception when others then r := r || case when sqlerrm like '%ลบไม่ได้%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' round with students not deleted' || E'\n'; end;
+
   perform set_config('request.jwt.claims', json_build_object('sub', par, 'role', 'authenticated')::text, true);
-  j := public.mx_student_view();
-  r := r || case when not (j::text like '%"score": 42%') then 'PASS' else 'FAIL' end || ' no score before publish' || E'\n';
+  r := r || case when public.mx_student_view()::text not like '%"score": 42%' then 'PASS' else 'FAIL' end || ' student does not see the saved 42 before publish' || E'\n';
+
+  -- exam day arrives (test only: the table owner moves the date), then publish, un-publish, publish again
+  perform set_config('role', 'postgres', true);
+  update public.mx_rounds set exam_date = d where id = rd;
+  perform set_config('role', 'authenticated', true);
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
   perform public.mx_results_save(rd, jsonb_build_array(jsonb_build_object('id', reg, 'attended', true, 'score', 42)), true);
+  perform public.mx_results_save(rd, jsonb_build_array(jsonb_build_object('id', reg, 'attended', true, 'score', 42)), false);
+  perform public.mx_results_save(rd, jsonb_build_array(jsonb_build_object('id', reg, 'attended', true, 'score', 42)), true);
   perform set_config('request.jwt.claims', json_build_object('sub', par, 'role', 'authenticated')::text, true);
-  j := public.mx_student_view();
-  r := r || case when j::text like '%"score": 42%' then 'PASS' else 'FAIL' end || ' score after publish' || E'\n';
-  begin perform public.mx_round_delete(rd); r := r || 'FAIL student deleted' || E'\n'; exception when others then r := r || 'PASS student cannot delete' || E'\n'; end;
+  r := r || case when public.mx_student_view()::text like '%"score": 42%' then 'PASS' else 'FAIL' end || ' student sees 42 after publish' || E'\n';
+  begin perform public.mx_round_delete(rd); r := r || 'FAIL student deleted' || E'\n';
+  exception when others then r := r || case when sqlerrm like '%เฉพาะผู้ดูแลศูนย์สอบ%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' student cannot delete' || E'\n'; end;
+
+  -- executive: refused until ticked, then writes (owner's choice ก)
+  if ex is not null then
+    perform set_config('request.jwt.claims', json_build_object('sub', ex, 'role', 'authenticated')::text, true);
+    begin perform public.mx_round_save(jsonb_build_object('subject', 'E', 'title', 'E', 'exam_date', d + 4)); r := r || 'FAIL executive wrote before tick' || E'\n';
+    exception when others then r := r || case when sqlerrm like '%เฉพาะผู้ดูแลศูนย์สอบ%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' executive refused before tick' || E'\n'; end;
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+    perform public.mx_staff_set(ex, true);   -- the admin ticks the executive
+    perform set_config('request.jwt.claims', json_build_object('sub', ex, 'role', 'authenticated')::text, true);
+    begin perform public.mx_round_save(jsonb_build_object('subject', 'E', 'title', 'E', 'exam_date', d + 4)); r := r || 'PASS ticked executive saves a round' || E'\n';
+    exception when others then r := r || 'FAIL ticked executive (' || sqlerrm || ')' || E'\n'; end;
+  else r := r || 'SKIP no executive account' || E'\n'; end if;
 
   perform set_config('role', 'postgres', true);
-  select count(*) into n from public.acad_notices where tag = 'mx' and user_id = par; r := r || case when n >= 1 then 'PASS' else 'FAIL' end || ' result notice' || E'\n';
+  select count(*) into n from public.acad_notices where tag = 'mx' and user_id = par; r := r || case when n = 1 then 'PASS' else 'FAIL' end || ' result notice once (' || n || ')' || E'\n';
   select count(*) into n from public.acad_history where menu = 'mx'; r := r || case when n >= 3 then 'PASS' else 'FAIL' end || ' history ' || n || E'\n';
   r := r || case when not has_function_privilege('anon', 'public.mx_register(uuid,text)', 'execute') and not has_function_privilege('anon', 'public.mx_student_view()', 'execute')
     and not has_function_privilege('anon', 'public.mx_round_save(jsonb)', 'execute') then 'PASS' else 'FAIL' end || ' no anon' || E'\n';

@@ -397,6 +397,13 @@ t('ศูนย์สอบจำลอง: student part escapes, confirm only 2
   const mx = fs.readFileSync(new URL('../js/mockexam.js', import.meta.url), 'utf8'), app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.ok(!/\.(insert|update|delete|upsert)\(/.test(mx), 'staff write only through RPCs');
   assert.ok(/a\('mx', 'graduation-cap', 'ศูนย์สอบจำลอง'\)/.test(app) && /path === 'mx'\) return MX\.page/.test(app) && /\|mx\|/.test(app), 'menu, route, bell link');
+  // AI team review fixes (16 Dec 2026)
+  assert.ok(!/e\.target\.disabled/.test(mx) && /const btn = e\.currentTarget/.test(mx), 'save buttons lock through currentTarget');
+  assert.ok(/<option value="">—<\/option><option value="1"/.test(mx) && /\[tr\.querySelector\('\[data-att\]'\)\.value\] \?\? null/.test(mx), 'attended: not recorded stays empty');
+  assert.ok(/const seq = \+\+regsSeq/.test(mx) && /if \(seq !== regsSeq\) return;/.test(mx), 'an older round answer is dropped');
+  assert.ok(/mgr = null;/.test(mx), 'manager right read again on every page');
+  assert.ok(/pick\.exam_date <= t0 && pick\.full_score != null/.test(mx), 'publish tick only from the exam day with a full score');
+  assert.ok(/document\.fonts/.test(src) && /family=Sarabun/.test(src), 'certificate waits for the Thai font');
   for (const m of mx.replace(/UI\.confirm\(`[^`]*`/g, '').matchAll(/\$\{(?:r|x|k)\.(name|title|subject|place|note|student_id)\}/g)) assert.fail('unescaped ' + m[0]);
 });
 console.log(`${n} pass`);

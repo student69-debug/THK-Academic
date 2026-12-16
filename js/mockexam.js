@@ -41,6 +41,7 @@
 
   async function page(q) {
     App.setPage(T, '<div class="card"><div class="card-body">กำลังโหลด…</div></div>');
+    mgr = null;   // read the right again each time (a tick given / taken away shows without a reload)
     try { await isMgr(); } catch (e) { mgr = false; }
     const tab = q.get('tab') || 'home';
     if (tab === 'history') return out('history', CL.html('mx'));
@@ -138,14 +139,17 @@
 
   /* ---------- ผู้สมัครและผลสอบ ---------- */
   const ST = { registered: ['สมัครแล้ว · ยังไม่ยืนยัน', 'b-warning'], confirmed: ['ยืนยันสิทธิ์แล้ว', 'b-success'] };
+  let regsSeq = 0;
   async function regsPage(q) {
+    const seq = ++regsSeq;   // a slower answer for an earlier round must not draw over the newer one
     let list;
     try { list = await rounds(); } catch (e) { return fail('regs', e); }
     if (!list.length) return out('regs', UI.empty('ยังไม่มีรอบสอบ', 'calendar'));
     const t = today(), pick = list.find((r) => r.id === q.get('r')) || list.filter((r) => r.exam_date >= t).sort((a, b) => a.exam_date.localeCompare(b.exam_date))[0] || list[0];
     const { data, error } = await Store.sb.from('mx_regs').select('*').eq('round_id', pick.id).neq('status', 'cancelled').order('grade').order('room').order('no');
+    if (seq !== regsSeq) return;
     if (error) return fail('regs', error);
-    const regs = data || [], ro = !mgr;
+    const regs = data || [], ro = !mgr, t0 = today(), canPub = pick.exam_date <= t0 && pick.full_score != null;
     out('regs', `<div class="card"><div class="card-body"><div class="toolbar">
         <div class="field grow"><label for="mx-r">รอบสอบ</label><select class="input" id="mx-r">${list.map((r) => `<option value="${esc(r.id)}" ${r.id === pick.id ? 'selected' : ''}>${d2(r.exam_date)} · ${esc(r.subject)}</option>`).join('')}</select></div>
         <div class="field"><label>&nbsp;</label><button class="btn green" id="mx-xlsx" type="button">${icon('file-spreadsheet', 'i16')}ส่งออก Excel</button></div></div>
@@ -154,10 +158,11 @@
       <div class="card" style="margin-top:12px"><div class="tbl-wrap"><table class="tbl" id="mx-t" data-no-page><thead><tr><th>#</th><th>ชื่อ</th><th>ชั้น / เลขที่</th><th>สถานะ</th><th>มาสอบ</th><th>คะแนน</th></tr></thead><tbody>
       ${regs.map((x, i) => `<tr data-id="${esc(x.id)}"><td>${i + 1}</td><td>${esc(x.name || '')}<div class="muted small">${esc(x.student_id)}</div></td><td>ม.${esc(x.grade)}/${esc(x.room)} · ${esc(x.no ?? '')}</td>
         <td><span class="badge ${ST[x.status][1]}">${ST[x.status][0]}</span></td>
-        <td><label class="pk-l"><input type="checkbox" data-att ${x.attended ? 'checked' : ''} ${ro ? 'disabled' : ''} aria-label="มาสอบ ${esc(x.name || '')}"></label></td>
+        <td><select class="input mx-att" data-att ${ro ? 'disabled' : ''} aria-label="มาสอบ ${esc(x.name || '')}"><option value="">—</option><option value="1" ${x.attended === true ? 'selected' : ''}>มา</option><option value="0" ${x.attended === false ? 'selected' : ''}>ไม่มา</option></select></td>
         <td><input class="input mx-score" type="number" min="0" ${pick.full_score != null ? `max="${pick.full_score}"` : ''} step="any" data-score value="${x.score ?? ''}" ${ro ? 'disabled' : ''} aria-label="คะแนน ${esc(x.name || '')}"></td></tr>`).join('')
         || `<tr><td colspan="6">${UI.empty('ยังไม่มีผู้สมัครรอบนี้', 'users')}</td></tr>`}</tbody></table></div>
-      ${!ro && regs.length ? `<div class="card-body"><label class="chip-tick"><input type="checkbox" id="mx-pub" ${pick.results_at ? 'checked' : ''}> ประกาศผลให้นักเรียนเห็นคะแนนและพิมพ์เกียรติบัตรได้ (ครั้งแรกจะแจ้งเตือนนักเรียนที่มาสอบ)</label>
+      ${!ro && regs.length ? `<div class="card-body"><label class="chip-tick"><input type="checkbox" id="mx-pub" ${pick.results_at ? 'checked' : ''} ${canPub || pick.results_at ? '' : 'disabled'}> ประกาศผลให้นักเรียนเห็นคะแนนและพิมพ์เกียรติบัตรได้ (แจ้งเตือนนักเรียนที่มาสอบครั้งเดียว)</label>
+        ${canPub || pick.results_at ? '' : `<div class="muted small">${pick.full_score == null ? 'ตั้งคะแนนเต็มของรอบนี้ (แท็บ รอบสอบ) ก่อนบันทึกคะแนน · ' : ''}ประกาศผลได้ตั้งแต่วันสอบ</div>`}
         <div style="margin-top:10px"><button class="btn primary" id="mx-save" type="button">${icon('save', 'i16')}บันทึกผลสอบ</button></div></div>` : ''}</div>`);
     $('#mx-r').addEventListener('change', (e) => App.go('#/mx?tab=regs&r=' + encodeURIComponent(e.target.value)));
     $('#mx-xlsx').addEventListener('click', async () => {
@@ -169,13 +174,14 @@
       } catch (err) { UI.toast(err.message, 'error'); }
     });
     if ($('#mx-save')) $('#mx-save').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
       const rows = [...document.querySelectorAll('#mx-t tbody tr[data-id]')].map((tr) => ({ id: tr.dataset.id,
-        attended: tr.querySelector('[data-att]').checked, score: tr.querySelector('[data-score]').value.trim() }));
+        attended: { 1: true, 0: false }[tr.querySelector('[data-att]').value] ?? null, score: tr.querySelector('[data-score]').value.trim() }));
       const pub = $('#mx-pub').checked;
       if (pub && !pick.results_at && !(await UI.confirm('ประกาศผลแล้วนักเรียนที่มาสอบจะได้รับแจ้งเตือนและเห็นคะแนนของตัวเอง', { title: 'ประกาศผล?', ok: 'บันทึกและประกาศผล' }))) return;
-      e.target.disabled = true;
+      btn.disabled = true;
       try { const r = await Store.rpc('mx_results_save', { p_round: pick.id, p_rows: rows, p_publish: pub }); UI.toast(`บันทึกผลแล้ว ${r.saved} คน`, 'success'); regsPage(q); }
-      catch (err) { UI.toast(err.message, 'error'); e.target.disabled = false; }
+      catch (err) { UI.toast(err.message, 'error'); btn.disabled = false; }
     });
   }
 
@@ -199,9 +205,10 @@
         <div class="ed-find"><input class="input" type="search" id="mx-q" placeholder="พิมพ์ชื่อหรืออีเมลเพื่อค้นหา แล้วกด เพิ่ม" aria-label="ค้นหาครูเพื่อเพิ่มเป็นผู้ดูแลศูนย์สอบจำลอง" autocomplete="off">
           <div id="mx-res" class="ed-res" aria-live="polite"></div></div></div></div>` : ''}`);
     $('#mx-isave').addEventListener('click', async (e) => {
-      e.target.disabled = true;
+      const btn = e.currentTarget;
+      btn.disabled = true;
       try { await Store.rpc('mx_settings_save', { p_intro: $('#mx-intro').value }); UI.toast('บันทึกแล้ว', 'success'); } catch (err) { UI.toast(err.message, 'error'); }
-      e.target.disabled = false;
+      btn.disabled = false;
     });
     if (!Store.isAdmin()) return;
     const set = async (u, on) => { try { await Store.rpc('mx_staff_set', { p_user: u, p_on: on }); UI.toast(on ? 'ให้สิทธิ์แล้ว' : 'เอาสิทธิ์ออกแล้ว', 'success'); settingsPage(); } catch (err) { UI.toast(err.message, 'error'); } };

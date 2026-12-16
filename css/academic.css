@@ -396,4 +396,6 @@ html.dark .hs-dots button{background:rgba(219,231,243,.3)}html.dark .hs-dots but
 .mx-ticks{display:flex;flex-wrap:wrap;gap:6px}
 .chip-tick{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid var(--ink-100);border-radius:999px;cursor:pointer}
 .mx-score{width:96px;min-width:80px}
+.mx-att{width:96px;min-width:84px}
+#mx-t td:nth-child(2){min-width:170px}#mx-t td:nth-child(4){white-space:nowrap}
 @media screen{html.dark .mx-card{background:var(--surf);border-color:var(--ink-200)}html.dark .chip-tick{border-color:var(--ink-200)}}

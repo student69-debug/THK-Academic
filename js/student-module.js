@@ -124,14 +124,15 @@
     if (!w) return;
     w.opener = null;
     w.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>เกียรติบัตร · ${esc(x.subject)} · TK-Academic</title>
-      <style>@page{size:A4 landscape;margin:0}body{margin:0;font-family:"Sarabun","Kanit",sans-serif;color:#1e2733}
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">
+      <style>@page{size:A4 landscape;margin:0}body{margin:0;font-family:"Sarabun",sans-serif;color:#1e2733}
       .c{box-sizing:border-box;width:297mm;height:209mm;padding:18mm 22mm;border:6mm solid #2c5a86;outline:1.5mm solid #e07a5f;outline-offset:-10mm;text-align:center;display:flex;flex-direction:column;justify-content:center;gap:5mm}
-      img{width:28mm;margin:0 auto}h1{margin:0;font-size:30pt;color:#2c5a86}.n{font-size:26pt;font-weight:700}p{margin:0;font-size:16pt;line-height:1.5}</style></head>
+      img{width:28mm;margin:0 auto}h1{margin:0;font-size:30pt;color:#2c5a86}.n{font-size:${String(k.name).length > 40 ? 18 : 26}pt;font-weight:700;overflow-wrap:anywhere}p{margin:0;font-size:${String(x.title).length > 60 ? 13 : 16}pt;line-height:1.5;overflow-wrap:anywhere}.c{overflow:hidden}</style></head>
       <body><div class="c">${LOGO ? `<img src="${esc(LOGO)}" alt="">` : ''}<p>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม · กลุ่มบริหารวิชาการ</p><h1>เกียรติบัตร</h1>
       <p>ให้ไว้เพื่อแสดงว่า</p><div class="n">${esc(k.name)}</div><p>นักเรียนชั้นมัธยมศึกษาปีที่ ${esc(k.g)}/${esc(k.r)}</p>
       <p>ได้เข้าร่วมกิจกรรมศูนย์สอบจำลอง (Mock Exam Center) วิชา ${esc(x.subject)} ${esc(x.title)}</p>
       <p>เมื่อวันที่ ${esc(fmtDate(x.date))} ณ ${esc(x.place)}</p></div>
-      <script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>`);
+      <script>window.onload=function(){(document.fonts?document.fonts.ready:Promise.resolve()).then(function(){setTimeout(function(){window.print()},200)})}<\/script></body></html>`);
     w.document.close();
   }
   const SECTIONS = [
