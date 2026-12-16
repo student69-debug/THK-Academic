@@ -153,9 +153,10 @@
         : `<a class="btn blue" href="#/tt?tab=match&done=1">${icon('list-checks')}ดูชื่อที่ยืนยันแล้ว (${done})</a>${sugg.length ? `<button class="btn green" id="tt-all">${icon('check-check')}ยืนยันที่ระบบแนะนำทั้งหมด (${sugg.length})</button>` : ''}`}</div>
       ${showDone ? `<div class="notice warn">${icon('triangle-alert', 'i16')}<div>ชื่อที่ยืนยันแล้ว: เปลี่ยนบัญชีแล้วกด "บันทึก" · เลือก "— ไม่ใช่บัญชีในระบบ / ยังไม่รู้ —" แล้วบันทึก = ยกเลิกการจับคู่ (ชื่อกลับไปอยู่ในรายการที่ยังไม่จับคู่)</div></div>` : ''}
       <div class="toolbar"><div class="field grow"><label>ค้นหา</label><input class="input" id="tt-f" placeholder="ชื่อในตาราง หรือวิชา"></div></div>
+      <div class="bulk-bar" id="tt-bulk" hidden><span id="tt-bn"></span><button type="button" class="btn green" id="tt-bsave">${icon('check-check')}ยืนยันทั้งหมดที่เลือก</button><button type="button" class="btn ghost" id="tt-bclear">ล้างที่เลือก</button></div>
       ${shown.length ? '' : UI.empty(showDone ? 'ยังไม่มีชื่อที่ยืนยัน' : 'จับคู่ชื่อครบทุกชื่อแล้ว', 'check-check')}
       <div class="tbl-wrap"${shown.length ? '' : ' hidden'}><table class="tbl" id="tt-m"><thead><tr><th>ชื่อในตาราง</th><th>บัญชีครู</th><th>สถานะ</th><th></th></tr></thead><tbody>
-      ${shown.map((n) => `<tr data-n="${esc(n.name)}"><td><b>${esc(n.name)}</b>${tg.get(n.name) ? ` <span class="muted small">(${esc(tg.get(n.name))})</span>` : ''}</td><td><select class="input">${opts(n.user_id)}</select></td>
+      ${shown.map((n) => `<tr data-n="${esc(n.name)}"><td><b>${esc(n.name)}</b>${tg.get(n.name) ? ` <span class="muted small">(${esc(tg.get(n.name))})</span>` : ''}</td><td><select class="input" data-orig="${esc(n.user_id || '')}" aria-label="บัญชีครูของ ${esc(n.name)}">${opts(n.user_id)}</select></td>
         <td>${n.confirmed ? '<span class="badge b-success">ยืนยันแล้ว</span>' : n.user_id ? '<span class="badge b-warning">ระบบแนะนำ</span>' : '<span class="badge b-neutral">ยังไม่จับคู่</span>'}</td>
         <td><button class="btn blue" data-save>${icon('check')}${n.confirmed ? 'บันทึก' : 'ยืนยัน'}</button></td></tr>`).join('')}</tbody></table></div>`);
     const save = async (name, user) => Store.rpc('tt_teacher_set', { p_year: term.year, p_term: term.term, p_name: name, p_user: user || null });
@@ -164,6 +165,19 @@
       const b = e.target.closest('[data-save]'); if (!b) return;
       const tr = b.closest('tr'); b.disabled = true;
       try { await save(tr.dataset.n, tr.querySelector('select').value); names = null; UI.toast('บันทึกแล้ว', 'success'); App.render(); } catch (err) { UI.toast(err.message, 'error'); b.disabled = false; }
+    });
+    // owner (16 Dec 2026): pick accounts on many rows, then confirm them in one press
+    const changed = () => [...document.querySelectorAll('#tt-m tbody tr')].filter((tr) => { const sel = tr.querySelector('select'); return sel.value !== sel.dataset.orig && (sel.value || showDone); });
+    const bar = document.getElementById('tt-bulk'), bn = document.getElementById('tt-bn');
+    const upd = () => { const n = changed().length; bar.hidden = !n; bn.textContent = `เลือกบัญชีแล้ว ${n} ชื่อ`; };
+    document.getElementById('tt-m').addEventListener('change', (e) => { if (e.target.matches('select')) upd(); });
+    document.getElementById('tt-bclear').addEventListener('click', () => { document.querySelectorAll('#tt-m select').forEach((x) => { x.value = x.dataset.orig; }); upd(); });
+    document.getElementById('tt-bsave').addEventListener('click', async (e) => {
+      const rows = changed(), b = e.currentTarget; if (!rows.length) return;
+      if (!await UI.confirm(`ยืนยันการจับคู่ ${rows.length} ชื่อที่เลือก?`, { title: 'ยืนยันทั้งหมดที่เลือก', ok: 'ยืนยัน' })) return;
+      b.disabled = true; let ok = 0;
+      for (const tr of rows) { try { await save(tr.dataset.n, tr.querySelector('select').value); ok++; } catch (err) { UI.toast(tr.dataset.n + ': ' + err.message, 'error'); } }
+      names = null; UI.toast(`บันทึกแล้ว ${ok} จาก ${rows.length} ชื่อ`, ok === rows.length ? 'success' : 'warn'); App.render();
     });
     const all = document.getElementById('tt-all');
     if (all) all.addEventListener('click', async () => {
