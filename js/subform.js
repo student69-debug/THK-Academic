@@ -78,20 +78,26 @@
         <span class="badge ${signedRows === needRows ? 'b-success' : 'b-neutral'}">ครูผู้รับแลก / แทน ${signedRows} / ${needRows}</span>
         <span class="badge ${has('head') ? 'b-success' : 'b-neutral'}">หัวหน้ากลุ่มสาระ ${has('head') ? 'ลงนามแล้ว' : 'รอ'}${f.heads && f.heads.length ? ` (${esc(f.heads.join(', '))})` : ' (ยังไม่ได้ตั้ง · ผู้ดูแลลงนามแทน)'}</span>
         <span class="badge ${has('deputy') ? 'b-success' : 'b-neutral'}">รองผู้อำนวยการ ${has('deputy') ? 'ลงนามแล้ว' : 'รอ'}${f.deputy && !f.deputy.set ? ' (ยังไม่ได้ตั้งบัญชี)' : ''}</span></div>`;
+    const selfConfirm = c.own && !!l.subject_kind;   // owner (17 Dec 2026): the teacher confirms and signs in one step
     const review = c.arrange && l.flow === 'draft' ? `<div class="card" style="margin-bottom:12px"><div class="card-body">
         <h3 style="margin-top:0">ตรวจทานก่อนประกาศ</h3>
         ${waiting ? `<div class="notice warn">${icon('triangle-alert', 'i16')}<div>ยังมีคาบรอจัด ${waiting} คาบ · จัดให้ครบ หรือเลือก "ไม่จัด" ก่อนประกาศ</div></div>` : ''}
         ${over ? `<div class="notice warn">${icon('triangle-alert', 'i16')}<div>มี ${over} คาบที่ครูแทนต้องสอนติดกันเกิน ${Number(f.max_run)} คาบ</div></div>` : ''}
         ${!l.subject_kind ? `<div class="notice info">${icon('info', 'i16')}<div>ลาป่วย / อื่น ๆ ไม่มีแบบฟอร์มลงนาม · ประกาศแล้วครูแทนได้รับแจ้งเตือน</div></div>` : ''}
-        <div class="actions" style="flex-wrap:wrap"><a class="btn ghost" href="#/sub/leave/${esc(l.id)}">${icon('arrow-left')}กลับไปจัดคาบ</a>
-          <button class="btn primary" id="ssf-pub" ${waiting ? 'disabled' : ''}>${icon('megaphone')}ยืนยันและประกาศ</button></div></div></div>` : '';
+        ${l.returned_note ? `<div class="notice danger">${icon('circle-x', 'i16')}<div><b>ไม่อนุมัติ · ส่งกลับให้แก้ไข</b> โดย ${esc(l.returned_by || '')}<br>เหตุผล: ${esc(l.returned_note)}</div></div>` : ''}
+        ${selfConfirm ? `<div class="muted small" style="margin:6px 0">ตรวจคาบให้ถูกต้อง แล้วลงลายมือชื่อผู้ขออนุญาต กดยืนยันแล้วครูที่รับคาบได้รับแจ้งให้ลงชื่อรับทราบ และหัวหน้ากลุ่มสาระได้รับแจ้งให้ลงนาม (แก้ไขหลังยืนยันแล้วต้องลงชื่อกันใหม่)</div>
+          <div id="ssf-cpad">${SignPad.field('ผู้ขออนุญาต')}</div>` : ''}
+        <div class="actions" style="flex-wrap:wrap"><a class="btn ghost" href="#/sub/leave/${esc(l.id)}">${icon('arrow-left')}กลับไปจัดคาบ / แก้ไข</a>
+          ${selfConfirm ? `<button class="btn primary" id="ssf-confirm" ${waiting ? 'disabled' : ''}>${icon('circle-check')}ยืนยัน (ไม่มีการเปลี่ยนแปลงแล้ว) และลงชื่อ</button>`
+            : `<button class="btn primary" id="ssf-pub" ${waiting ? 'disabled' : ''}>${icon('megaphone')}ยืนยันและประกาศ</button>`}</div></div></div>` : '';
     const signBox = myRole ? `<div class="card" style="margin-bottom:12px"><div class="card-body">
         <h3 style="margin-top:0">ลงลายมือชื่อ · ${esc(myRole === 'row' ? 'ครูผู้รับแลก / ผู้ปฏิบัติหน้าที่แทน' : ROLE_TH[myRole])}</h3>
         ${myRole === 'row' ? `<div class="muted small">คาบของคุณ: ${rowsMine.map((x) => esc(`${UI.fmtDate(x.day)} คาบ ${x.period} ม.${x.grade}/${x.room}`) + (x.kind === 'swap' ? ` (แลกไปสอนคาบ ${esc(x.swap_period)} ${esc(shortDay(x.swap_day))})` : '')).join(' · ')}</div>` : ''}
         ${myRole === 'head' || myRole === 'deputy' ? `<div class="field"><label>ความเห็น *</label><div class="seg" role="radiogroup">
             <label class="ssf-opt"><input type="radio" name="ssf-dec" value="allow" checked> ${myRole === 'head' ? 'เห็นควรอนุญาต' : 'อนุญาต'}</label>
-            <label class="ssf-opt"><input type="radio" name="ssf-dec" value="other"> อื่น ๆ</label></div>
-          <input class="input" id="ssf-note" maxlength="200" placeholder="ระบุความเห็นอื่น (3–200 ตัวอักษร)" hidden></div>` : ''}
+            <label class="ssf-opt"><input type="radio" name="ssf-dec" value="other"> อื่น ๆ</label>
+            <label class="ssf-opt"><input type="radio" name="ssf-dec" value="deny"> ไม่อนุมัติ (ส่งกลับให้ครูแก้)</label></div>
+          <input class="input" id="ssf-note" maxlength="200" placeholder="ระบุความเห็นอื่น / เหตุผลที่ไม่อนุมัติ (3–200 ตัวอักษร)" hidden></div>` : ''}
         <div id="ssf-pad">${SignPad.field(myRole === 'row' ? 'ครูผู้รับแลก' : ROLE_TH[myRole])}</div>
         <div class="actions"><button class="btn primary" id="ssf-sign">${icon('pen-line')}ลงลายมือชื่อ</button></div></div></div>` : '';
     App.setPage('แบบจัดสอนแทน / แลกคาบ', `<div class="page-head acts-only"><div class="actions">
@@ -107,13 +113,41 @@
       try { await Store.rpc('ss_publish', { p_leave: l.id }); UI.toast('ประกาศแล้ว · ส่งแจ้งเตือนให้ลงชื่อแล้ว', 'success'); page(id); }
       catch (e) { UI.toast(e.message, 'error'); pub.disabled = false; }
     });
+    const conf = $('#ssf-confirm');
+    if (conf) {
+      const cp = SignPad.pad($('#ssf-cpad'));
+      conf.addEventListener('click', async () => {
+        if (cp.empty()) return UI.toast('วาดลายมือชื่อผู้ขออนุญาตในกรอบก่อน', 'error');
+        if (!(await UI.confirm('ยืนยันว่าไม่มีการเปลี่ยนแปลงแล้ว? ครูที่รับคาบได้รับแจ้งให้ลงชื่อรับทราบ และหัวหน้ากลุ่มสาระได้รับแจ้งให้ลงนาม', { title: 'ยืนยันแบบจัดสอนแทน', ok: 'ยืนยันและส่ง' }))) return;
+        conf.disabled = true;
+        try {
+          const blob = await cp.blob();
+          await Store.rpc('ss_publish', { p_leave: l.id });
+          const f2 = await Store.rpc('ss_form', { p_leave: l.id });   // publishing raised the revision
+          const path = `${l.id}/requester-${rand()}.jpg`;
+          const { error } = await Store.sb.storage.from('ss-signs').upload(path, blob, { contentType: 'image/jpeg' });
+          if (error) throw new Error('ยืนยันแล้ว แต่อัปโหลดลายมือชื่อไม่สำเร็จ ลงชื่อใหม่ในหน้านี้: ' + error.message);
+          await Store.rpc('ss_sign', { p_leave: l.id, p_role: 'requester', p_item: null, p_decision: null, p_note: null, p_path: path, p_rev: f2.leave.rev });
+          Store.driveSync(path, 'ss-signs');
+          UI.toast('ยืนยันแล้ว · ส่งให้หัวหน้ากลุ่มสาระลงนามแล้ว', 'success'); page(id);
+        } catch (err) { UI.toast(err.message, 'error'); page(id); }
+      });
+    }
     if (!myRole) return;
     const sp = SignPad.pad($('#ssf-pad')), note = $('#ssf-note');
-    document.querySelectorAll('[name="ssf-dec"]').forEach((r) => r.addEventListener('change', () => { if (note) note.hidden = r.value !== 'other' || !r.checked; }));
+    document.querySelectorAll('[name="ssf-dec"]').forEach((r) => r.addEventListener('change', () => { if (note && r.checked) note.hidden = r.value === 'allow'; }));
     $('#ssf-sign').addEventListener('click', async (e) => {
       const b = e.currentTarget;
-      if (sp.empty()) return UI.toast('วาดลายมือชื่อในกรอบก่อน', 'error');
       const dec = (document.querySelector('[name="ssf-dec"]:checked') || {}).value || null;
+      if (dec === 'deny') {   // ไม่อนุมัติ: no signature, back to the teacher
+        if (!note || note.value.trim().length < 3) return UI.toast('ระบุเหตุผลที่ไม่อนุมัติ 3–200 ตัวอักษร', 'error');
+        if (!(await UI.confirm('ส่งกลับให้ครูผู้ลาแก้ไข ลายมือชื่อที่ลงไว้แล้วในแบบฟอร์มนี้จะถูกล้าง และครูที่รับคาบได้รับแจ้งว่าไม่อนุมัติ', { title: 'ไม่อนุมัติ', ok: 'ไม่อนุมัติ · ส่งกลับ', tone: 'danger' }))) return;
+        b.disabled = true;
+        try { await Store.rpc('ss_sign', { p_leave: l.id, p_role: myRole, p_item: null, p_decision: 'deny', p_note: note.value, p_path: null, p_rev: l.rev }); UI.toast('ส่งกลับให้ครูแก้ไขแล้ว', 'success'); page(id); }
+        catch (err) { UI.toast(err.message, 'error'); b.disabled = false; }
+        return;
+      }
+      if (sp.empty()) return UI.toast('วาดลายมือชื่อในกรอบก่อน', 'error');
       if (dec === 'other' && (!note || note.value.trim().length < 3)) return UI.toast('ระบุความเห็นอื่น 3–200 ตัวอักษร', 'error');
       b.disabled = true;
       try {

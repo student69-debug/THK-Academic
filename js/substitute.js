@@ -104,12 +104,13 @@
     const oldWaiting = rows.filter((r) => r.status === 'waiting' && !r.form).length;   // the day button only arranges old-style leaves
     const away = new Set(rows.map((r) => r.orig_user)).size;
     const card = (label, v, tone, ic) => `<div class="stat card"><div class="lbl"><span class="ic ${tone}">${icon(ic, 'i16')}</span>${esc(label)}</div><div class="val">${v}</div></div>`;
-    const acts = (r) => !ar ? '' : r.form ? `<a class="btn blue sm" href="#/sub/leave/${esc(r.leave_id)}">${icon('list-checks', 'i16')}จัดที่หน้าการลา</a>` : `<div class="row-acts">
+    const own = (r) => r.form && r.orig_user === Store.profile.id;   // owner (17 Dec 2026): the teacher manages their own leave here too
+    const acts = (r) => own(r) && !ar ? `<a class="btn blue sm" href="#/sub/leave/${esc(r.leave_id)}">${icon('pencil', 'i16')}จัดการ / แก้ไข</a>` : !ar ? '' : r.form ? `<a class="btn blue sm" href="#/sub/leave/${esc(r.leave_id)}">${icon('list-checks', 'i16')}จัดที่หน้าการลา</a>` : `<div class="row-acts">
       <button class="btn ${r.status === 'assigned' ? 'secondary' : 'blue'} sm" data-pick="${esc(r.id)}">${icon('user-round-check', 'i16')}${r.status === 'assigned' ? 'เปลี่ยนครูแทน' : 'จัดครูแทน'}</button>
       ${r.status === 'waiting' ? `<button class="btn ghost sm" data-none="${esc(r.id)}">ไม่จัดครูแทน</button>` : `<button class="btn ghost sm" data-reset="${esc(r.id)}">กลับเป็นรอจัด</button>`}</div>`;
-    const tbl = rows.length ? `<div class="tbl-wrap"><table class="tbl" id="ss-day"><thead><tr><th>คาบ</th><th>ห้อง / วิชา</th><th>ครูที่ลา</th><th>ครูสอนแทน</th><th>สถานะ</th>${ar ? '<th></th>' : ''}</tr></thead><tbody>
+    const tbl = rows.length ? `<div class="tbl-wrap"><table class="tbl" id="ss-day"><thead><tr><th>คาบ</th><th>ห้อง / วิชา</th><th>ครูที่ลา</th><th>ครูสอนแทน</th><th>สถานะ</th>${ar || rows.some(own) ? '<th></th>' : ''}</tr></thead><tbody>
       ${rows.map((r) => `<tr><td>${esc(periodText(r.period))}</td><td><b>${esc(cls(r))}</b><div class="small">${esc(r.subject || '')}${r.place ? ` · ${esc(r.place)}` : ''}</div></td>
-        <td>${esc(r.orig_name || '')}</td><td>${r.form ? choiceText(r) : r.sub_name ? `<b>${esc(r.sub_name)}</b>` : r.note ? `<span class="muted small">${esc(r.note)}</span>` : '-'}</td><td>${badge(r.status)}</td>${ar ? `<td>${acts(r)}</td>` : ''}</tr>`).join('')}</tbody></table></div>`
+        <td>${esc(r.orig_name || '')}</td><td>${r.form ? choiceText(r) : r.sub_name ? `<b>${esc(r.sub_name)}</b>` : r.note ? `<span class="muted small">${esc(r.note)}</span>` : '-'}</td><td>${badge(r.status)}</td>${ar || rows.some(own) ? `<td>${acts(r)}</td>` : ''}</tr>`).join('')}</tbody></table></div>`
       : UI.empty('ไม่มีคาบที่ต้องสอนแทนในวันนี้', 'calendar-check');
     const dayActs = (oldWaiting ? 1 : 0) + (rows.filter((r) => r.status === 'assigned' && !r.form).length >= 2 ? 1 : 0);
     out('day', `${ar && dayActs ? `<div class="page-head acts-only"><div class="actions">
@@ -275,7 +276,9 @@
     out('leaves', `<div class="page-head acts-only"><div class="actions">
         <a class="btn ghost" href="#/sub?tab=leaves">${icon('arrow-left')}${arranger() ? 'การลาทั้งหมด' : 'การลาของฉัน'}</a>
         <button class="btn green" id="ss-auto-all">${icon('wand-sparkles')}จัดอัตโนมัติทั้งหมด</button>
-        <a class="btn primary" href="#/sub/form/${esc(l.id)}">${icon('file-signature')}${pub ? 'ดูแบบฟอร์ม / ลงชื่อ' : 'ตรวจทานและประกาศ'}</a></div></div>
+        ${l.status === 'active' ? `<button class="btn blue" id="ss-edit-leave">${icon('pencil')}แก้ไขการลา</button><button class="btn amber" id="ss-cancel-leave">${icon('trash-2')}ยกเลิกการลา</button>` : ''}
+        <a class="btn primary" href="#/sub/form/${esc(l.id)}">${icon('file-signature')}${pub ? 'ดูแบบฟอร์ม / ลงชื่อ' : l.user_id === Store.profile.id && l.subject_kind ? 'ตรวจทานและยืนยัน' : 'ตรวจทานและประกาศ'}</a></div></div>
+      ${!pub && l.returned_note ? `<div class="notice danger" style="margin-bottom:12px">${icon('circle-x', 'i16')}<div><b>ไม่อนุมัติ · ส่งกลับให้แก้ไข</b> โดย ${esc(l.returned_by || '')}<br>เหตุผล: ${esc(l.returned_note)}<br>แก้ไขคาบ / การลาแล้วกด "ตรวจทานและยืนยัน" อีกครั้ง</div></div>` : ''}
       <div class="card"><div class="card-body"><b>${esc(l.name || '')}</b> · ${esc((TYPES.find((x) => x[0] === (l.subject_kind || l.kind)) || [])[1] || '')} · ${range(l.from_date, l.to_date)} ${flowBadge(l.flow)}
         <div class="muted small">คาบทั้งหมด ${items.length} · รอจัด ${waiting} · ล็อกไว้ ${items.filter((x) => x.locked).length} · เรียงครูแทน: กลุ่มสาระเดียวกันก่อน แล้วดูคาบสอนในวัน คาบติดกัน (ไม่เกิน ${Number(f.max_run)}) และจำนวนครั้งที่สอนแทน</div>
         ${pub ? `<div class="notice warn" style="margin-top:8px">${icon('triangle-alert', 'i16')}<div>ประกาศแล้ว · ถ้าเปลี่ยนคาบใด ครูแถวนั้น หัวหน้ากลุ่มสาระ และรองผู้อำนวยการต้องลงชื่อใหม่</div></div>` : ''}</div></div>
@@ -292,6 +295,15 @@
       UI.toast(`จัดครูแทน ${ok} · แลกคาบ ${sw}${miss ? ` · ไม่พบครูที่เหมาะ ${miss} คาบ (ดูเหตุผลใต้คาบ)` : ''}`, miss ? 'warn' : 'success');
       App.render();
     };
+    const edit = $('#ss-edit-leave');
+    if (edit) edit.addEventListener('click', async () => {
+      try { const x = ((await Store.rpc('ss_leave_list')) || []).find((y) => y.id === l.id); if (x) leaveDialog(x); else UI.toast('ไม่พบการลานี้', 'error'); } catch (err) { UI.toast(err.message, 'error'); }
+    });
+    const cancel = $('#ss-cancel-leave');
+    if (cancel) cancel.addEventListener('click', async () => {
+      if (!(await UI.confirm(`ยกเลิกการลาของ ${l.name || ''}? คาบสอนแทนทั้งหมดของการลานี้จะถูกยกเลิก และครูแทนได้รับแจ้ง`, { title: 'ยกเลิกการลา', ok: 'ยกเลิกการลา', tone: 'danger' }))) return;
+      try { await Store.rpc('ss_leave_cancel', { p_id: l.id }); UI.toast('ยกเลิกแล้ว', 'success'); App.go('#/sub?tab=leaves'); } catch (err) { UI.toast(err.message, 'error'); }
+    });
     $('#ss-auto-all').addEventListener('click', async (e) => {
       if (!(await UI.confirm('ให้ระบบจัดทุกคาบที่ไม่ได้ล็อก (คาบที่เลือกเองถูกล็อกไว้แล้ว ไม่เปลี่ยน)?', { title: 'จัดอัตโนมัติทั้งหมด', ok: 'จัดอัตโนมัติ' })) || !(await ask())) return;
       const b = e.currentTarget; b.disabled = true;
@@ -447,7 +459,7 @@
   }
 
   /* ---------- printed documents (drawn from the rows each time) ---------- */
-  const head = (title) => `<div class="hd"><img src="img/school.png?v=20261217g" alt=""><div><h2>${esc(title)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
+  const head = (title) => `<div class="hd"><img src="img/school.png?v=20261217h" alt=""><div><h2>${esc(title)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
   const signs = (a, b) => `<div class="signs"><div><div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div><div>${esc(a)}</div></div>
     <div><div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div><div>${esc(b)}</div></div></div>`;
   const range = (f, t) => (f === t ? fmtDate(f) : `${fmtDate(f)} ถึง ${fmtDate(t)}`);

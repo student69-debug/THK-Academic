@@ -492,4 +492,11 @@ await (async () => {   // ศูนย์สอบจำลอง (async: shortc
   assert.ok(/readOnce\(sb, 'mx_student_view'\)/.test(sm) && !/sb\.rpc\('(mx_student_view|ol_my_class)'\)/.test(sm), 'render + shortcuts share one read');
   for (const f of fs.readdirSync(new URL('../db/migrations/', import.meta.url))) if (!/no_retryable_errcode/.test(f)) assert.ok(!/errcode\s*=\s*'40001'/.test(rd('db/migrations/' + f)), f + ': never 40001 (PostgREST retries it forever)');
 } n++; console.log('ok', 'AI team review fixes: search vs pager, stale publish, one-call batches, warn icon, shared student reads, no 40001');
+{ // จัดสอนแทน: the teacher confirms + signs, ไม่อนุมัติ goes back (17 Dec 2026)
+  const sf = fs.readFileSync(new URL('../js/subform.js', import.meta.url), 'utf8'), su = fs.readFileSync(new URL('../js/substitute.js', import.meta.url), 'utf8');
+  assert.ok(/value="deny"/.test(sf) && /p_decision: 'deny'/.test(sf), 'head / deputy can choose ไม่อนุมัติ');
+  assert.ok(/ssf-confirm/.test(sf) && /ss_publish[\s\S]{0,300}ss_form[\s\S]{0,600}p_role: 'requester'/.test(sf), 'confirm = publish, then sign with the new revision');
+  assert.ok(/esc\(l\.returned_note\)/.test(sf) && /esc\(l\.returned_note\)/.test(su) && /esc\(l\.returned_by/.test(sf), 'the reason is escaped');
+  assert.ok(/ss-edit-leave/.test(su) && /ss-cancel-leave/.test(su) && /r\.orig_user === Store\.profile\.id/.test(su), 'the teacher edits / cancels / manages own rows');
+} n++; console.log('ok', 'จัดสอนแทน: confirm + sign, ไม่อนุมัติ, teacher manages own leave');
 console.log(`${n} pass`);
