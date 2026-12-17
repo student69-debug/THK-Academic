@@ -109,7 +109,7 @@
       <button class="btn ${r.status === 'assigned' ? 'secondary' : 'blue'} sm" data-pick="${esc(r.id)}">${icon('user-round-check', 'i16')}${r.status === 'assigned' ? 'เปลี่ยนครูแทน' : 'จัดครูแทน'}</button>
       ${r.status === 'waiting' ? `<button class="btn ghost sm" data-none="${esc(r.id)}">ไม่จัดครูแทน</button>` : `<button class="btn ghost sm" data-reset="${esc(r.id)}">กลับเป็นรอจัด</button>`}</div>`;
     // owner (17 Dec 2026): delete one period or the whole day; the leave's teacher or arrangers, a form leave only before it is confirmed
-    const canDel = (r) => (ar || own(r)) && (!r.form || r.flow === 'draft');
+    const canDel = (r) => ar || own(r);
     const delBtn = (r) => canDel(r) ? `<button type="button" class="btn ghost sm" data-del="${esc(r.id)}" title="ลบคาบนี้" aria-label="ลบคาบ ${esc(periodText(r.period))} ${esc(cls(r))}">${icon('trash-2', 'i16')}</button>` : '';
     const dels = rows.filter(canDel);
     const tbl = rows.length ? `<div class="tbl-wrap"><table class="tbl" id="ss-day"><thead><tr><th>คาบ</th><th>ห้อง / วิชา</th><th>ครูที่ลา</th><th>ครูสอนแทน</th><th>สถานะ</th>${ar || rows.some(own) ? '<th></th>' : ''}</tr></thead><tbody>
@@ -129,7 +129,8 @@
     $('#ss-d').addEventListener('change', (e) => e.target.value && App.go('#/sub?tab=day&d=' + e.target.value));
     $('#ss-print').addEventListener('click', () => printSheet(daySheet(d, rows)));
     const delItems = async (ids, text, btn) => {
-      if (!(await UI.confirm(text + ' คาบที่ลบจะหายจากการลาและแบบฟอร์ม ครูแทนที่เคยได้รับแจ้งจะได้รับแจ้งว่ายกเลิก', { title: 'ลบคาบสอนแทน', ok: 'ลบ', tone: 'danger' }))) return;
+      const signed = rows.some((r) => ids.includes(r.id) && r.form && r.flow !== 'draft');
+      if (!(await UI.confirm(text + ' คาบที่ลบจะหายจากการลาและแบบฟอร์ม ครูแทนที่เคยได้รับแจ้งจะได้รับแจ้งว่ายกเลิก' + (signed ? ' · แบบฟอร์มนี้ยืนยันแล้ว: ลายมือชื่อหัวหน้ากลุ่มสาระ / รองผู้อำนวยการจะถูกล้าง ต้องลงนามใหม่' : ''), { title: 'ลบคาบสอนแทน', ok: 'ลบ', tone: 'danger' }))) return;
       if (btn) btn.disabled = true;
       try { const r = await Store.rpc('ss_item_delete', { p_ids: ids }); UI.toast(`ลบแล้ว ${r.deleted} คาบ`, 'success'); App.render(); }
       catch (err) { UI.toast(err.message, 'error'); if (btn) btn.disabled = false; }
@@ -478,7 +479,7 @@
   }
 
   /* ---------- printed documents (drawn from the rows each time) ---------- */
-  const head = (title) => `<div class="hd"><img src="img/school.png?v=20261217i" alt=""><div><h2>${esc(title)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
+  const head = (title) => `<div class="hd"><img src="img/school.png?v=20261217j" alt=""><div><h2>${esc(title)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
   const signs = (a, b) => `<div class="signs"><div><div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div><div>${esc(a)}</div></div>
     <div><div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div><div>${esc(b)}</div></div></div>`;
   const range = (f, t) => (f === t ? fmtDate(f) : `${fmtDate(f)} ถึง ${fmtDate(t)}`);

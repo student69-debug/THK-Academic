@@ -1,3 +1,5 @@
 -- Security section 112: ss_item_delete (17 Dec 2026). Run rolled back via execute_sql: 6 PASS
 -- (another teacher refused; owner deletes one period of a draft form leave; refused after confirm;
 --  arranger deletes the whole day; deleting again = not found; definer + search_path '' + no anon).
+-- ss_item_delete_published (17 Dec 2026): 5 PASS rolled back (other teacher refused; owner deletes a period of a signed form;
+-- flow back to published, rev+1; head + deputy signatures removed; requester signature kept).

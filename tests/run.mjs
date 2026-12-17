@@ -502,6 +502,6 @@ await (async () => {   // ศูนย์สอบจำลอง (async: shortc
 { // จัดสอนแทน: delete periods (17 Dec 2026)
   const su = fs.readFileSync(new URL('../js/substitute.js', import.meta.url), 'utf8');
   assert.ok(/ss_item_delete/.test(su) && /data-del/.test(su) && /ss-del-day/.test(su), 'one period and the whole day can be deleted');
-  assert.ok(/\(!r\.form \|\| r\.flow === 'draft'\)/.test(su), 'only before confirming');
+  assert.ok(/const canDel = \(r\) => ar \|\| own\(r\);/.test(su) && /ต้องลงนามใหม่/.test(su), 'also after confirming: the signatures go and the head / deputy sign again');
 } n++; console.log('ok', 'จัดสอนแทน: delete one period / the whole day');
 console.log(`${n} pass`);
