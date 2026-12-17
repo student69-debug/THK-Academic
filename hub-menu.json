@@ -1,0 +1,11 @@
+[
+  { "label": "นิเทศห้องเรียน", "icon": "clipboard-check", "route": "sv/new", "words": "นิเทศ บรรยากาศ ห้องเรียน" },
+  { "label": "ผลการนิเทศ", "icon": "chart-column", "route": "sv/results", "words": "นิเทศ" },
+  { "label": "แผนการสอน", "icon": "file-text", "route": "lp", "words": "ส่งแผน" },
+  { "label": "ตารางสอน", "icon": "calendar-days", "route": "tt", "words": "คาบ" },
+  { "label": "จัดสอนแทน", "icon": "user-round-check", "route": "sub", "words": "ครูลา ไปราชการ สอนแทนของฉัน" },
+  { "label": "TK Online Classroom", "icon": "message-circle", "route": "ol", "words": "กลุ่ม LINE ห้องเรียน ออนไลน์" },
+  { "label": "ข่าวสารและประกาศ", "icon": "megaphone", "route": "news", "words": "ข่าว ประกาศ" },
+  { "label": "ปฏิทิน", "icon": "calendar", "route": "cal", "words": "ปฏิทินวิชาการ" },
+  { "label": "ศูนย์สอบจำลอง", "icon": "graduation-cap", "route": "mx", "words": "สอบ เกียรติบัตร" }
+]
