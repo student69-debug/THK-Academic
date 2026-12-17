@@ -112,6 +112,9 @@
     const canDel = (r) => ar || own(r);
     const delBtn = (r) => canDel(r) ? `<button type="button" class="btn ghost sm" data-del="${esc(r.id)}" title="ลบคาบนี้" aria-label="ลบคาบ ${esc(periodText(r.period))} ${esc(cls(r))}">${icon('trash-2', 'i16')}</button>` : '';
     const dels = rows.filter(canDel);
+    // owner (17 Dec 2026): the whole day of ONE teacher, not everyone's
+    const byT = new Map(); for (const r of dels) { const k = r.orig_user || r.orig_name || ''; if (!byT.has(k)) byT.set(k, { name: r.orig_name || '', ids: [] }); byT.get(k).ids.push(r.id); }
+    const tGroups = [...byT.values()];
     const tbl = rows.length ? `<div class="tbl-wrap"><table class="tbl" id="ss-day"><thead><tr><th>คาบ</th><th>ห้อง / วิชา</th><th>ครูที่ลา</th><th>ครูสอนแทน</th><th>สถานะ</th>${ar || rows.some(own) ? '<th></th>' : ''}</tr></thead><tbody>
       ${rows.map((r) => `<tr><td>${esc(periodText(r.period))}</td><td><b>${esc(cls(r))}</b><div class="small">${esc(r.subject || '')}${r.place ? ` · ${esc(r.place)}` : ''}</div></td>
         <td>${esc(r.orig_name || '')}</td><td>${r.form ? choiceText(r) : r.sub_name ? `<b>${esc(r.sub_name)}</b>` : r.note ? `<span class="muted small">${esc(r.note)}</span>` : '-'}</td><td>${badge(r.status)}</td>${ar || rows.some(own) ? `<td><div class="row-acts">${acts(r)}${delBtn(r)}</div></td>` : ''}</tr>`).join('')}</tbody></table></div>`
@@ -124,16 +127,16 @@
       <div class="card" style="margin-top:12px"><div class="card-body">
         <div class="toolbar"><div class="field"><label>วันที่</label><input class="input" type="date" id="ss-d" value="${esc(d)}"></div>
           <div class="field"><label>&nbsp;</label><button class="btn secondary" id="ss-print">${icon('printer', 'i16')}พิมพ์ตารางสอนแทน</button></div>
-          ${dels.length ? `<div class="field"><label>&nbsp;</label><button class="btn amber" id="ss-del-day">${icon('trash-2', 'i16')}ลบทุกคาบของวันนี้ (${dels.length})</button></div>` : ''}</div>
+          ${dels.length ? `<div class="field"><label>&nbsp;</label><button class="btn amber" id="ss-del-day" style="white-space:normal;height:auto;min-height:44px;text-align:left;max-width:100%">${icon('trash-2', 'i16')}${tGroups.length === 1 ? `ลบทั้งวันของ ${esc(tGroups[0].name)} (${dels.length})` : 'ลบทั้งวัน (เลือกครู)'}</button></div>` : ''}</div>
         <div class="muted small" style="margin:4px 0 8px">${fmtDate(d)}</div>${tbl}</div></div>`);
     $('#ss-d').addEventListener('change', (e) => e.target.value && App.go('#/sub?tab=day&d=' + e.target.value));
     $('#ss-print').addEventListener('click', () => printSheet(daySheet(d, rows)));
     const delItems = async (ids, text, btn) => {
       const signed = rows.some((r) => ids.includes(r.id) && r.form && r.flow !== 'draft');
-      if (!(await UI.confirm(text + ' คาบที่ลบจะหายจากการลาและแบบฟอร์ม ครูแทนที่เคยได้รับแจ้งจะได้รับแจ้งว่ายกเลิก' + (signed ? ' · แบบฟอร์มนี้ยืนยันแล้ว: ลายมือชื่อหัวหน้ากลุ่มสาระ / รองผู้อำนวยการจะถูกล้าง ต้องลงนามใหม่' : ''), { title: 'ลบคาบสอนแทน', ok: 'ลบ', tone: 'danger' }))) return;
+      if (!(await UI.confirm(text + ' คาบที่ลบจะหายจากการลาและแบบฟอร์ม ครูแทนที่เคยได้รับแจ้งจะได้รับแจ้งว่ายกเลิก' + (signed ? ' · แบบฟอร์มนี้ยืนยันแล้ว: ลายมือชื่อหัวหน้ากลุ่มสาระ / รองผู้อำนวยการจะถูกล้าง ต้องลงนามใหม่' : ''), { title: 'ลบคาบสอนแทน', ok: 'ลบ', tone: 'danger' }))) return false;
       if (btn) btn.disabled = true;
       try { const r = await Store.rpc('ss_item_delete', { p_ids: ids }); UI.toast(`ลบแล้ว ${r.deleted} คาบ`, 'success'); App.render(); }
-      catch (err) { UI.toast(err.message, 'error'); if (btn) btn.disabled = false; }
+      catch (err) { UI.toast(err.message, 'error'); if (btn) btn.disabled = false; return false; }
     };
     const tday = $('#ss-day');
     if (tday) tday.addEventListener('click', (e) => {
@@ -142,7 +145,16 @@
       delItems([r.id], `ลบ ${periodText(r.period)} ${cls(r)} ของ ${r.orig_name || ''}?`, b);
     });
     const dd = $('#ss-del-day');
-    if (dd) dd.addEventListener('click', () => delItems(dels.map((r) => r.id), `ลบทุกคาบของ${fmtDate(d)} (${dels.length} คาบ)?`, dd));
+    if (dd) dd.addEventListener('click', () => {
+      if (tGroups.length === 1) return delItems(tGroups[0].ids, `ลบทุกคาบของ ${tGroups[0].name} วันที่ ${fmtDate(d)} (${dels.length} คาบ)?`, dd);
+      UI.dialog({ title: `ลบทั้งวัน · ${fmtDate(d)}`, submitLabel: 'ลบ', submitClass: 'accent',
+        body: `<p class="muted small" style="margin:0 0 8px">เลือกครูที่จะลบทุกคาบของวันนี้</p>${tGroups.map((g, i) => `<label class="check" style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="radio" name="t" value="${i}" ${i ? '' : 'checked'}> ${esc(g.name)} <span class="muted small">(${g.ids.length} คาบ)</span></label>`).join('')}
+          <label class="check" style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="radio" name="t" value="all"> ครูทุกคนในวันนี้ <span class="muted small">(${dels.length} คาบ)</span></label>`,
+        onSubmit: async (v) => {
+          const g = v.t === 'all' ? { name: 'ครูทุกคน', ids: dels.map((r) => r.id) } : tGroups[+v.t];
+          return delItems(g.ids, `ลบทุกคาบของ ${g.name} วันที่ ${fmtDate(d)} (${g.ids.length} คาบ)?`, null);
+        } });
+    });
     if (!ar) return;
     const auto = $('#ss-auto');
     if (auto) auto.addEventListener('click', async () => {
@@ -479,7 +491,7 @@
   }
 
   /* ---------- printed documents (drawn from the rows each time) ---------- */
-  const head = (title) => `<div class="hd"><img src="img/school.png?v=20261217j" alt=""><div><h2>${esc(title)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
+  const head = (title) => `<div class="hd"><img src="img/school.png?v=20261217k" alt=""><div><h2>${esc(title)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
   const signs = (a, b) => `<div class="signs"><div><div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div><div>${esc(a)}</div></div>
     <div><div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div><div>${esc(b)}</div></div></div>`;
   const range = (f, t) => (f === t ? fmtDate(f) : `${fmtDate(f)} ถึง ${fmtDate(t)}`);
