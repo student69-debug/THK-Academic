@@ -13,15 +13,7 @@ create table if not exists private.acad_member_wait (h text primary key, note te
 alter table private.acad_member_wait enable row level security;
 revoke all on private.acad_member_wait from public, anon, authenticated;
 
-insert into private.acad_member_wait (h, note) values
-  ('77d24874440a911bc348acfa5d28120f', 'รายชื่อกลุ่มบริหารวิชาการ 17 พ.ย. 69 ลำดับ 2'),
-  ('7904b5a9bfc708c407da342d177b5624', 'ลำดับ 4'),
-  ('c37aa79191437a94b1be24bd89e2e6af', 'ลำดับ 68'),
-  ('fa3d21fdac7be551bf6624c9291b1ff8', 'ลำดับ 72'),
-  ('222ca2e9c713a0ca60df9272ea27fd27', 'ลำดับ 78'),
-  ('52a36199f58fa8b2fd1fe5748b260e8d', 'ลำดับ 79'),
-  ('c11944c1b71362500090303a3961f91a', 'ลำดับ 80')
-on conflict (h) do nothing;
+-- the 7 waiting name hashes were inserted once; they are kept in private/acad_member_wait_seed.sql (git-ignored), not in this public repo
 
 -- runs on Student Life's profiles: never blocks a sign-up / approval (errors swallowed)
 create or replace function private.acad_member_auto() returns trigger

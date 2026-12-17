@@ -160,7 +160,9 @@
         <td>${n.confirmed ? '<span class="badge b-success">ยืนยันแล้ว</span>' : n.user_id ? '<span class="badge b-warning">ระบบแนะนำ</span>' : '<span class="badge b-neutral">ยังไม่จับคู่</span>'}</td>
         <td><button class="btn blue" data-save>${icon('check')}${n.confirmed ? 'บันทึก' : 'ยืนยัน'}</button></td></tr>`).join('')}</tbody></table></div>`);
     const save = async (name, user) => Store.rpc('tt_teacher_set', { p_year: term.year, p_term: term.term, p_name: name, p_user: user || null });
-    document.getElementById('tt-f').addEventListener('input', (e) => { const s = e.target.value.trim(); document.querySelectorAll('#tt-m tbody tr').forEach((tr) => tr.classList.toggle('pg-hide', !!s && !tr.cells[0].textContent.includes(s))); });
+    // several names in ONE request and one transaction (all or nothing), one subject sync at the end
+    const saveMany = async (list) => Store.rpc('tt_teacher_set_many', { p_year: term.year, p_term: term.term, p_rows: list.map(([name, user]) => ({ name, user: user || '' })) });
+    document.getElementById('tt-f').addEventListener('input', (e) => { const s = e.target.value.trim(); UI.filterRows(document.getElementById('tt-m'), (tr) => !s || tr.cells[0].textContent.includes(s)); });
     document.getElementById('tt-m').addEventListener('click', async (e) => {
       const b = e.target.closest('[data-save]'); if (!b) return;
       const tr = b.closest('tr'); b.disabled = true;
@@ -175,16 +177,17 @@
     document.getElementById('tt-bsave').addEventListener('click', async (e) => {
       const rows = changed(), b = e.currentTarget; if (!rows.length) return;
       if (!await UI.confirm(`ยืนยันการจับคู่ ${rows.length} ชื่อที่เลือก?`, { title: 'ยืนยันทั้งหมดที่เลือก', ok: 'ยืนยัน' })) return;
-      b.disabled = true; let ok = 0;
-      for (const tr of rows) { try { await save(tr.dataset.n, tr.querySelector('select').value); ok++; } catch (err) { UI.toast(tr.dataset.n + ': ' + err.message, 'error'); } }
-      names = null; UI.toast(`บันทึกแล้ว ${ok} จาก ${rows.length} ชื่อ`, ok === rows.length ? 'success' : 'warn'); App.render();
+      b.disabled = true;
+      try { await saveMany(rows.map((tr) => [tr.dataset.n, tr.querySelector('select').value])); } catch (err) { UI.toast(err.message, 'error'); b.disabled = false; return; }
+      names = null; UI.toast(`บันทึกแล้ว ${rows.length} ชื่อ`, 'success'); App.render();
     });
     const all = document.getElementById('tt-all');
     if (all) all.addEventListener('click', async () => {
       if (!await UI.confirm(`ยืนยันชื่อที่ระบบแนะนำทั้งหมด ${sugg.length} ชื่อ? ตรวจรายชื่อก่อน: ชื่อที่ขึ้นต้นเหมือนกันอาจเป็นคนละคน`, { title: 'ยืนยันทั้งหมด', ok: 'ยืนยัน', tone: 'warn' })) return;
-      all.disabled = true; let ok = 0;
-      for (const n of sugg) { try { await save(n.name, n.user_id); ok++; } catch (e) { UI.toast(n.name + ': ' + e.message, 'error'); } }
-      names = null; UI.toast(`ยืนยันแล้ว ${ok} ชื่อ`, 'success'); App.render();
+      all.disabled = true;
+      try { for (let i = 0; i < sugg.length; i += 300) await saveMany(sugg.slice(i, i + 300).map((n) => [n.name, n.user_id])); }
+      catch (e) { UI.toast(e.message, 'error'); all.disabled = false; return; }
+      names = null; UI.toast(`ยืนยันแล้ว ${sugg.length} ชื่อ`, 'success'); App.render();
     });
   }
 

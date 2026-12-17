@@ -377,7 +377,7 @@ begin
   if v_me is null or not coalesce(private.is_staff(), false) then raise exception 'forbidden' using errcode = '42501'; end if;
   select * into l from public.ss_leaves where id = p_leave for update;
   if not found then raise exception 'ไม่พบแบบฟอร์มนี้' using errcode = 'P0002'; end if;
-  if p_rev is null or p_rev <> l.rev then raise exception 'แบบฟอร์มมีการแก้ไขหลังจากที่เปิดหน้านี้ โหลดหน้าใหม่แล้วตรวจอีกครั้งก่อนลงชื่อ' using errcode = '40001'; end if;
+  if p_rev is null or p_rev <> l.rev then raise exception 'แบบฟอร์มมีการแก้ไขหลังจากที่เปิดหน้านี้ โหลดหน้าใหม่แล้วตรวจอีกครั้งก่อนลงชื่อ' using errcode = 'PT409'; end if;
   if p_role not in ('row', 'requester', 'head', 'deputy') or not private.ss_sign_turn(p_leave, p_role, p_item, v_me) then
     raise exception 'ยังไม่ถึงลำดับลงชื่อของคุณ หรือคุณไม่ใช่ผู้ลงชื่อช่องนี้' using errcode = '42501'; end if;
   if p_path is null or p_path !~ ('^' || p_leave || '/' || case when p_role = 'row' then p_item::text else p_role end || '-[a-z0-9]{6,20}\.jpg$')

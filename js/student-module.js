@@ -43,6 +43,15 @@
     if (!waits.has(path)) waits.set(path, fetchUrl(sb, path, c).finally(() => waits.delete(path)));
     return waits.get(path);
   }
+  // render() and shortcuts() run together in TK Life: the same read is shared for a few seconds instead of sent twice
+  const memo = new Map();
+  function readOnce(sb, fn) {
+    const m = memo.get(fn);
+    if (m && m.sb === sb && Date.now() - m.t < 5000) return m.p;
+    const p = sb.rpc(fn);
+    memo.set(fn, { sb, t: Date.now(), p });
+    return p;
+  }
   async function fetchUrl(sb, path, c) {
     let u = null;
     try {
@@ -118,7 +127,7 @@
   // certificate: drawn in a new window from the data on screen and printed there (the host page is never printed)
   // TK-Academic's own address, from this file's URL (TK Life loads it from there): the icon opens the student page at #/mx
   const BASE = (() => { try { return new URL('../', document.currentScript.src).href; } catch (e) { return 'https://student69-debug.github.io/THK-Academic/'; } })();
-  const LOGO = (() => { try { return new URL('../img/school.png?v=20261216w', document.currentScript.src).href; } catch (e) { return ''; } })();
+  const LOGO = (() => { try { return new URL('../img/school.png?v=20261217a', document.currentScript.src).href; } catch (e) { return ''; } })();
   function certificate(data, regId) {
     let k, x;
     (data.kids || []).forEach((kk) => (kk.mine || []).forEach((m) => { if (m.id === regId) { k = kk; x = m; } }));
@@ -148,7 +157,7 @@
       return sliderHtml(data.slice(0, 5));
     } },
     { id: 'mx', shortcut: true, async html(sb, st) {   // TK Life shows it as an icon (SHORTCUTS) instead   // ศูนย์สอบจำลอง: mx_student_view answers only for role parent (own linked children)
-      const { data, error } = await sb.rpc('mx_student_view');
+      const { data, error } = await readOnce(sb, 'mx_student_view');
       if (error || !data || !Array.isArray(data.kids)) return '';
       // ม.4–ม.6 always see the card (it says when nothing is open); other grades only when a round is open for them or they registered
       const kids = mxKids(data);
@@ -157,7 +166,7 @@
       return mxHtml(data, kids);
     } },
     { id: 'line', shortcut: true, async html(sb) {   // กลุ่ม LINE ห้องเรียน: ol_my_class answers only for role parent (own linked children)
-      const { data, error } = await sb.rpc('ol_my_class');
+      const { data, error } = await readOnce(sb, 'ol_my_class');
       if (error || !Array.isArray(data) || !data.length) return '';
       const phone = isPhone();
       return `<section class="acs-sec"><h3 class="acs-h">${IC.chat}กลุ่ม LINE ห้องเรียน</h3>${data.map((x) => {
@@ -173,14 +182,14 @@
   /* ---------- shortcuts for TK Life's icon row: [{ id, label, svg, href }]; plain values, TK Life escapes / places them ---------- */
   const SHORTCUTS = [
     async (sb) => {   // one per class whose LINE link is set (https://line.me only; computers get line://)
-      const { data, error } = await sb.rpc('ol_my_class');
+      const { data, error } = await readOnce(sb, 'ol_my_class');
       if (error || !Array.isArray(data)) return [];
       const ok = data.filter((x) => okUrl(x.url)), phone = isPhone();
       return ok.map((x) => ({ id: `line-${x.g}-${x.r}`, label: 'กลุ่ม LINE ห้องเรียน' + (ok.length > 1 ? ` ม.${x.g}/${x.r}` : ''), svg: IC.chat, href: appHref(x.url, phone) }));
     },
   ];
   SHORTCUTS.push(async (sb) => {   // ศูนย์สอบจำลอง: ม.4–ม.6, or anyone with an open round / a registration
-    const { data, error } = await sb.rpc('mx_student_view');
+    const { data, error } = await readOnce(sb, 'mx_student_view');
     if (error || !mxKids(data).length) return [];
     // count only rounds the student can still register for (not full, not already registered)
     const open = mxKids(data).reduce((n, k) => n + (k.rounds || []).filter((r) => r.taken < r.seats && !(k.mine || []).some((m) => m.round === r.id)).length, 0);
@@ -272,6 +281,7 @@
     const { error } = what === 'reg' ? await sb.rpc('mx_register', { p_round: id, p_student: b.dataset.sid })
       : await sb.rpc('mx_reg_action', { p_reg: id, p_action: what });
     if (error) { b.disabled = false; if (msg) msg.textContent = error.message || 'ทำรายการไม่สำเร็จ'; return; }
+    memo.clear();   // the next draw must read the new registration
     await render(el, Object.assign({}, el.__acsOpts, { newsId: null }));
     const m2 = el.querySelector('.acs-msg');
     if (m2) m2.textContent = what === 'reg' ? 'สมัครแล้ว อย่าลืมกดยืนยันสิทธิ์ 1–2 วันก่อนสอบ' : what === 'confirm' ? 'ยืนยันสิทธิ์เข้าสอบแล้ว' : 'ยกเลิกการสมัครแล้ว';

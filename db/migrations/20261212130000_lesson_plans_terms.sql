@@ -90,7 +90,7 @@ begin
   if not found then raise exception 'ไม่พบเอกสารนี้' using errcode = '42501'; end if;
   if r.user_id = auth.uid() or not (auth.uid() = any(private.lp_route(r.dept, r.user_id)) or private.acad_admin()) then
     raise exception 'คุณไม่ได้เป็นผู้ตรวจเอกสารนี้' using errcode = '42501'; end if;
-  if r.status <> 'sent' then raise exception 'เอกสารนี้ตรวจไปแล้ว' using errcode = '40001'; end if;
+  if r.status <> 'sent' then raise exception 'เอกสารนี้ตรวจไปแล้ว' using errcode = 'PT409'; end if;
   if not p_ok and length(coalesce(v_note, '')) < 3 then raise exception 'ใส่เหตุผลที่ส่งกลับ' using errcode = '22023'; end if;
   if length(v_note) > 1000 then raise exception 'ข้อเสนอแนะยาวเกิน 1000 ตัวอักษร' using errcode = '22023'; end if;
   select coalesce(pr.name, pr.email) into v_name from public.profiles pr where pr.id = auth.uid();

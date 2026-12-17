@@ -479,4 +479,17 @@ await (async () => {   // ศูนย์สอบจำลอง (async: shortc
   assert.ok(/r\.taken < r\.seats && !\(k\.mine/.test(src), 'icon counts only rounds still open to this student');
   for (const m of mx.replace(/UI\.confirm\(`[^`]*`/g, '').matchAll(/\$\{(?:r|x|k)\.(name|title|subject|place|note|student_id)\}/g)) assert.fail('unescaped ' + m[0]);
 })(); n++; console.log('ok', 'ศูนย์สอบจำลอง: student part escapes, confirm only 2 days before, cancel / certificate rules, TK Life icon; staff menu, route and writes through mx_* RPCs');
+{ // AI team review fixes (17 Dec 2026)
+  const rd = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+  const ui = rd('js/ui.js'), mx = rd('js/mockexam.js'), news = rd('js/news.js'), tt = rd('js/timetable.js'), sm = rd('js/student-module.js');
+  assert.ok(/filter\(\(r\) => !r\.classList\.contains\('f-hide'\)\)/.test(ui) && /function filterRows\(t, keep\)/.test(ui) && /filterRows, a11y/.test(ui), 'pager counts only rows the search left');
+  for (const f of ['app', 'news', 'substitute', 'supervise', 'timetable']) assert.ok(!/classList\.toggle\('pg-hide'/.test(rd('js/' + f + '.js')), f + ': search boxes use UI.filterRows, not the pager class');
+  assert.ok(/tr\.f-hide\{display:none\}|tr\.pg-hide,tr\.f-hide\{display:none\}/.test(rd('css/styles.css')), 'filtered rows hidden');
+  assert.ok(/p_was_pub: !!pick\.results_at/.test(mx), 'save sends the publish state it loaded');
+  assert.ok(/acad_member_apply/.test(news) && !/acad_member_set/.test(news), 'members: one call');
+  assert.ok(/tt_teacher_set_many/.test(tt) && !/for \(const (tr|n) of (rows|sugg)\) \{ try \{ await save/.test(tt), 'timetable names: one call per batch');
+  assert.ok(/kind === 'warn' \? 'triangle-alert'/.test(ui), 'warn toast has a warning icon');
+  assert.ok(/readOnce\(sb, 'mx_student_view'\)/.test(sm) && !/sb\.rpc\('(mx_student_view|ol_my_class)'\)/.test(sm), 'render + shortcuts share one read');
+  for (const f of fs.readdirSync(new URL('../db/migrations/', import.meta.url))) if (!/no_retryable_errcode/.test(f)) assert.ok(!/errcode\s*=\s*'40001'/.test(rd('db/migrations/' + f)), f + ': never 40001 (PostgREST retries it forever)');
+} n++; console.log('ok', 'AI team review fixes: search vs pager, stale publish, one-call batches, warn icon, shared student reads, no 40001');
 console.log(`${n} pass`);

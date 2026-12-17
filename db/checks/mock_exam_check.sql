@@ -155,7 +155,7 @@ begin
   perform set_config('role', 'postgres', true); select count(*) into n from public.acad_notices where tag = 'mx' and user_id = par; perform set_config('role', 'authenticated', true); r := r || case when n = 1 then 'PASS' else 'FAIL' end || ' still one notice after another save (' || n || ')' || E'\n';
   -- another manager's page still shows 30: refused
   begin perform public.mx_results_save(rf, jsonb_build_array(jsonb_build_object('id', reg, 'attended', true, 'score', 40, 'was_att', true, 'was_score', '30')), true); r := r || 'FAIL overwrote a newer save' || E'\n';
-  exception when others then r := r || case when sqlstate = '40001' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' stale page refused' || E'\n'; end;
+  exception when others then r := r || case when sqlstate = 'PT409' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' stale page refused' || E'\n'; end;
   begin perform public.mx_round_save(jsonb_build_object('id', rf, 'subject', 'T2', 'title', 'T', 'exam_date', d + 7, 'seats', 5, 'grades', '[4,5,6]'::jsonb, 'full_score', 50)); r := r || 'FAIL published round moved ahead' || E'\n';
   exception when others then r := r || case when sqlerrm like '%ย้ายวันสอบ%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' published round not moved ahead' || E'\n'; end;
   begin perform public.mx_results_save(rf, jsonb_build_array(jsonb_build_object('id', reg, 'attended', 'maybe')), false); r := r || 'FAIL bad attended accepted' || E'\n';

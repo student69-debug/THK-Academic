@@ -427,7 +427,7 @@ html.dark .hs-dots button{background:rgba(219,231,243,.3)}html.dark .hs-dots but
   #tt-m td,#tt-m td.pin-acts{border:0;padding:0;min-width:0 !important;position:static !important;background:none !important;box-shadow:none !important}
   #tt-m td:nth-child(1){order:1}#tt-m td:nth-child(3){order:2}
   #tt-m td:nth-child(2){order:3;flex:1 1 100%}#tt-m td:nth-child(4){order:4;flex:1 1 100%}
-  #tt-m tr.pg-hide{display:none}
+  #tt-m tr.pg-hide,#tt-m tr.f-hide{display:none}
   #tt-m select{width:100%}
   #tt-m td .btn{width:100% !important;min-height:44px;justify-content:center}
 }

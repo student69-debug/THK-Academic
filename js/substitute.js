@@ -439,7 +439,7 @@
       if (!(await UI.confirm(`เอา ${nameOf.get(u) || ''} ออกจากหัวหน้ากลุ่มสาระ ${dp}?`, { title: 'หัวหน้ากลุ่มสาระ', ok: 'เอาออก', tone: 'warn' }))) return;
       try { await Store.rpc('ss_heads_set', { p_dept: dp, p_user: u, p_on: false }); App.render(); } catch (err) { UI.toast(err.message, 'error'); }
     });
-    $('#st-f').addEventListener('input', (e) => { const s = e.target.value.trim().toLowerCase(); $('#st-t').querySelectorAll('tbody tr').forEach((tr) => tr.classList.toggle('pg-hide', !!s && !tr.dataset.s.includes(s))); });
+    $('#st-f').addEventListener('input', (e) => { const s = e.target.value.trim().toLowerCase(); UI.filterRows($('#st-t'), (tr) => !s || tr.dataset.s.includes(s)); });
     $('#st-t').addEventListener('change', async (e) => {
       const s = e.target.closest('[data-dept]'), c = e.target.closest('[data-role]');
       try {
@@ -451,7 +451,7 @@
   }
 
   /* ---------- printed documents (drawn from the rows each time) ---------- */
-  const head = (title) => `<div class="hd"><img src="img/school.png?v=20261216w" alt=""><div><h2>${esc(title)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
+  const head = (title) => `<div class="hd"><img src="img/school.png?v=20261217a" alt=""><div><h2>${esc(title)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
   const signs = (a, b) => `<div class="signs"><div><div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div><div>${esc(a)}</div></div>
     <div><div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div><div>${esc(b)}</div></div></div>`;
   const range = (f, t) => (f === t ? fmtDate(f) : `${fmtDate(f)} ถึง ${fmtDate(t)}`);

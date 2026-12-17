@@ -218,7 +218,7 @@
       ${(list || []).map((u) => `<tr data-s="${esc(((u.name || '') + ' ' + (u.email || '')).toLowerCase())}" data-a="${u.acad ? 1 : ''}"><td><label class="pk-l"><input type="checkbox" data-p="${esc(u.id)}" aria-label="เลือก ${esc(u.name || u.email)}"></label></td><td>${esc(u.name || u.email)}<div class="muted small">${esc(u.email || '')}</div></td><td>${esc(u.role)}</td>
         <td>${`<label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" data-u="${esc(u.id)}" ${u.acad ? 'checked' : ''} ${u.acad && u.id === me ? 'disabled title="เอาสิทธิ์ของตัวเองออกไม่ได้"' : u.acad && u.locked ? 'disabled title="เอาสิทธิ์ของบัญชีนี้ออกไม่ได้"' : ''}> ผู้ดูแล</label>`}</td></tr>`).join('')}</tbody></table></div></div></div>`);
     const shows = (tr) => { const s = $('#af').value.trim().toLowerCase(), only = $('#as').value; return !(s && !tr.dataset.s.includes(s)) && !(only && !tr.dataset.a); };
-    const filt = () => $('#at').querySelectorAll('tbody tr').forEach((tr) => tr.classList.toggle('pg-hide', !shows(tr)));
+    const filt = () => UI.filterRows($('#at'), shows);
     // send a notification to the ticked people (all shown = header tick); DB: acad_push_many (THK-Academic admins only)
     const picked = new Set(), sync = () => { $('#pn').textContent = picked.size; $('#pb').hidden = !picked.size; };
     $('#at').addEventListener('change', (e) => {
@@ -289,7 +289,7 @@
     g.hidden = false; document.querySelector('.shell').hidden = true;
     const field = (ic, inner, eye) => `<div class="input-ic">${icon(ic, 'i16')}${inner}${eye ? `<button type="button" class="eye" data-eye aria-label="แสดงรหัสผ่าน">${icon('eye', 'i16')}</button>` : ''}</div>`;
     g.innerHTML = `${themeBtn()}<div class="card" style="max-width:460px;width:100%;margin:auto;padding:28px">
-      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261216w" alt="โลโก้ TK Academic" width="220"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">งานวิชาการ · ใช้บัญชีเดียวกับ Student Life</div></div>
+      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261217a" alt="โลโก้ TK Academic" width="220"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">งานวิชาการ · ใช้บัญชีเดียวกับ Student Life</div></div>
       <div class="seg si-tabs" role="tablist" style="display:flex;margin:16px 0 0"><button type="button" class="${stu ? '' : 'on'}" data-si="staff" role="tab" aria-selected="${!stu}">${icon('user-round', 'i16')}ครู / บุคลากร</button><button type="button" class="${stu ? 'on' : ''}" data-si="stu" role="tab" aria-selected="${stu}">${icon('graduation-cap', 'i16')}นักเรียน</button></div>
       ${msg ? `<div class="notice warn" style="margin-top:12px">${esc(msg)}</div>` : ''}
       <form class="login auth-form" id="si-s" novalidate style="margin:16px auto 0"${stu ? '' : ' hidden'}>
@@ -355,7 +355,7 @@
     const g = $('#gate');
     g.hidden = false; document.querySelector('.shell').hidden = true;
     g.innerHTML = `${themeBtn()}<div class="card" style="max-width:520px;width:100%;margin:auto;padding:24px">
-      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261216w" alt="โลโก้ TK Academic" width="180"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">ข่าวสาร ศูนย์สอบจำลอง และกลุ่ม LINE ห้องเรียนของฉัน</div></div>
+      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261217a" alt="โลโก้ TK Academic" width="180"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">ข่าวสาร ศูนย์สอบจำลอง และกลุ่ม LINE ห้องเรียนของฉัน</div></div>
       <div style="margin-top:16px">${window.Push ? Push.slot('แจ้งเมื่อมีข่าวสารและประกาศใหม่สำหรับระดับชั้นของคุณ') : ''}</div>
       <div id="acs-me" style="margin-top:16px">กำลังโหลด…</div>
       <div class="stu-acts"><button type="button" class="btn secondary" id="si-back">${icon('arrow-left', 'i16')}กลับ</button>

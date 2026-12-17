@@ -286,6 +286,7 @@ body.modal-open{overflow:hidden}
 .toast>svg{width:24px;height:24px;flex:none;color:#1b7a3d}
 .toast.error{border-left-color:var(--red-700)}.toast.error>svg{color:var(--red-700)}
 .toast.info{border-left-color:var(--navy-700)}.toast.info>svg{color:var(--navy-700)}
+.toast.warn{border-left-color:#B45309}.toast.warn>svg{color:#B45309}
 .toast .toast-x{border:0;background:none;color:var(--ink-500);padding:4px;cursor:pointer;display:grid;place-items:center;border-radius:6px}
 .toast .toast-x:hover{background:var(--ink-100, #eef0f4)}
 .toast.out{opacity:0;transform:translateY(-6px);transition:.2s}
@@ -1037,7 +1038,7 @@ body.ro .page-head .actions .btn.accent, body.ro .page-head .actions .btn.primar
 .splash.full .splash-name{display:none}
 @media (max-width:420px){.splash.full .splash-ring{width:180px;height:180px;border-radius:24px}.splash.full .splash-ring img{border-radius:24px}}
 /* table paging (29 Nov 2026) */
-tr.pg-hide{display:none}
+tr.pg-hide,tr.f-hide{display:none}
 .pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;padding:10px 14px;border-top:1px solid var(--ink-200);font-size:13px;color:var(--ink-600)}
 .pg-nav{display:flex;align-items:center;gap:8px}
 .pg-num{min-width:84px;text-align:center;font-weight:600;color:var(--ink-800)}

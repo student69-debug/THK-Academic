@@ -37,7 +37,7 @@ begin
     -- another manager saved this row after the page loaded it
     if r.e ? 'was_att' and ((v_cur.attended is distinct from (r.e->>'was_att')::boolean)
         or (v_cur.score is distinct from nullif(r.e->>'was_score', '')::numeric)) then
-      raise exception 'ผลของ % ถูกแก้โดยผู้ดูแลคนอื่นหลังจากเปิดหน้านี้ โหลดหน้าใหม่แล้วบันทึกอีกครั้ง', coalesce(v_cur.name, v_cur.student_id) using errcode = '40001';
+      raise exception 'ผลของ % ถูกแก้โดยผู้ดูแลคนอื่นหลังจากเปิดหน้านี้ โหลดหน้าใหม่แล้วบันทึกอีกครั้ง', coalesce(v_cur.name, v_cur.student_id) using errcode = 'PT409';
     end if;
     update public.mx_regs set attended = v_att, score = v_score where id = v_cur.id;
     v_n := v_n + 1;

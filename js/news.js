@@ -240,8 +240,7 @@
     const diff = () => boxes().filter((x) => x.checked !== (x.dataset.orig === '1'));
     const upd = () => { const d = diff(), add = d.filter((x) => x.checked).length; $('#mb-bar').hidden = !d.length; $('#mb-n').textContent = `เพิ่ม ${add} · เอาออก ${d.length - add} คน`; };
     const filt = () => { const q = norm($('#mb-q').value), f = $('#mb-f').value;
-      t.querySelectorAll('tbody tr').forEach((tr) => { const c = tr.querySelector('[data-mb]').checked;
-        tr.classList.toggle('pg-hide', (!!q && !tr.dataset.s.includes(q)) || (f === 'on' && !c) || (f === 'off' && c)); }); };
+      UI.filterRows(t, (tr) => { const c = tr.querySelector('[data-mb]').checked; return !((!!q && !tr.dataset.s.includes(q)) || (f === 'on' && !c) || (f === 'off' && c)); }); };
     t.addEventListener('change', upd);
     $('#mb-q').addEventListener('input', filt); $('#mb-f').addEventListener('change', filt);
     $('#mb-undo').addEventListener('click', () => { boxes().forEach((x) => { x.checked = x.dataset.orig === '1'; }); upd(); });
@@ -251,8 +250,7 @@
       if (rm.length && !(await UI.confirm(`เอาออกจากสมาชิกวิชาการ ${rm.length} คน? คนที่เอาออกจะไม่เห็นข่าวที่ลงเฉพาะสมาชิกวิชาการ`, { title: 'บันทึกสมาชิกวิชาการ', ok: 'บันทึก', tone: 'warn' }))) return;
       b.disabled = true;
       try {
-        if (add.length) await Store.rpc('acad_member_set', { p_users: add, p_on: true });
-        if (rm.length) await Store.rpc('acad_member_set', { p_users: rm, p_on: false });
+        await Store.rpc('acad_member_apply', { p_add: add, p_remove: rm });   // one transaction: all or nothing
         UI.toast(`บันทึกแล้ว · เพิ่ม ${add.length} เอาออก ${rm.length} คน`, 'success'); editorsPage();
       } catch (err) { UI.toast(err.message, 'error'); b.disabled = false; }
     });

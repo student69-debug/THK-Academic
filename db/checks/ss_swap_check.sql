@@ -313,7 +313,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', ta, 'role', 'authenticated')::text, true);
   insert into storage.objects (bucket_id, name, owner) values ('ss-signs', lv || '/requester-aaaaaa.jpg', ta);
   begin perform public.ss_sign(lv, 'requester', null, null, null, lv || '/requester-aaaaaa.jpg', rv - 1); r := r || 'FAIL signed an old revision' || E'\n';
-  exception when others then r := r || case when sqlstate = '40001' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' old revision refused' || E'\n'; end;
+  exception when others then r := r || case when sqlstate = 'PT409' then 'PASS' else 'FAIL (' || sqlerrm || ')' end || ' old revision refused' || E'\n'; end;
   perform public.ss_sign(lv, 'requester', null, null, null, lv || '/requester-aaaaaa.jpg', rv);
 
   -- 7. header edit after publishing: signatures asked again

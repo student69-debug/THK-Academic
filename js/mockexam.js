@@ -189,7 +189,7 @@
       if (!pub && pick.results_at && !(await UI.confirm('ถอนประกาศผลแล้วนักเรียนจะไม่เห็นคะแนนและเกียรติบัตรจนกว่าจะประกาศใหม่', { title: 'ถอนประกาศผล?', ok: 'ถอนประกาศผล', tone: 'warn' }))) return;
       if (!rows.length && pub === !!pick.results_at) { UI.toast('ไม่มีอะไรเปลี่ยน', 'info'); return; }
       btn.disabled = true;
-      try { const r = await Store.rpc('mx_results_save', { p_round: pick.id, p_rows: rows, p_publish: pub }); UI.toast(`บันทึกผลแล้ว ${r.saved} คน`, 'success'); regsPage(q); }
+      try { const r = await Store.rpc('mx_results_save', { p_round: pick.id, p_rows: rows, p_publish: pub, p_was_pub: !!pick.results_at }); UI.toast(`บันทึกผลแล้ว ${r.saved} คน`, 'success'); regsPage(q); }
       catch (err) { UI.toast(err.message, 'error'); btn.disabled = false; }
     });
   }

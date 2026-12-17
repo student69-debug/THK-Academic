@@ -265,7 +265,7 @@
   /* ---------- A4 report (one page, drawn from the saved text) ---------- */
   function sheet(c) {
     const st = (it) => (it.ok ? '✓ ปกติ' : '⚠ พบปัญหา');
-    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261216w" alt=""><div><h2>แบบนิเทศบรรยากาศภายในห้องเรียนเพื่อส่งเสริมการเรียนรู้ของนักเรียน</h2>
+    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261217a" alt=""><div><h2>แบบนิเทศบรรยากาศภายในห้องเรียนเพื่อส่งเสริมการเรียนรู้ของนักเรียน</h2>
       <div>ภาคเรียนที่ ${esc(c.term)} · โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>
       <table><tr><td>ห้อง <b>${esc(c.room_code)}</b>${c.room_name ? ' ' + esc(c.room_name) : ''}${c.building ? ' · ' + esc(c.building) : ''} · ${esc(homesText(c.homes))}</td>
         <td style="width:38%">วันที่ ${fmtDate(c.at_date)}${c.at_time ? ' เวลา ' + esc(c.at_time.slice(0, 5)) + ' น.' : ''}</td></tr>
@@ -446,7 +446,7 @@
         <button class="btn primary" data-room="">${icon('plus', 'i16')}เพิ่มห้อง</button></div><div class="card-body"><div class="tbl-wrap"><table class="tbl" id="rt"><thead><tr><th>ห้อง</th><th>อาคาร</th><th>ห้องประจำ</th><th>สถานะ</th><th></th></tr></thead><tbody>
         ${rooms.map((r) => `<tr data-s="${esc([r.code, r.building, r.name, ...(r.homes || []).map((h) => 'ม.' + h)].join(' ').toLowerCase())}"><td>${esc(r.code)}${r.name ? ' · ' + esc(r.name) : ''}</td><td>${esc(r.building || '')}</td><td>${esc((r.homes || []).map((h) => 'ม.' + h).join(' ') || '-')}</td>
           <td>${r.active ? '<span class="badge b-success">นิเทศ</span>' : '<span class="badge b-neutral">ปิด</span>'}</td><td><button class="btn secondary sm" data-room="${esc(r.code)}" aria-label="แก้ไขห้อง ${esc(r.code)}">${icon('pencil', 'i16')}</button></td></tr>`).join('')}</tbody></table></div></div></div>`);
-      $('#rf').addEventListener('input', (e) => { const s = e.target.value.trim().toLowerCase(); $('#rt').querySelectorAll('tbody tr').forEach((tr) => tr.classList.toggle('pg-hide', !!s && !tr.dataset.s.includes(s))); });
+      $('#rf').addEventListener('input', (e) => { const s = e.target.value.trim().toLowerCase(); UI.filterRows($('#rt'), (tr) => !s || tr.dataset.s.includes(s)); });
       $('#rt').closest('.card').addEventListener('click', (e) => {
         const b = e.target.closest('[data-room]'); if (!b) return;
         const r = rooms.find((x) => x.code === b.dataset.room) || { code: '', homes: [], active: true };
@@ -472,7 +472,7 @@
       <div class="tbl-wrap"><table class="tbl" id="lt"><thead><tr><th>ชื่อ</th><th>บทบาท</th><th>ผู้บริหาร (นิเทศ)</th></tr></thead><tbody>
       ${(staff || []).map((u) => `<tr data-s="${esc(((u.name || '') + ' ' + (u.email || '')).toLowerCase())}"><td>${esc(u.name || u.email)}<div class="muted small">${esc(u.email || '')}</div></td><td>${esc(u.role)}</td>
         <td><label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" data-u="${esc(u.id)}" ${u.leader ? 'checked' : ''}> ให้สิทธิ์</label></td></tr>`).join('')}</tbody></table></div></div></div>`);
-    $('#lf').addEventListener('input', (e) => { const s = e.target.value.trim().toLowerCase(); $('#lt').querySelectorAll('tbody tr').forEach((tr) => tr.classList.toggle('pg-hide', !!s && !tr.dataset.s.includes(s))); });
+    $('#lf').addEventListener('input', (e) => { const s = e.target.value.trim().toLowerCase(); UI.filterRows($('#lt'), (tr) => !s || tr.dataset.s.includes(s)); });
     $('#lt').addEventListener('change', async (e) => {
       const c = e.target.closest('[data-u]'); if (!c) return;
       c.disabled = true;

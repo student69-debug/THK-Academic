@@ -1,4 +1,4 @@
--- TK-Academic super admin (owner, 16 Dec 2026: "ตั้งเป็น เอกสิทธิ์ อาจละออ เป็น super admin" → "สิทธิ์เท่าผู้ดูแลทั่วไปทุกอย่าง
+-- TK-Academic super admin (owner, 16 Dec 2026: "ตั้ง (ครูคนหนึ่ง) เป็น super admin" → "สิทธิ์เท่าผู้ดูแลทั่วไปทุกอย่าง
 -- ไม่ต้องมีป้าย ให้ทำเป็นปกติ ไม่ให้ผู้ดูแลคนอื่นเอาสิทธิ์ของ Super admin ออก").
 -- profiles.app_access.acad_super = true: same rights as any TK-Academic admin (acad_admin stays true), no badge;
 -- nobody but a super admin can take its admin right away or change the super flag (also guarded on profiles itself,
@@ -61,6 +61,5 @@ grant execute on function public.acad_admin_list() to authenticated;
 revoke all on function public.acad_admin_set(uuid, boolean) from public, anon;
 grant execute on function public.acad_admin_set(uuid, boolean) to authenticated;
 
--- เอกสิทธิ์ อาจละออ (aesit31@thk.ac.th) = super admin
-update public.profiles set app_access = coalesce(app_access, '{}'::jsonb) || '{"acad_admin": true, "acad_super": true}'::jsonb
- where id = (select id from auth.users where lower(email) = 'aesit31@thk.ac.th');
+-- the super admin account was set once by SQL (16 Dec 2026, owner's request); who it is stays out of this public repo:
+-- private/acad_super_seed.sql (git-ignored)

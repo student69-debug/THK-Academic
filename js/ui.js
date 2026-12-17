@@ -238,7 +238,7 @@
     const el = document.createElement('div');
     el.className = 'toast ' + kind;
     el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
-    el.innerHTML = icon(kind === 'error' ? 'circle-alert' : kind === 'info' ? 'info' : 'circle-check') + '<span>' + esc(msg) + '</span><button type="button" class="toast-x" aria-label="ปิด">' + icon('x', 'i16') + '</button>';
+    el.innerHTML = icon(kind === 'error' ? 'circle-alert' : kind === 'warn' ? 'triangle-alert' : kind === 'info' ? 'info' : 'circle-check') + '<span>' + esc(msg) + '</span><button type="button" class="toast-x" aria-label="ปิด">' + icon('x', 'i16') + '</button>';
     box.appendChild(el);
     while (box.children.length > 3) box.firstChild.remove();
     refreshIcons();
@@ -419,7 +419,7 @@
   function pageTable(t) {
     const body = t.tBodies[0];
     if (!body) return;
-    const rows = [...body.rows];
+    const rows = [...body.rows].filter((r) => !r.classList.contains('f-hide'));   // rows a search box hid are not paged
     const old = t.__pager;
     if (rows.length <= 5) { if (old) old.remove(); t.__pager = null; rows.forEach((r) => r.classList.remove('pg-hide')); shown(t); return; }
     const size = pageSize(), pages = Math.ceil(rows.length / size);
@@ -464,6 +464,13 @@
     const th = t.tHead && t.tHead.rows[0] && t.tHead.rows[0].cells[t.tHead.rows[0].cells.length - 1];
     if (th) th.classList.add('pin-acts');
   }
+  // a search box over a paged table: hide the rows that do not match, then page only the rest from page 1
+  function filterRows(t, keep) {
+    if (!t || !t.tBodies[0]) return;
+    [...t.tBodies[0].rows].forEach((r) => { r.classList.toggle('f-hide', !keep(r)); r.classList.remove('pg-hide'); });
+    t.__page = 1;
+    if (!t.closest('.dialog, .rp, .rp-preview, #print-sheet, [data-no-page]') && !t.hasAttribute('data-no-page')) pageTable(t);
+  }
   function paginate(root = document) {
     root.querySelectorAll('table.tbl').forEach((t) => {
       if (!t.closest('.rp, .rp-preview, #print-sheet')) pinActions(t);
@@ -479,5 +486,5 @@
   if (typeof MutationObserver !== 'undefined') new MutationObserver(() => { if (pgQueued) return; pgQueued = true; setTimeout(() => { pgQueued = false; const c = document.getElementById('content'); if (c) paginate(c); }, 0); })
     .observe(document.getElementById('content') || document.body, { childList: true, subtree: true });
 
-  window.UI = { paginate, a11y, esc, fmtDate, isToday, localInput, icon, signed, fullName, klass, initials, STATUS, statusBadge, scoreLevel, meter, SCREEN, screenBadge, empty, studentField, studentCard, studentCards, telLinks, numAttrs, numValue, NUM, parseStudent, parseMyStudent, dialog, confirm: ask, confirmDialog, deleteDialog, toast, refreshIcons, hydratePhotos, picImg, shrinkImage, staffAvatar, staffInitial, squareImage, readSheet, readSheets, loadXlsx, download, parseCSV };
+  window.UI = { paginate, filterRows, a11y, esc, fmtDate, isToday, localInput, icon, signed, fullName, klass, initials, STATUS, statusBadge, scoreLevel, meter, SCREEN, screenBadge, empty, studentField, studentCard, studentCards, telLinks, numAttrs, numValue, NUM, parseStudent, parseMyStudent, dialog, confirm: ask, confirmDialog, deleteDialog, toast, refreshIcons, hydratePhotos, picImg, shrinkImage, staffAvatar, staffInitial, squareImage, readSheet, readSheets, loadXlsx, download, parseCSV };
 })();

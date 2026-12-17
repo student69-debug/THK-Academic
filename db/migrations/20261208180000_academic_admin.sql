@@ -24,9 +24,7 @@ drop policy "own or admin read sv roles" on public.sv_roles;
 create policy "own or admin read sv roles" on public.sv_roles for select to authenticated
   using (user_id = (select auth.uid()) or (select private.acad_admin()));
 
--- owner's request: bentiya@thk.ac.th = THK-Academic admin only
-update public.profiles p set app_access = coalesce(p.app_access, '{}'::jsonb) || '{"acad_admin": true}'::jsonb
-  from auth.users u where u.id = p.id and lower(u.email) = 'bentiya@thk.ac.th' and p.role = 'teacher';
+-- the first THK-Academic admin was ticked here once (owner's request); the account stays out of this public repo: private/academic_admin_seed.sql
 
 select (select count(*) from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname in ('public','private')
           and p.prokind = 'f' and p.prosrc like '%private.acad_admin()%') uses_acad_admin,
