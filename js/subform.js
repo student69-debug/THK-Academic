@@ -95,7 +95,7 @@
         <div id="ssf-pad">${SignPad.field(myRole === 'row' ? 'ครูผู้รับแลก' : ROLE_TH[myRole])}</div>
         <div class="actions"><button class="btn primary" id="ssf-sign">${icon('pen-line')}ลงลายมือชื่อ</button></div></div></div>` : '';
     App.setPage('แบบจัดสอนแทน / แลกคาบ', `<div class="page-head acts-only"><div class="actions">
-        ${c.arrange ? `<a class="btn ghost" href="#/sub/leave/${esc(l.id)}">${icon('arrow-left')}จัดคาบ</a>` : `<a class="btn ghost" href="#/sub">${icon('arrow-left')}สอนแทนของฉัน</a>`}
+        ${c.arrange ? `<a class="btn ghost" href="#/sub/leave/${esc(l.id)}">${icon('arrow-left')}จัดคาบ</a>` : `<a class="btn ghost" href="#/sub">${icon('arrow-left')}จัดสอนแทน</a>`}
         <button class="btn secondary" id="ssf-print">${icon('printer')}พิมพ์ / PDF</button></div></div>
       <div class="card" style="margin-bottom:12px"><div class="card-body"><b>${esc(l.name || '')}</b> · ${esc(UI.fmtDate(l.from_date))}${l.to_date !== l.from_date ? ' – ' + esc(UI.fmtDate(l.to_date)) : ''} ${SUB.flowBadge(l.flow)}${status}</div></div>
       ${review}${signBox}<div class="card"><div class="card-body"><div class="sv-preview"><div class="svq ssf">${html}</div></div></div></div>`);

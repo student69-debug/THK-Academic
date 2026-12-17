@@ -131,10 +131,10 @@
   await go('#/lp?tab=overview', 'lp overview'); d.querySelector('[data-view]').click(); await wait(400); measure('lp view dialog'); d.querySelector('[data-close]').click(); await wait(100);
   await go('#/sub?tab=day', 'sub day'); d.querySelector('[data-pick]').click(); await wait(500); measure('pick dialog'); d.querySelector('[data-close]').click(); await wait(100);
   await go('#/sub/leave/l2', '#/sub/form/l2', 'arrange'); d.querySelector('[data-choose]').click(); await wait(500); measure('choose dialog sub'); d.querySelector('[data-tab="swap"]').click(); await wait(200); measure('choose dialog swap'); d.querySelector('[data-close]').click(); await wait(100); await go('#/sub?tab=day', 'sub day');
-  d.querySelector('#ss-leave').click(); await wait(400); measure('leave dialog');
+  await go('#/sub', 'sub first tab'); d.querySelector('#ss-my-leave').click(); await wait(400); measure('leave dialog');   // the button lives only in the first tab (17 Dec 2026)
   { const ds = d.querySelector('#ss-dept'), all = d.querySelectorAll('#ss-teacher option').length; ds.value = 'คณิตศาสตร์'; ds.dispatchEvent(new Event('change')); out.deptFilter = [all, d.querySelectorAll('#ss-teacher option').length]; }
   if (stop === 'leave') return; d.querySelector('[data-close]').click(); await wait(100);
-  d.querySelector('#ss-print').click(); await wait(300); measure('day print preview'); d.querySelector('[data-close]').click(); await wait(100);
+  await go('#/sub?tab=day', 'sub day'); d.querySelector('#ss-print').click(); await wait(300); measure('day print preview'); d.querySelector('[data-close]').click(); await wait(100);
   await go('#/sv/new', 'form with picks');
   ['l2', 'lx', 'd2', 'a3', 'ax'].forEach((o) => d.querySelector(`[data-o="${o}"]`).click()); await wait(200); measure('form with extra inputs');
   await go('#/sv/c1', 'detail'); d.querySelector('[data-a=report]').click(); await wait(800); measure('report dialog');
