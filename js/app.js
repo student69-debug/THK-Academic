@@ -121,12 +121,12 @@
   let route = '';
   const waiting = () => Store.recent.filter((c) => c.status === 'open' && (c.homes || []).some((h) => Store.myHomes.includes(h)));
   function nav() {
-    const is = (p) => route === p || route.startsWith(p + '?');
+    const is = (p) => route === p || route.startsWith(p + '?') || (p === 'sub' && route.startsWith('sub/'));
     const a = (href, ic, label) => `<a href="#/${href}" class="${is(href) ? 'active' : ''}">${icon(ic)}<span>${esc(label)}</span></a>`;
     $('#nav').innerHTML = a('', 'layout-dashboard', 'หน้าแรก') + a('news', 'megaphone', 'ข่าวสารและประกาศ') + a('cal', 'calendar', 'ปฏิทิน')
       + `<div class="nav-label">นิเทศภายในสถานศึกษา</div>${Store.canWrite() ? a('sv/new', 'clipboard-check', 'นิเทศบรรยากาศห้องเรียน') : ''}${a('sv/results', 'chart-column', 'ผลการนิเทศ')}`
       + `<div class="nav-label">งานวิชาการ</div>${a('lp', 'file-text', 'แผนการสอน')}${a('ol', 'message-circle', 'TK Online Classroom')}${a('mx', 'graduation-cap', 'ศูนย์สอบจำลอง')}`
-      + `<div class="nav-label">ตารางสอน</div>${a('tt', 'calendar-days', 'ตารางสอน')}${a('sub', 'user-round-check', 'จัดสอนแทน')}${a('sub/mine', 'calendar-check', 'สอนแทนของฉัน')}`
+      + `<div class="nav-label">ตารางสอน</div>${a('tt', 'calendar-days', 'ตารางสอน')}${a('sub', 'user-round-check', 'จัดสอนแทน')}`   // owner, 17 Dec 2026: no separate สอนแทนของฉัน item (#/sub opens that tab)
       + (Store.isAdmin() ? `<div class="nav-label">ระบบ</div>${a('sv/settings', 'settings', 'ตั้งค่านิเทศ')}${a('admins', 'shield-check', 'ผู้ดูแลเว็บ')}` : '');
     // phone / tablet bottom bar (Student Life's tab bar): home · supervision · round menu button · bell · my substitute periods
     const sv = Store.canWrite() ? 'sv/new' : 'sv/results';
@@ -135,7 +135,7 @@
       + t(sv, 'clipboard-check', 'นิเทศ', route.startsWith('sv'))
       + `<button type="button" class="tb-main" data-action="toggle-nav" aria-label="เมนูทั้งหมด">${icon('layout-grid')}<span>เมนู</span></button>`
       + `<button type="button" class="tb-bell" data-action="bell" aria-label="การแจ้งเตือน">${icon('bell')}<span class="bell-n"></span><span>แจ้งเตือน</span></button>`
-      + t('sub/mine', 'calendar-check', 'สอนแทน', route.startsWith('sub'));
+      + t('sub', 'calendar-check', 'สอนแทน', route.startsWith('sub'));
   }
   // bell marks per device (Student Life's bell-seen): a line counts again only when it grows; "ล้าง" hides notices up to now
   const bellKey = () => 'acad-bell:' + (Store.profile && Store.profile.id);
@@ -176,7 +176,7 @@
     const waitN = Object.keys(lines).length;
     document.querySelectorAll('.bell-btn .bell-n, #tabbar .bell-n').forEach((n) => { n.textContent = total ? String(total) : ''; });
     if (window.Push) Push.badge(total);
-    const subLines = (mySubs ? `<a class="bell-item" href="#/sub/mine">${icon('calendar-check', 'i16')}<span>วันนี้คุณมีคาบสอนแทน ${mySubs} คาบ</span></a>` : '')
+    const subLines = (mySubs ? `<a class="bell-item" href="#/sub">${icon('calendar-check', 'i16')}<span>วันนี้คุณมีคาบสอนแทน ${mySubs} คาบ</span></a>` : '')
       + (lpWait ? `<a class="bell-item" href="#/lp?tab=check">${icon('file-text', 'i16')}<span>แผนการสอนรอคุณตรวจ ${lpWait} ฉบับ</span></a>` : '')
       + (lpBack ? `<a class="bell-item" href="#/lp">${icon('undo-2', 'i16')}<span>แผนการสอนของคุณถูกส่งกลับให้แก้</span></a>` : '')
       + (Store.signTodo.length ? `<a class="bell-item" href="#/sub/form/${esc(Store.signTodo[0].leave_id)}">${icon('pen-line', 'i16')}<span>รอคุณลงลายมือชื่อแบบจัดสอนแทน / แลกคาบ ${Store.signTodo.length} รายการ</span></a>` : '')
@@ -289,7 +289,7 @@
     g.hidden = false; document.querySelector('.shell').hidden = true;
     const field = (ic, inner, eye) => `<div class="input-ic">${icon(ic, 'i16')}${inner}${eye ? `<button type="button" class="eye" data-eye aria-label="แสดงรหัสผ่าน">${icon('eye', 'i16')}</button>` : ''}</div>`;
     g.innerHTML = `${themeBtn()}<div class="card" style="max-width:460px;width:100%;margin:auto;padding:28px">
-      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261217e" alt="โลโก้ TK Academic" width="220"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">งานวิชาการ · ใช้บัญชีเดียวกับ Student Life</div></div>
+      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261217f" alt="โลโก้ TK Academic" width="220"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">งานวิชาการ · ใช้บัญชีเดียวกับ Student Life</div></div>
       <div class="seg si-tabs" role="tablist" style="display:flex;margin:16px 0 0"><button type="button" class="${stu ? '' : 'on'}" data-si="staff" role="tab" aria-selected="${!stu}">${icon('user-round', 'i16')}ครู / บุคลากร</button><button type="button" class="${stu ? 'on' : ''}" data-si="stu" role="tab" aria-selected="${stu}">${icon('graduation-cap', 'i16')}นักเรียน</button></div>
       ${msg ? `<div class="notice warn" style="margin-top:12px">${esc(msg)}</div>` : ''}
       <form class="login auth-form" id="si-s" novalidate style="margin:16px auto 0"${stu ? '' : ' hidden'}>
@@ -355,7 +355,7 @@
     const g = $('#gate');
     g.hidden = false; document.querySelector('.shell').hidden = true;
     g.innerHTML = `${themeBtn()}<div class="card" style="max-width:520px;width:100%;margin:auto;padding:24px">
-      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261217e" alt="โลโก้ TK Academic" width="180"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">ข่าวสาร ศูนย์สอบจำลอง และกลุ่ม LINE ห้องเรียนของฉัน</div></div>
+      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261217f" alt="โลโก้ TK Academic" width="180"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">ข่าวสาร ศูนย์สอบจำลอง และกลุ่ม LINE ห้องเรียนของฉัน</div></div>
       <div style="margin-top:16px">${window.Push ? Push.slot('แจ้งเมื่อมีข่าวสารและประกาศใหม่สำหรับระดับชั้นของคุณ') : ''}</div>
       <div id="acs-me" style="margin-top:16px">กำลังโหลด…</div>
       <div class="stu-acts"><button type="button" class="btn secondary" id="si-back">${icon('arrow-left', 'i16')}กลับ</button>
