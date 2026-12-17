@@ -115,8 +115,8 @@
     // owner (17 Dec 2026): the whole day of ONE teacher, not everyone's
     const byT = new Map(); for (const r of dels) { const k = r.orig_user || r.orig_name || ''; if (!byT.has(k)) byT.set(k, { name: r.orig_name || '', ids: [] }); byT.get(k).ids.push(r.id); }
     const tGroups = [...byT.values()];
-    const tbl = rows.length ? `<div class="tbl-wrap"><table class="tbl" id="ss-day"><thead><tr><th>คาบ</th><th>ห้อง / วิชา</th><th>ครูที่ลา</th><th>ครูสอนแทน</th><th>สถานะ</th>${ar || rows.some(own) ? '<th></th>' : ''}</tr></thead><tbody>
-      ${rows.map((r) => `<tr><td>${esc(periodText(r.period))}</td><td><b>${esc(cls(r))}</b><div class="small">${esc(r.subject || '')}${r.place ? ` · ${esc(r.place)}` : ''}</div></td>
+    const tbl = rows.length ? `<div class="tbl-wrap"><table class="tbl" id="ss-day"><thead><tr>${dels.length ? `<th style="width:44px"><input type="checkbox" id="ss-del-all" aria-label="เลือกทุกคาบที่ลบได้"></th>` : ''}<th>คาบ</th><th>ห้อง / วิชา</th><th>ครูที่ลา</th><th>ครูสอนแทน</th><th>สถานะ</th>${ar || rows.some(own) ? '<th></th>' : ''}</tr></thead><tbody>
+      ${rows.map((r) => `<tr>${dels.length ? `<td>${canDel(r) ? `<input type="checkbox" data-pick-del="${esc(r.id)}" aria-label="เลือก ${esc(periodText(r.period))} ${esc(cls(r))}">` : ''}</td>` : ''}<td>${esc(periodText(r.period))}</td><td><b>${esc(cls(r))}</b><div class="small">${esc(r.subject || '')}${r.place ? ` · ${esc(r.place)}` : ''}</div></td>
         <td>${esc(r.orig_name || '')}</td><td>${r.form ? choiceText(r) : r.sub_name ? `<b>${esc(r.sub_name)}</b>` : r.note ? `<span class="muted small">${esc(r.note)}</span>` : '-'}</td><td>${badge(r.status)}</td>${ar || rows.some(own) ? `<td><div class="row-acts">${acts(r)}${delBtn(r)}</div></td>` : ''}</tr>`).join('')}</tbody></table></div>`
       : UI.empty('ไม่มีคาบที่ต้องสอนแทนในวันนี้', 'calendar-check');
     const dayActs = (oldWaiting ? 1 : 0) + (rows.filter((r) => r.status === 'assigned' && !r.form).length >= 2 ? 1 : 0);
@@ -128,7 +128,8 @@
         <div class="toolbar"><div class="field"><label>วันที่</label><input class="input" type="date" id="ss-d" value="${esc(d)}"></div>
           <div class="field"><label>&nbsp;</label><button class="btn secondary" id="ss-print">${icon('printer', 'i16')}พิมพ์ตารางสอนแทน</button></div>
           ${dels.length ? `<div class="field"><label>&nbsp;</label><button class="btn amber" id="ss-del-day" style="white-space:normal;height:auto;min-height:44px;text-align:left;max-width:100%">${icon('trash-2', 'i16')}${tGroups.length === 1 ? `ลบทั้งวันของ ${esc(tGroups[0].name)} (${dels.length})` : 'ลบทั้งวัน (เลือกครู)'}</button></div>` : ''}</div>
-        <div class="muted small" style="margin:4px 0 8px">${fmtDate(d)}</div>${tbl}</div></div>`);
+        <div class="muted small" style="margin:4px 0 8px">${fmtDate(d)}</div>
+        <div class="bulk-bar" id="ss-del-bar" hidden><span id="ss-del-n"></span><button type="button" class="btn accent" id="ss-del-sel">${icon('trash-2', 'i16')}ลบที่เลือก</button><button type="button" class="btn ghost" id="ss-del-clr">ล้างที่เลือก</button></div>${tbl}</div></div>`);
     $('#ss-d').addEventListener('change', (e) => e.target.value && App.go('#/sub?tab=day&d=' + e.target.value));
     $('#ss-print').addEventListener('click', () => printSheet(daySheet(d, rows)));
     const delItems = async (ids, text, btn) => {
@@ -144,6 +145,18 @@
       const r = rows.find((x) => x.id === b.dataset.del);
       delItems([r.id], `ลบ ${periodText(r.period)} ${cls(r)} ของ ${r.orig_name || ''}?`, b);
     });
+    // owner (17 Dec 2026): tick several periods, delete in one go (ticks include rows on other pager pages)
+    const picks = () => [...document.querySelectorAll('#ss-day [data-pick-del]:checked')].map((c) => c.dataset.pickDel);
+    const syncBar = () => { const n = picks().length, bar = $('#ss-del-bar'); if (!bar) return; bar.hidden = !n; $('#ss-del-n').textContent = `เลือก ${n} คาบ`;
+      const all = $('#ss-del-all'); if (all) { all.checked = n === dels.length; all.indeterminate = n > 0 && n < dels.length; } };
+    if (tday) tday.addEventListener('change', (e) => {
+      if (e.target.id === 'ss-del-all') tday.querySelectorAll('[data-pick-del]').forEach((c) => { c.checked = e.target.checked; });
+      if (e.target.id === 'ss-del-all' || e.target.dataset.pickDel) syncBar();
+    });
+    const dsel = $('#ss-del-sel');
+    if (dsel) dsel.addEventListener('click', () => { const ids = picks(); if (ids.length) delItems(ids, `ลบ ${ids.length} คาบที่เลือก วันที่ ${fmtDate(d)}?`, dsel); });
+    const dclr = $('#ss-del-clr');
+    if (dclr) dclr.addEventListener('click', () => { tday.querySelectorAll('[data-pick-del]').forEach((c) => { c.checked = false; }); syncBar(); });
     const dd = $('#ss-del-day');
     if (dd) dd.addEventListener('click', () => {
       if (tGroups.length === 1) return delItems(tGroups[0].ids, `ลบทุกคาบของ ${tGroups[0].name} วันที่ ${fmtDate(d)} (${dels.length} คาบ)?`, dd);

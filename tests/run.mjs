@@ -502,6 +502,7 @@ await (async () => {   // ศูนย์สอบจำลอง (async: shortc
 { // จัดสอนแทน: delete periods (17 Dec 2026)
   const su = fs.readFileSync(new URL('../js/substitute.js', import.meta.url), 'utf8');
   assert.ok(/ss_item_delete/.test(su) && /data-del/.test(su) && /ss-del-day/.test(su), 'one period and the whole day can be deleted');
+  assert.ok(/data-pick-del/.test(su) && /ss-del-all/.test(su) && /ss-del-sel/.test(su), 'tick several periods, delete at once');
   assert.ok(/tGroups\[\+v\.t\]/.test(su) && /ลบทั้งวัน \(เลือกครู\)/.test(su), 'whole day of one chosen teacher');
   assert.ok(/const canDel = \(r\) => ar \|\| own\(r\);/.test(su) && /ต้องลงนามใหม่/.test(su), 'also after confirming: the signatures go and the head / deputy sign again');
 } n++; console.log('ok', 'จัดสอนแทน: delete one period / the whole day');
