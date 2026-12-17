@@ -499,4 +499,9 @@ await (async () => {   // ศูนย์สอบจำลอง (async: shortc
   assert.ok(/esc\(l\.returned_note\)/.test(sf) && /esc\(l\.returned_note\)/.test(su) && /esc\(l\.returned_by/.test(sf), 'the reason is escaped');
   assert.ok(/ss-edit-leave/.test(su) && /ss-cancel-leave/.test(su) && /r\.orig_user === Store\.profile\.id/.test(su), 'the teacher edits / cancels / manages own rows');
 } n++; console.log('ok', 'จัดสอนแทน: confirm + sign, ไม่อนุมัติ, teacher manages own leave');
+{ // จัดสอนแทน: delete periods (17 Dec 2026)
+  const su = fs.readFileSync(new URL('../js/substitute.js', import.meta.url), 'utf8');
+  assert.ok(/ss_item_delete/.test(su) && /data-del/.test(su) && /ss-del-day/.test(su), 'one period and the whole day can be deleted');
+  assert.ok(/\(!r\.form \|\| r\.flow === 'draft'\)/.test(su), 'only before confirming');
+} n++; console.log('ok', 'จัดสอนแทน: delete one period / the whole day');
 console.log(`${n} pass`);

@@ -127,7 +127,7 @@
   // certificate: drawn in a new window from the data on screen and printed there (the host page is never printed)
   // TK-Academic's own address, from this file's URL (TK Life loads it from there): the icon opens the student page at #/mx
   const BASE = (() => { try { return new URL('../', document.currentScript.src).href; } catch (e) { return 'https://student69-debug.github.io/THK-Academic/'; } })();
-  const LOGO = (() => { try { return new URL('../img/school.png?v=20261217h', document.currentScript.src).href; } catch (e) { return ''; } })();
+  const LOGO = (() => { try { return new URL('../img/school.png?v=20261217i', document.currentScript.src).href; } catch (e) { return ''; } })();
   function certificate(data, regId) {
     let k, x;
     (data.kids || []).forEach((kk) => (kk.mine || []).forEach((m) => { if (m.id === regId) { k = kk; x = m; } }));

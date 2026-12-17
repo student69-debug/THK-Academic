@@ -108,9 +108,13 @@
     const acts = (r) => own(r) && !ar ? `<a class="btn blue sm" href="#/sub/leave/${esc(r.leave_id)}">${icon('pencil', 'i16')}จัดการ / แก้ไข</a>` : !ar ? '' : r.form ? `<a class="btn blue sm" href="#/sub/leave/${esc(r.leave_id)}">${icon('list-checks', 'i16')}จัดที่หน้าการลา</a>` : `<div class="row-acts">
       <button class="btn ${r.status === 'assigned' ? 'secondary' : 'blue'} sm" data-pick="${esc(r.id)}">${icon('user-round-check', 'i16')}${r.status === 'assigned' ? 'เปลี่ยนครูแทน' : 'จัดครูแทน'}</button>
       ${r.status === 'waiting' ? `<button class="btn ghost sm" data-none="${esc(r.id)}">ไม่จัดครูแทน</button>` : `<button class="btn ghost sm" data-reset="${esc(r.id)}">กลับเป็นรอจัด</button>`}</div>`;
+    // owner (17 Dec 2026): delete one period or the whole day; the leave's teacher or arrangers, a form leave only before it is confirmed
+    const canDel = (r) => (ar || own(r)) && (!r.form || r.flow === 'draft');
+    const delBtn = (r) => canDel(r) ? `<button type="button" class="btn ghost sm" data-del="${esc(r.id)}" title="ลบคาบนี้" aria-label="ลบคาบ ${esc(periodText(r.period))} ${esc(cls(r))}">${icon('trash-2', 'i16')}</button>` : '';
+    const dels = rows.filter(canDel);
     const tbl = rows.length ? `<div class="tbl-wrap"><table class="tbl" id="ss-day"><thead><tr><th>คาบ</th><th>ห้อง / วิชา</th><th>ครูที่ลา</th><th>ครูสอนแทน</th><th>สถานะ</th>${ar || rows.some(own) ? '<th></th>' : ''}</tr></thead><tbody>
       ${rows.map((r) => `<tr><td>${esc(periodText(r.period))}</td><td><b>${esc(cls(r))}</b><div class="small">${esc(r.subject || '')}${r.place ? ` · ${esc(r.place)}` : ''}</div></td>
-        <td>${esc(r.orig_name || '')}</td><td>${r.form ? choiceText(r) : r.sub_name ? `<b>${esc(r.sub_name)}</b>` : r.note ? `<span class="muted small">${esc(r.note)}</span>` : '-'}</td><td>${badge(r.status)}</td>${ar || rows.some(own) ? `<td>${acts(r)}</td>` : ''}</tr>`).join('')}</tbody></table></div>`
+        <td>${esc(r.orig_name || '')}</td><td>${r.form ? choiceText(r) : r.sub_name ? `<b>${esc(r.sub_name)}</b>` : r.note ? `<span class="muted small">${esc(r.note)}</span>` : '-'}</td><td>${badge(r.status)}</td>${ar || rows.some(own) ? `<td><div class="row-acts">${acts(r)}${delBtn(r)}</div></td>` : ''}</tr>`).join('')}</tbody></table></div>`
       : UI.empty('ไม่มีคาบที่ต้องสอนแทนในวันนี้', 'calendar-check');
     const dayActs = (oldWaiting ? 1 : 0) + (rows.filter((r) => r.status === 'assigned' && !r.form).length >= 2 ? 1 : 0);
     out('day', `${ar && dayActs ? `<div class="page-head acts-only"><div class="actions">
@@ -119,10 +123,25 @@
       <div class="cards-row">${card('รอจัด', n('waiting'), 'amber', 'hourglass')}${card('จัดแล้ว', n('assigned'), 'green', 'circle-check')}${card('ไม่จัดครูแทน', n('none'), '', 'circle-slash')}${card('ครูลา / ไปราชการ', away, 'red', 'user-round-x')}</div>
       <div class="card" style="margin-top:12px"><div class="card-body">
         <div class="toolbar"><div class="field"><label>วันที่</label><input class="input" type="date" id="ss-d" value="${esc(d)}"></div>
-          <div class="field"><label>&nbsp;</label><button class="btn secondary" id="ss-print">${icon('printer', 'i16')}พิมพ์ตารางสอนแทน</button></div></div>
+          <div class="field"><label>&nbsp;</label><button class="btn secondary" id="ss-print">${icon('printer', 'i16')}พิมพ์ตารางสอนแทน</button></div>
+          ${dels.length ? `<div class="field"><label>&nbsp;</label><button class="btn amber" id="ss-del-day">${icon('trash-2', 'i16')}ลบทุกคาบของวันนี้ (${dels.length})</button></div>` : ''}</div>
         <div class="muted small" style="margin:4px 0 8px">${fmtDate(d)}</div>${tbl}</div></div>`);
     $('#ss-d').addEventListener('change', (e) => e.target.value && App.go('#/sub?tab=day&d=' + e.target.value));
     $('#ss-print').addEventListener('click', () => printSheet(daySheet(d, rows)));
+    const delItems = async (ids, text, btn) => {
+      if (!(await UI.confirm(text + ' คาบที่ลบจะหายจากการลาและแบบฟอร์ม ครูแทนที่เคยได้รับแจ้งจะได้รับแจ้งว่ายกเลิก', { title: 'ลบคาบสอนแทน', ok: 'ลบ', tone: 'danger' }))) return;
+      if (btn) btn.disabled = true;
+      try { const r = await Store.rpc('ss_item_delete', { p_ids: ids }); UI.toast(`ลบแล้ว ${r.deleted} คาบ`, 'success'); App.render(); }
+      catch (err) { UI.toast(err.message, 'error'); if (btn) btn.disabled = false; }
+    };
+    const tday = $('#ss-day');
+    if (tday) tday.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-del]'); if (!b) return;
+      const r = rows.find((x) => x.id === b.dataset.del);
+      delItems([r.id], `ลบ ${periodText(r.period)} ${cls(r)} ของ ${r.orig_name || ''}?`, b);
+    });
+    const dd = $('#ss-del-day');
+    if (dd) dd.addEventListener('click', () => delItems(dels.map((r) => r.id), `ลบทุกคาบของ${fmtDate(d)} (${dels.length} คาบ)?`, dd));
     if (!ar) return;
     const auto = $('#ss-auto');
     if (auto) auto.addEventListener('click', async () => {
@@ -459,7 +478,7 @@
   }
 
   /* ---------- printed documents (drawn from the rows each time) ---------- */
-  const head = (title) => `<div class="hd"><img src="img/school.png?v=20261217h" alt=""><div><h2>${esc(title)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
+  const head = (title) => `<div class="hd"><img src="img/school.png?v=20261217i" alt=""><div><h2>${esc(title)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
   const signs = (a, b) => `<div class="signs"><div><div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div><div>${esc(a)}</div></div>
     <div><div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div><div>${esc(b)}</div></div></div>`;
   const range = (f, t) => (f === t ? fmtDate(f) : `${fmtDate(f)} ถึง ${fmtDate(t)}`);
