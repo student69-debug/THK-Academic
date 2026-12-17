@@ -163,3 +163,5 @@ Not built (offered later): online exam, automatic reminder to confirm, freeing u
 ห้ามนำ .ai/ เข้า Git ห้าม commit, push, deploy หรือแก้ฐานข้อมูลในงานทีม
 
 Use existing safe local tests documented by this project. Report missing tests explicitly.
+
+- **Back to TK Life (owner, 17 Dec 2026: "ทำให้ THK-Academic ด้วยเลย"; ?v=20261217l, commit d96551c):** bottom-bar หน้าแรก (phones / tablets) = `../TK-Life/` always; sidebar first link `a.nav-hub` "กลับไปหน้าเลือกฝ่าย" → `../TK-Life/`. TK-Academic home stays in the sidebar (หน้าแรก). Same as Student Life. Crawl 375 / 768 / 1280 clean, tests 39.
