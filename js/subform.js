@@ -20,6 +20,11 @@
   /* ---------- the printed sheet (drawn from the data each time) ---------- */
   function sheet(f, urls) {
     const l = f.leave, days = weekdays(l.from_date, l.to_date), ways = l.ways || [];
+    // owner (18 Dec 2026): the sheet follows what the teacher chose · old leaves without a choice print the full list as on the paper
+    const chosen = ways.some((k) => ['sub', 'swap', 'worksheet'].includes(k));
+    const act = ways.includes('swap') && !ways.includes('sub') ? 'การแลกคาบ' : ways.includes('sub') && !ways.includes('swap') ? 'การจัดสอนแทน' : 'การจัดสอนแทน/แลกคาบ';
+    const WAYLINES = [['sub', 'กลุ่มสาระการเรียนที่มีบุคลากรครูผู้สอนไปราชการให้จัดสอนแทน'], ['swap', 'ให้บุคลากรครูผู้สอนที่ลากิจหรือไปราชการแลกคาบ'],
+      ['worksheet', 'มี ใบงาน / ใบกิจกรรม พร้อมใบความรู้ หรือสรุปเนื้อหา</div><div>โดยมอบหมายให้ครูต่างกลุ่มสาระการเรียนรู้เข้าปฏิบัติหน้าที่แทน']];
     const ay = (() => { const x = dp(l.from_date); return x.y - (x.mi < 4 ? 1 : 0); })();   // ปีการศึกษา starts in May
     const img = (p) => (p && urls.get(p) ? `<img class="ssf-sig" src="${esc(urls.get(p))}" alt="ลายมือชื่อ">` : '');
     const sg = (role) => (f.signs || []).find((s) => s.role === role) || {};
@@ -27,7 +32,7 @@
     const rows = (d) => f.items.filter((x) => x.day === d);
     const table = (d, k) => {
       const rs = rows(d), pad = Math.max(0, (layoutOf(k) === 1 ? 5 : 4) - rs.length);
-      return `<p class="ssf-day">${tick(rs.length > 0)} การจัดสอนแทน/แลกคาบ ${d ? esc(dayText(d)) : 'วัน........... ที่ ........ เดือน ..................... พ.ศ. ........'} โดยมีผู้ปฏิบัติหน้าที่แทนเรียบร้อยแล้ว พร้อมลงลายมือชื่อรับทราบและรับปฏิบัติ ดังนี้</p>
+      return `<p class="ssf-day">${tick(rs.length > 0)} ${act} ${d ? esc(dayText(d)) : 'วัน........... ที่ ........ เดือน ..................... พ.ศ. ........'} โดยมีผู้ปฏิบัติหน้าที่แทนเรียบร้อยแล้ว พร้อมลงลายมือชื่อรับทราบและรับปฏิบัติ ดังนี้</p>
         <table class="ssf-t"><thead><tr><th>คาบที่</th><th>เวลา</th><th>ห้องเรียน</th><th>วิชา</th><th>ระดับชั้น / ห้องเรียน</th><th>ผู้ปฏิบัติหน้าที่แทน (ตัวบรรจง)</th><th>วันที่แลกคาบ</th><th>คาบที่</th><th>ลงชื่อ (ครูผู้รับแลก)</th></tr></thead><tbody>
         ${rs.map((x) => `<tr class="ssf-row"><td>${esc(x.period)}</td><td>${esc(x.starts || '')}${x.ends ? '–' + esc(x.ends) : ''}</td><td>${esc(x.place || '')}</td><td>${esc(x.subject || '')}</td><td>ม.${esc(x.grade)}/${esc(x.room)}</td>
           <td>${x.status === 'assigned' ? esc(x.sub_name || '') : x.status === 'none' ? 'ไม่จัด' + (x.note ? ` (${esc(x.note)})` : '') : ''}</td>
@@ -41,9 +46,8 @@
       <p class="ssf-in">ข้าพเจ้า ${esc(l.name || '')} ตำแหน่ง ${esc(l.position || '..........')} วิทยฐานะ ${esc(l.rank || '..........')}
         กลุ่มสาระการเรียนรู้ ${esc(l.dept || '..........')} ${tick(l.subject_kind === 'duty' || l.subject_kind === 'study')} ได้รับมอบหมายให้ไปราชการหรือศึกษาดูงาน ตามคำสั่งที่อ้างถึง ${tick(l.subject_kind === 'personal')} ลากิจ
         ตั้งแต่${esc(dayText(l.from_date))} ถึง${esc(dayText(l.to_date))} จำนวน ${days.length} วัน</p>
-      <p class="ssf-in">ในการนี้ ข้าพเจ้า มีความประสงค์ (เลือกได้หลายแนวทาง) ขออนุญาตดำเนินการ ดังนี้</p>
-      <div class="ssf-ways"><div>${tick(ways.includes('sub'))} กลุ่มสาระการเรียนที่มีบุคลากรครูผู้สอนไปราชการให้จัดสอนแทน</div><div>${tick(ways.includes('swap'))} ให้บุคลากรครูผู้สอนที่ลากิจหรือไปราชการแลกคาบ</div>
-        <div>${tick(ways.includes('worksheet'))} มี ใบงาน / ใบกิจกรรม พร้อมใบความรู้ หรือสรุปเนื้อหา</div><div>โดยมอบหมายให้ครูต่างกลุ่มสาระการเรียนรู้เข้าปฏิบัติหน้าที่แทน</div></div>`;
+      <p class="ssf-in">ในการนี้ ข้าพเจ้า มีความประสงค์${chosen ? '' : ' (เลือกได้หลายแนวทาง)'} ขออนุญาตดำเนินการ ดังนี้</p>
+      <div class="ssf-ways">${WAYLINES.filter(([k]) => !chosen || ways.includes(k)).map(([k, t]) => `<div>${tick(ways.includes(k))} ${t}</div>`).join('')}</div>`;
     const foot = `<p class="ssf-in">จึงเรียนมาเพื่อโปรดทราบและพิจารณา</p>
       <div class="ssf-req"><div>(ลงชื่อ) ${img(req.sign_path) || '........................................'} ผู้ขออนุญาต</div><div>( ${esc(l.name || '')} )</div></div>
       <div class="ssf-opin"><div><b>ความเห็นของหัวหน้ากลุ่มสาระการเรียนรู้/หัวหน้างาน</b><div>${tick(head.decision === 'allow')} เห็นควรอนุญาต ${tick(head.decision === 'other')} ${head.decision === 'other' ? esc(head.note || '') : '........................'}</div>

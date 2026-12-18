@@ -27,7 +27,7 @@
   const long = 'ครูตัวอย่างที่มีชื่อยาวมากเป็นพิเศษ นามสกุลยาวมาก';
   const ssForm = { max_run: 3, heads: ['หัวหน้ากลุ่มตัวอย่าง'], deputy: { name: 'นายยุทธนา กองโค', set: true },
     leave: { id: 'l2', user_id: 'u2', name: long, dept: 'คณิตศาสตร์', kind: 'personal', subject_kind: 'personal', form: true, flow: 'published', from_date: today, to_date: today, days: 1,
-      position: 'ครู', rank: 'ชำนาญการพิเศษ', order_no: '123/2569', order_date: today, ways: ['sub', 'swap', 'worksheet'] },
+      position: 'ครู', rank: 'ชำนาญการพิเศษ', order_no: '123/2569', order_date: today, ways: ['swap', 'worksheet'] },
     items: [1, 2, 3, 4, 5, 6, 7].map((p) => ({ id: 'f' + p, day: today, period: p, grade: 1, room: p, subject: 'คณิตศาสตร์พื้นฐาน <b>x</b>', starts: '08:30', ends: '09:20',
       status: p === 7 ? 'none' : 'assigned', kind: p === 7 ? 'none' : p === 3 ? 'swap' : 'sub', note: p === 7 ? 'ใบงาน' : null, locked: p < 3, sub_user: 'u' + p, sub_name: p === 2 ? long : 'ครูแทน ' + p,
       swap_day: p === 3 ? today : null, swap_period: p === 3 ? 6 : null, swap_subject: p === 3 ? 'ฟิสิกส์' : null, run: p === 4 ? 4 : 2, signed_at: p === 1 ? today : null, sign_path: null })),

@@ -513,5 +513,7 @@ await (async () => {   // ศูนย์สอบจำลอง (async: shortc
   const m2 = fs.readFileSync(new URL('../db/migrations/20261218020000_ss_swap_two_weeks.sql', import.meta.url), 'utf8');
   assert.ok(/7 \* g\.g/.test(m2) && /x in \('sub', 'swap'\)/.test(m2), 'swap over two weeks; only sub / swap are one-of');
   assert.ok(/เลือกความประสงค์ได้ 1 แนวทาง/.test(m) && /สอนแทนได้เฉพาะครูกลุ่มสาระเดียวกับครูผู้ลา/.test(m) && /ss_fit_err\(it\.id, 'swap'/.test(m), 'the database checks it too');
+  const sf = fs.readFileSync(new URL('../js/subform.js', import.meta.url), 'utf8');
+  assert.ok(/WAYLINES\.filter\(\(\[k\]\) => !chosen \|\| ways\.includes\(k\)\)/.test(sf) && /\$\{act\} \$\{d \?/.test(sf), 'the printed sheet shows only the chosen ways');
 } n++; console.log('ok', 'จัดสอนแทน: one way per leave');
 console.log(`${n} pass`);
