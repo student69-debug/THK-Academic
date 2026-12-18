@@ -33,7 +33,7 @@
     const table = (d, k) => {
       const rs = rows(d), pad = Math.max(0, (layoutOf(k) === 1 ? 5 : 4) - rs.length);
       return `<p class="ssf-day">${tick(rs.length > 0)} ${act} ${d ? esc(dayText(d)) : 'วัน........... ที่ ........ เดือน ..................... พ.ศ. ........'} โดยมีผู้ปฏิบัติหน้าที่แทนเรียบร้อยแล้ว พร้อมลงลายมือชื่อรับทราบและรับปฏิบัติ ดังนี้</p>
-        <table class="ssf-t"><thead><tr><th>คาบที่</th><th>เวลา</th><th>ห้องเรียน</th><th>วิชา</th><th>ระดับชั้น / ห้องเรียน</th><th>ผู้ปฏิบัติหน้าที่แทน (ตัวบรรจง)</th><th>วันที่แลกคาบ</th><th>คาบที่</th><th>ลงชื่อ (ครูผู้รับแลก)</th></tr></thead><tbody>
+        <table class="ssf-t"><thead><tr><th>คาบที่</th><th>เวลา</th><th>ห้องเรียน</th><th>วิชา</th><th>ระดับชั้น / ห้องเรียน</th><th>ผู้ปฏิบัติหน้าที่แทน (ตัวบรรจง)</th><th>วันที่แลกคาบ</th><th>คาบที่</th><th>ลงชื่อ (${act === 'การจัดสอนแทน' ? 'ครูผู้รับสอนแทน' : 'ครูผู้รับแลก'})</th></tr></thead><tbody>
         ${rs.map((x) => `<tr class="ssf-row"><td>${esc(x.period)}</td><td>${esc(x.starts || '')}${x.ends ? '–' + esc(x.ends) : ''}</td><td>${esc(x.place || '')}</td><td>${esc(x.subject || '')}</td><td>ม.${esc(x.grade)}/${esc(x.room)}</td>
           <td>${x.status === 'assigned' ? esc(x.sub_name || '') : x.status === 'none' ? 'ไม่จัด' + (x.note ? ` (${esc(x.note)})` : '') : ''}</td>
           <td>${x.kind === 'swap' && x.swap_day ? esc(shortDay(x.swap_day)) : ''}</td><td>${x.kind === 'swap' ? esc(x.swap_period) : ''}</td><td>${img(x.sign_path)}</td></tr>`).join('')}

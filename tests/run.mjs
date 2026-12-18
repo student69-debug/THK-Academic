@@ -515,5 +515,6 @@ await (async () => {   // ศูนย์สอบจำลอง (async: shortc
   assert.ok(/เลือกความประสงค์ได้ 1 แนวทาง/.test(m) && /สอนแทนได้เฉพาะครูกลุ่มสาระเดียวกับครูผู้ลา/.test(m) && /ss_fit_err\(it\.id, 'swap'/.test(m), 'the database checks it too');
   const sf = fs.readFileSync(new URL('../js/subform.js', import.meta.url), 'utf8');
   assert.ok(/WAYLINES\.filter\(\(\[k\]\) => !chosen \|\| ways\.includes\(k\)\)/.test(sf) && /\$\{act\} \$\{d \?/.test(sf), 'the printed sheet shows only the chosen ways');
+  assert.ok(/act === 'การจัดสอนแทน' \? 'ครูผู้รับสอนแทน' : 'ครูผู้รับแลก'/.test(sf), 'sign column title follows the way');
 } n++; console.log('ok', 'จัดสอนแทน: one way per leave');
 console.log(`${n} pass`);
