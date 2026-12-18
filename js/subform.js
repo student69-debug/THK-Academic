@@ -37,7 +37,7 @@
         <table class="ssf-t${subOnly ? ' ssf-sub' : ''}"><thead><tr><th>คาบที่</th><th>เวลา</th><th>ห้องเรียน</th><th>วิชา</th><th>ระดับชั้น / ห้องเรียน</th><th>ผู้ปฏิบัติหน้าที่แทน (ตัวบรรจง)</th>${subOnly ? '' : '<th>วันที่แลกคาบ</th><th>คาบที่</th><th>วิชา / ห้อง (คาบที่แลก)</th>'}<th>ลงชื่อ (${subOnly ? 'ครูผู้รับสอนแทน' : 'ครูผู้รับแลก'})</th></tr></thead><tbody>
         ${rs.map((x) => `<tr class="ssf-row"><td>${esc(x.period)}</td><td>${esc(x.starts || '')}${x.ends ? '–' + esc(x.ends) : ''}</td><td>${esc(x.place || '')}</td><td>${esc(x.subject || '')}</td><td>ม.${esc(x.grade)}/${esc(x.room)}</td>
           <td>${x.status === 'assigned' ? esc(x.sub_name || '') : x.status === 'none' ? 'ไม่จัด' + (x.note ? ` (${esc(x.note)})` : '') : ''}</td>
-          ${subOnly ? '' : `<td>${x.kind === 'swap' && x.swap_day ? esc(shortDay(x.swap_day)) : ''}</td><td>${x.kind === 'swap' ? esc(x.swap_period) : ''}</td><td>${x.kind === 'swap' ? `${esc(x.swap_subject || '')}${x.swap_grade ? ` ม.${esc(x.swap_grade)}/${esc(x.swap_room)}` : ''}` : ''}</td>`}<td>${img(x.sign_path)}</td></tr>`).join('')}
+          ${subOnly ? '' : `<td>${x.kind === 'swap' && x.swap_day ? esc(shortDay(x.swap_day)) : ''}</td><td>${x.kind === 'swap' ? esc(x.swap_period) : ''}</td><td>${x.kind === 'swap' ? `${esc(x.swap_subject || '')}${x.swap_grade ? ` ม.${esc(x.swap_grade)}/${esc(x.swap_room)}` : ''}${x.swap_place ? ` ห้อง ${esc(x.swap_place)}` : ''}` : ''}</td>`}<td>${img(x.sign_path)}</td></tr>`).join('')}
         ${Array.from({ length: pad }, () => `<tr class="ssf-pad">${'<td>&nbsp;</td>'.repeat(subOnly ? 7 : 10)}</tr>`).join('')}</tbody></table>`;
     };
     const top = `<h2 class="ssf-title">แบบฟอร์มจัดสอนแทน/แลกคาบ กรณีลากิจหรือไปราชการหรือศึกษาดูงาน ปีการศึกษา ${thd(ay)}</h2>
