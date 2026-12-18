@@ -158,8 +158,9 @@ t('แบบจัดสอนแทน: pages by day count (2 = page 1, 3 = pag
   assert.ok(!h.includes('<b>วิชา</b>') && !h.includes('<i>ครู</i>') && !h.includes('<s>ผู้ลา</s>'));
   assert.ok(h.includes('นายยุทธนา กองโค') && h.includes('ปีการศึกษา ๒๕๖๙'));
   const one = sheet({ ...form, leave: { ...form.leave, to_date: '2026-12-21', days: 1 } }, new Map());
-  assert.equal((one.match(/class="ssf-t"/g) || []).length, 2, 'a one-day form prints the paper\'s two day tables, the second empty');
+  assert.equal((one.match(/class="ssf-t[ "]/g) || []).length, 2, 'a one-day form prints the paper\'s two day tables, the second empty');
   assert.ok(one.includes('วัน........... ที่'));
+  assert.ok(one.includes('ครูผู้รับสอนแทน') && !one.includes('วันที่แลกคาบ'), 'sub only: no swap columns');
   assert.ok(fs.readFileSync(new URL('../js/subform.js', import.meta.url), 'utf8').includes('p_rev: l.rev'), 'signing sends the form revision it shows');
   const sj = fs.readFileSync(new URL('../js/substitute.js', import.meta.url), 'utf8');
   assert.ok(sj.includes("self ? Store.profile.id : v.user_id") && sj.includes("l.user_id !== Store.profile.id") && sj.includes("['leaves', arranger() ? 'การลา / ไปราชการ' : 'การลาของฉัน']"),
@@ -515,6 +516,6 @@ await (async () => {   // ศูนย์สอบจำลอง (async: shortc
   assert.ok(/เลือกความประสงค์ได้ 1 แนวทาง/.test(m) && /สอนแทนได้เฉพาะครูกลุ่มสาระเดียวกับครูผู้ลา/.test(m) && /ss_fit_err\(it\.id, 'swap'/.test(m), 'the database checks it too');
   const sf = fs.readFileSync(new URL('../js/subform.js', import.meta.url), 'utf8');
   assert.ok(/WAYLINES\.filter\(\(\[k\]\) => !chosen \|\| ways\.includes\(k\)\)/.test(sf) && /\$\{act\} \$\{d \?/.test(sf), 'the printed sheet shows only the chosen ways');
-  assert.ok(/act === 'การจัดสอนแทน' \? 'ครูผู้รับสอนแทน' : 'ครูผู้รับแลก'/.test(sf), 'sign column title follows the way');
+  assert.ok(/subOnly \? 'ครูผู้รับสอนแทน' : 'ครูผู้รับแลก'/.test(sf) && /subOnly \? '' : '<th>วันที่แลกคาบ<\/th><th>คาบที่<\/th>'/.test(sf) && /repeat\(subOnly \? 7 : 9\)/.test(sf), 'sub only: no swap columns, sign column ครูผู้รับสอนแทน');
 } n++; console.log('ok', 'จัดสอนแทน: one way per leave');
 console.log(`${n} pass`);

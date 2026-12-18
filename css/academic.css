@@ -445,6 +445,7 @@ html.dark .hs-dots button{background:rgba(219,231,243,.3)}html.dark .hs-dots but
 .ssf .ssf-t th:nth-child(2){width:11%}
 .ssf .ssf-t th:nth-child(6){width:19%}
 .ssf .ssf-t th:nth-child(9){width:15%}
+.ssf .ssf-t.ssf-sub th:nth-child(7){width:22%}
 .ssf .ssf-sig{height:26px;max-width:100%;object-fit:contain;vertical-align:middle}
 .ssf .ssf-req{text-align:right;margin:10px 6% 10px 0}
 .ssf .ssf-req>div{text-align:center;display:inline-block;min-width:55%}
