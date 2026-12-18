@@ -516,6 +516,7 @@ await (async () => {   // ศูนย์สอบจำลอง (async: shortc
   assert.ok(/เลือกความประสงค์ได้ 1 แนวทาง/.test(m) && /สอนแทนได้เฉพาะครูกลุ่มสาระเดียวกับครูผู้ลา/.test(m) && /ss_fit_err\(it\.id, 'swap'/.test(m), 'the database checks it too');
   const sf = fs.readFileSync(new URL('../js/subform.js', import.meta.url), 'utf8');
   assert.ok(/WAYLINES\.filter\(\(\[k\]\) => !chosen \|\| ways\.includes\(k\)\)/.test(sf) && /\$\{act\} \$\{d \?/.test(sf), 'the printed sheet shows only the chosen ways');
-  assert.ok(/subOnly \? 'ครูผู้รับสอนแทน' : 'ครูผู้รับแลก'/.test(sf) && /subOnly \? '' : '<th>วันที่แลกคาบ<\/th><th>คาบที่<\/th>'/.test(sf) && /repeat\(subOnly \? 7 : 9\)/.test(sf), 'sub only: no swap columns, sign column ครูผู้รับสอนแทน');
+  assert.ok(/subOnly \? 'ครูผู้รับสอนแทน' : 'ครูผู้รับแลก'/.test(sf) && /subOnly \? '' : '<th>วันที่แลกคาบ<\/th><th>คาบที่<\/th>/.test(sf) && /repeat\(subOnly \? 7 : 10\)/.test(sf), 'sub only: no swap columns, sign column ครูผู้รับสอนแทน');
+  assert.ok(/วิชา \/ ห้อง \(คาบที่แลก\)/.test(sf) && /esc\(x\.swap_subject/.test(sf) && /esc\(x\.swap_grade\)/.test(sf), 'swap rows print the swapped subject and room');
 } n++; console.log('ok', 'จัดสอนแทน: one way per leave');
 console.log(`${n} pass`);
