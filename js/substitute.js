@@ -231,8 +231,8 @@
   // the paper form covers ไปราชการ / ลากิจ / ศึกษาดูงาน (subject_kind); ลาป่วย / อื่น ๆ are arranged the same way without a form
   const TYPES = [['personal', 'ลากิจ'], ['duty', 'ไปราชการ'], ['study', 'ศึกษาดูงาน'], ['sick', 'ลาป่วย'], ['other', 'อื่น ๆ']];
   const WAYS = [['sub', 'กลุ่มสาระที่มีบุคลากรครูผู้สอนไปราชการให้จัดสอนแทน', 'ครูกลุ่มสาระเดียวกันที่ว่างคาบนั้น ในวันเดียวกัน'],
-    ['swap', 'ให้บุคลากรครูผู้สอนที่ลากิจหรือไปราชการแลกคาบ', 'ครูที่สอนห้องเดียวกัน แลกคาบกันในสัปดาห์เดียวกัน'],
-    ['worksheet', 'มีใบงาน / ใบกิจกรรม พร้อมใบความรู้ หรือสรุปเนื้อหา', 'มอบหมายครูต่างกลุ่มสาระที่ว่างคาบนั้นเข้าแทน']];
+    ['swap', 'ให้บุคลากรครูผู้สอนที่ลากิจหรือไปราชการแลกคาบ', 'ครูที่สอนห้องเดียวกัน แลกคาบกันในสัปดาห์นี้หรือสัปดาห์ถัดไป'],
+    ['worksheet', 'มีใบงาน / ใบกิจกรรม พร้อมใบความรู้ หรือสรุปเนื้อหา', 'เลือกเพิ่มได้ · ให้ครูต่างกลุ่มสาระที่ว่างคาบนั้นเข้าแทนได้ด้วย']];
   const typeOf = (l) => (l ? l.subject_kind || l.kind : 'personal');
   async function leaveDialog(l, d, own) {
     let ppl = [], ls = [];
@@ -245,8 +245,8 @@
     const teacherOpts = (dept) => `<option value="">— เลือกครู —</option>${teachers.filter((p) => dept === '*' || (p.dept || '') === dept).map((p) => `<option value="${esc(p.id)}">${esc(p.name)}${p.tt === false ? ' (ยังไม่มีตารางสอน)' : ''}</option>`).join('')}`;
     // ตำแหน่ง / วิทยฐานะ: from the teacher's newest leave that has them
     const last = (uid) => ls.find((x) => x.user_id === uid && (x.position || x.rank)) || {};
-    // owner (18 Dec 2026): one way only · old leaves with several keep the first
-    const way = (WAYS.find(([k]) => ((l && l.ways) || ['sub']).includes(k)) || WAYS[0])[0];
+    // owner (18 Dec 2026): จัดสอนแทน OR แลกคาบ (old leaves with both keep the first) · ใบงาน is an extra tick
+    const lw = (l && l.ways) || ['sub'], way = lw.includes('swap') && !lw.includes('sub') ? 'swap' : 'sub', ws = lw.includes('worksheet');
     const legacy = l && !l.form;
     const dlg = UI.dialog({ title: l ? 'แก้ไขการลา · ' + l.name : self ? 'บันทึกการลา / ไปราชการ ของฉัน' : 'บันทึกการลา / ไปราชการ', submitLabel: l ? 'บันทึก' : 'บันทึกแล้วไปจัดคาบ',
       body: `<div class="form-grid">
@@ -262,8 +262,8 @@
           <div class="field"><label>วิทยฐานะ</label><input class="input" name="rank" maxlength="100" value="${esc(l && l.rank || '')}"></div>
           <div class="field"><label>อ้างถึงคำสั่งที่ (ถ้ามี)</label><input class="input" name="order_no" maxlength="20" placeholder="เช่น 123/2569" value="${esc(l && l.order_no || '')}"></div>
           <div class="field"><label>สั่ง ณ วันที่ (ถ้ามี)</label><input class="input" type="date" name="order_date" value="${esc(l && l.order_date || '')}"></div></div>
-          <div class="muted small" style="margin:6px 0">ความประสงค์ (เลือกได้ 1 แนวทาง)</div>
-          ${WAYS.map(([k, t, h]) => `<label class="ss-way"><input type="radio" name="way" value="${k}" ${way === k ? 'checked' : ''}> <span>${esc(t)}<span class="muted small" style="display:block">${esc(h)}</span></span></label>`).join('')}</fieldset>`}
+          <div class="muted small" style="margin:6px 0">ความประสงค์ (เลือกจัดสอนแทน หรือแลกคาบ 1 แนวทาง · ใบงานเลือกเพิ่มได้)</div>
+          ${WAYS.map(([k, t, h]) => `<label class="ss-way"><input type="${k === 'worksheet' ? 'checkbox' : 'radio'}" name="${k === 'worksheet' ? 'way_worksheet' : 'way'}" value="${k}" ${(k === 'worksheet' ? ws : way === k) ? 'checked' : ''}> <span>${esc(t)}<span class="muted small" style="display:block">${esc(h)}</span></span></label>`).join('')}</fieldset>`}
         <div class="muted small">ระบบสร้างรายการคาบจากตารางสอนของครูคนนี้ (เฉพาะวันจันทร์–ศุกร์) · ครูที่มีวงเล็บ "ยังไม่มีตารางสอน" ต้องจับคู่ชื่อที่ ตารางสอน → จับคู่ชื่อครู ก่อน</div>`,
       onSubmit: async (v) => {
         const from = v.from_date || (l && l.from_date), to = v.to_date || (l && l.to_date);
@@ -272,7 +272,7 @@
         const p = { id: l ? l.id : null, user_id: l ? l.user_id : self ? Store.profile.id : v.user_id, from_date: from, to_date: to, note: v.note,
           kind: sk ? '' : v.type, subject_kind: legacy ? '' : sk, form: !legacy,
           position: v.position || '', rank: v.rank || '', order_no: v.order_no || '', order_date: v.order_date || '',
-          ways: v.way ? [v.way] : [] };
+          ways: [v.way, v.way_worksheet ? 'worksheet' : ''].filter(Boolean) };
         if (legacy) { p.kind = v.type; delete p.subject_kind; }
         const r = await Store.rpc('ss_leave_save', { p });
         if (!r.items) UI.toast('บันทึกการลาแล้ว แต่ไม่มีคาบที่ต้องจัด (ครูคนนี้ยังไม่มีตารางสอนในระบบ หรือไม่มีคาบในวันที่เลือก)', 'info');
@@ -405,13 +405,13 @@
       body.innerHTML = `<div class="muted small">${esc(x.subject || '')} · ${fmtDate(x.day)} · ตอนนี้: ${choiceText(x)}</div>
         <div class="seg" style="margin:8px 0" role="tablist">${canSub ? `<button type="button" role="tab" data-tab="sub" class="${tab === 'sub' ? 'on' : ''}" aria-selected="${tab === 'sub'}">สอนแทน <span class="n">${free.length}</span></button>` : ''}
           ${canSwap ? `<button type="button" role="tab" data-tab="swap" class="${tab === 'swap' ? 'on' : ''}" aria-selected="${tab === 'swap'}">แลกคาบ <span class="n">${c.swap.length}</span></button>` : ''}</div>
-        ${any ? '' : `<div class="muted small">การลานี้เลือก: ${esc((WAYS.find(([k]) => w.includes(k)) || [])[2] || '')}</div>`}
+        ${any ? '' : `<div class="muted small">การลานี้เลือก: ${esc(WAYS.filter(([k]) => w.includes(k)).map((x) => x[2]).join(' · '))}</div>`}
         ${!free.length && !c.swap.length ? `<div class="notice warn">${icon('triangle-alert', 'i16')}<div>ไม่มีครูที่จัดได้ · ${esc(reasonText(c.reasons))}</div></div>` : ''}
         ${tab === 'sub' ? `<div class="field" style="margin:8px 0"><label>ค้นหาชื่อครู</label><input class="input" id="ss-f" placeholder="ชื่อครู"></div>
           <div class="muted small">${sameOnly ? 'เฉพาะครูกลุ่มสาระเดียวกัน · ' : 'เรียง: กลุ่มสาระเดียวกันก่อน · '} ไม่สอนติดกันเกิน ${Number(c.max_run)} คาบ · สอนวันนี้น้อย · สอนแทนน้อย</div>
           ${free.map(subRow).join('') || UI.empty('ไม่มีครูว่างคาบนี้', 'user-round-x')}
           ${busy.length ? `<details style="margin-top:8px"><summary>ครูที่ไม่ว่างคาบนี้ (${busy.length})</summary>${busy.map(subRow).join('')}</details>` : ''}`
-        : `<div class="muted small">ครูที่สอนห้อง ${esc(cls(x))} และว่างตรงกันทั้งสองฝั่ง (สัปดาห์เดียวกัน)</div>${c.swap.map(swRow).join('') || UI.empty('ไม่มีคาบที่แลกได้', 'arrow-left-right')}`}`;
+        : `<div class="muted small">ครูที่สอนห้อง ${esc(cls(x))} และว่างตรงกันทั้งสองฝั่ง (สัปดาห์นี้หรือสัปดาห์ถัดไป)</div>${c.swap.map(swRow).join('') || UI.empty('ไม่มีคาบที่แลกได้', 'arrow-left-right')}`}`;
       UI.refreshIcons();
       const fi = body.querySelector('#ss-f');
       if (fi) fi.addEventListener('input', (e) => { const s = e.target.value.trim().toLowerCase(); body.querySelectorAll('.ss-cand').forEach((y) => { y.hidden = !!s && !y.dataset.s.includes(s); }); });
@@ -513,7 +513,7 @@
   }
 
   /* ---------- printed documents (drawn from the rows each time) ---------- */
-  const head = (title) => `<div class="hd"><img src="img/school.png?v=20261218a" alt=""><div><h2>${esc(title)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
+  const head = (title) => `<div class="hd"><img src="img/school.png?v=20261218b" alt=""><div><h2>${esc(title)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
   const signs = (a, b) => `<div class="signs"><div><div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div><div>${esc(a)}</div></div>
     <div><div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div><div>${esc(b)}</div></div></div>`;
   const range = (f, t) => (f === t ? fmtDate(f) : `${fmtDate(f)} ถึง ${fmtDate(t)}`);

@@ -508,8 +508,10 @@ await (async () => {   // ศูนย์สอบจำลอง (async: shortc
 } n++; console.log('ok', 'จัดสอนแทน: delete one period / the whole day');
 { // จัดสอนแทน: one way per leave (18 Dec 2026)
   const su = fs.readFileSync(new URL('../js/substitute.js', import.meta.url), 'utf8'), m = fs.readFileSync(new URL('../db/migrations/20261218010000_ss_one_way.sql', import.meta.url), 'utf8');
-  assert.ok(/type="radio" name="way"/.test(su) && /ways: v\.way \? \[v\.way\] : \[\]/.test(su) && !/name="way_\$\{k\}"/.test(su), 'ความประสงค์ = one radio choice');
+  assert.ok(/'radio'/.test(su) && /'way_worksheet'/.test(su) && /ways: \[v\.way, v\.way_worksheet \? 'worksheet' : ''\]/.test(su), 'จัดสอนแทน / แลกคาบ one-of, ใบงาน extra tick');
   assert.ok(/sameOnly \|\| k\.same_dept/.test(su.replace('!sameOnly', 'sameOnly')) && /if \(!canSwap\) c\.swap = \[\]/.test(su), 'the choose dialog follows the way');
+  const m2 = fs.readFileSync(new URL('../db/migrations/20261218020000_ss_swap_two_weeks.sql', import.meta.url), 'utf8');
+  assert.ok(/7 \* g\.g/.test(m2) && /x in \('sub', 'swap'\)/.test(m2), 'swap over two weeks; only sub / swap are one-of');
   assert.ok(/เลือกความประสงค์ได้ 1 แนวทาง/.test(m) && /สอนแทนได้เฉพาะครูกลุ่มสาระเดียวกับครูผู้ลา/.test(m) && /ss_fit_err\(it\.id, 'swap'/.test(m), 'the database checks it too');
 } n++; console.log('ok', 'จัดสอนแทน: one way per leave');
 console.log(`${n} pass`);
