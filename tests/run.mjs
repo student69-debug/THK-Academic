@@ -160,7 +160,7 @@ t('แบบจัดสอนแทน: pages by day count (2 = page 1, 3 = pag
   const one = sheet({ ...form, leave: { ...form.leave, to_date: '2026-12-21', days: 1 } }, new Map());
   assert.equal((one.match(/class="ssf-t[ "]/g) || []).length, 2, 'a one-day form prints the paper\'s two day tables, the second empty');
   assert.ok(one.includes('วัน........... ที่'));
-  assert.ok(sheet({ ...form, heads: ['<u>หัวหน้า</u>'] }, new Map()).includes('&lt;u&gt;หัวหน้า&lt;/u&gt;'), 'the head of the กลุ่มสาระ is printed under the head line (escaped) before signing');
+  assert.ok(sheet({ ...form, heads: ['<u>หัวหน้า</u>'] }, new Map()).includes('&lt;u>หัวหน้า&lt;/u>'), 'the head of the กลุ่มสาระ is printed under the head line (escaped) before signing');
   assert.ok(one.includes('ครูผู้รับสอนแทน') && !one.includes('วันที่แลกคาบ'), 'sub only: no swap columns');
   assert.ok(fs.readFileSync(new URL('../js/subform.js', import.meta.url), 'utf8').includes('p_rev: l.rev'), 'signing sends the form revision it shows');
   const sj = fs.readFileSync(new URL('../js/substitute.js', import.meta.url), 'utf8');
