@@ -52,7 +52,7 @@
     const foot = `<p class="ssf-in">จึงเรียนมาเพื่อโปรดทราบและพิจารณา</p>
       <div class="ssf-req"><div>(ลงชื่อ) ${img(req.sign_path) || '........................................'} ผู้ขออนุญาต</div><div>( ${esc(l.name || '')} )</div></div>
       <div class="ssf-opin"><div><b>ความเห็นของหัวหน้ากลุ่มสาระการเรียนรู้/หัวหน้างาน</b><div>${tick(head.decision === 'allow')} เห็นควรอนุญาต ${tick(head.decision === 'other')} ${head.decision === 'other' ? esc(head.note || '') : '........................'}</div>
-          <div class="ssf-ln">(ลงชื่อ) ${img(head.sign_path) || '........................................'}</div><div>( ${esc(head.name || '........................................')} )</div><div>หัวหน้ากลุ่มสาระฯ</div></div>
+          <div class="ssf-ln">(ลงชื่อ) ${img(head.sign_path) || '........................................'}</div><div>( ${esc(head.name || (f.heads || []).join(' / ') || '........................................')} )</div><div>หัวหน้ากลุ่มสาระฯ</div></div>
         <div><b>ความเห็นของรองผู้อำนวยการกลุ่มบริหารวิชาการ</b><div>${tick(dep.decision === 'allow')} อนุญาต ${tick(dep.decision === 'other')} ${dep.decision === 'other' ? esc(dep.note || '') : '........................'}</div>
           <div class="ssf-ln">(ลงชื่อ) ${img(dep.sign_path) || '........................................'}</div><div>( ${esc((f.deputy && f.deputy.name) || '')} )</div><div>รองผู้อำนวยการปฏิบัติราชการแทนผู้อำนวยการฯ</div></div></div>`;
     let i = 0;
