@@ -104,7 +104,8 @@
             <label class="ssf-opt"><input type="radio" name="ssf-dec" value="deny"> ไม่อนุมัติ (ส่งกลับให้ครูแก้)</label></div>
           <input class="input" id="ssf-note" maxlength="200" placeholder="ระบุความเห็นอื่น / เหตุผลที่ไม่อนุมัติ (3–200 ตัวอักษร)" hidden></div>` : ''}
         <div id="ssf-pad">${SignPad.field(myRole === 'row' ? 'ครูผู้รับแลก' : ROLE_TH[myRole])}</div>
-        <div class="actions"><button class="btn primary" id="ssf-sign">${icon('pen-line')}ลงลายมือชื่อ</button></div></div></div>` : '';
+        <div class="actions" style="flex-wrap:wrap"><button class="btn primary" id="ssf-sign">${icon('pen-line')}ลงลายมือชื่อ${myRole === 'row' ? ' (ตกลง)' : ''}</button>
+          ${myRole === 'row' ? rowsMine.map((x) => `<button class="btn accent" data-ssf-reject="${esc(x.id)}">${icon('circle-x')}ปฏิเสธ${rowsMine.length > 1 ? ` คาบ ${esc(x.period)} ${esc(shortDay(x.day))}` : ''}</button>`).join('') : ''}</div></div></div>` : '';
     App.setPage('แบบจัดสอนแทน / แลกคาบ', `<div class="page-head acts-only"><div class="actions">
         ${c.arrange ? `<a class="btn ghost" href="#/sub/leave/${esc(l.id)}">${icon('arrow-left')}จัดคาบ</a>` : `<a class="btn ghost" href="#/sub">${icon('arrow-left')}จัดสอนแทน</a>`}
         <button class="btn secondary" id="ssf-print">${icon('printer')}พิมพ์ / PDF</button></div></div>
@@ -141,6 +142,20 @@
     if (!myRole) return;
     const sp = SignPad.pad($('#ssf-pad')), note = $('#ssf-note');
     document.querySelectorAll('[name="ssf-dec"]').forEach((r) => r.addEventListener('change', () => { if (note && r.checked) note.hidden = r.value === 'allow'; }));
+    // owner (19 Dec 2026): the partner / substitute may refuse a period with a reason; it goes back to รอจัด for the leave teacher
+    document.querySelectorAll('[data-ssf-reject]').forEach((b) => b.addEventListener('click', () => {
+      const x = rowsMine.find((r) => r.id === b.dataset.ssfReject);
+      UI.dialog({
+        title: x.kind === 'swap' ? 'ปฏิเสธการแลกคาบ' : 'ปฏิเสธคาบสอนแทน',
+        body: `<div class="muted small" style="margin-bottom:8px">${esc(`${UI.fmtDate(x.day)} คาบ ${x.period} ม.${x.grade}/${x.room}`)} · คาบนี้จะกลับเป็น "รอจัด" และครูผู้ลาได้รับแจ้งเหตุผลเพื่อเลือกครูใหม่</div>
+          <div class="field"><label>เหตุผล *</label><input class="input" name="note" maxlength="200" required minlength="3" placeholder="เช่น ติดประชุมคาบนั้น"></div>`,
+        submitLabel: 'ปฏิเสธ', submitClass: 'accent',
+        onSubmit: async (v) => {
+          await Store.rpc('ss_sign', { p_leave: l.id, p_role: 'row', p_item: x.id, p_decision: 'deny', p_note: v.note, p_path: null, p_rev: l.rev });
+          UI.toast('ปฏิเสธแล้ว · แจ้งครูผู้ลาแล้ว', 'success'); page(id);
+        },
+      });
+    }));
     $('#ssf-sign').addEventListener('click', async (e) => {
       const b = e.currentTarget;
       const dec = (document.querySelector('[name="ssf-dec"]:checked') || {}).value || null;

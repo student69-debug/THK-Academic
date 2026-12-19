@@ -42,8 +42,47 @@
   const hm = (t) => String(t || '').slice(0, 5);
   const HR_ACT = ['ลส.นน.', 'ประชุมระดับ', 'ชุมนุม'];
 
+  // ---- timetable of a chosen week (owner, 19 Dec 2026): the master timetable stays; substitutions / swaps of that week
+  // (ss_list) are laid over it, from the moment the partner signed (badge รออนุมัติ until the deputy signs = อนุมัติแล้ว)
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const iso = (dt) => `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
+  const weekOf = (d) => { const dt = new Date(d + 'T00:00:00'); dt.setDate(dt.getDate() - ((dt.getDay() + 6) % 7));
+    return [0, 1, 2, 3, 4].map((i) => { const x = new Date(dt); x.setDate(dt.getDate() + i); return iso(x); }); };
+  const shownChange = (x) => x.status === 'assigned' && (x.kind === 'sub' || x.kind === 'swap') && !!x.sub_user
+    && (x.need_sign ? !!x.signed_at : !(x.form && x.flow === 'draft'));
+  // who = { g, r } (class view) or { uids: Set } (teacher view); week = 5 ISO dates Mon–Fri
+  function overlay(slots, changes, week, who) {
+    const at = new Map(slots.map((s) => [s.day + ':' + s.period, s]));
+    const dow = (d) => week.indexOf(String(d).slice(0, 10)) + 1;   // 0 = not this week
+    const mine = (u) => who.uids && who.uids.has(u);
+    const cls = (g, r) => who.g != null && +g === +who.g && +r === +who.r;
+    const put = (d, p, v) => { const k = d + ':' + p, o = at.get(k) || { day: d, period: p, kind: 'class' }; at.set(k, { ...o, ...v }); };
+    const sd = (d) => DAYS[dow(d)] || UI.fmtDate(d);
+    changes.filter(shownChange).forEach((x) => {
+      const st = x.need_sign ? (x.flow === 'signed' ? 'อนุมัติแล้ว' : 'รออนุมัติ') : '';
+      const d1 = dow(x.day), d2 = x.kind === 'swap' ? dow(x.swap_day) : 0, tag = x.kind === 'swap' ? 'แลกคาบ' : 'สอนแทน';
+      if (x.kind === 'sub' && d1) {
+        if (cls(x.grade, x.room)) put(d1, x.period, { who: x.sub_name, chg: tag, st });
+        if (mine(x.orig_user)) put(d1, x.period, { away: `${x.sub_name || ''} สอนแทน`, chg: tag, st });
+        if (mine(x.sub_user)) put(d1, x.period, { kind: 'class', subject: x.subject, grade: x.grade, room: x.room, place: x.place, away: null, chg: tag, st });
+      }
+      if (x.kind === 'swap') {
+        if (d1 && cls(x.grade, x.room)) put(d1, x.period, { subject: x.swap_subject, who: x.sub_name, chg: tag, st });
+        if (d2 && cls(x.swap_grade, x.swap_room)) put(d2, x.swap_period, { subject: x.subject, who: x.orig_name, chg: tag, st });
+        if (d1 && mine(x.orig_user)) put(d1, x.period, { away: `แลกไปสอน${sd(x.swap_day)} คาบ ${x.swap_period}`, chg: tag, st });
+        if (d1 && mine(x.sub_user)) put(d1, x.period, { kind: 'class', subject: x.swap_subject, grade: x.grade, room: x.room, place: x.place, away: null, chg: tag, st });
+        if (d2 && mine(x.orig_user)) put(d2, x.swap_period, { kind: 'class', subject: x.subject, grade: x.swap_grade, room: x.swap_room, place: null, away: null, chg: tag, st });
+        if (d2 && mine(x.sub_user)) put(d2, x.swap_period, { away: `แลกไปสอน${sd(x.day)} คาบ ${x.period}`, chg: tag, st });
+      }
+    });
+    return [...at.values()];
+  }
+  async function weekChanges(week) {
+    try { return (await Store.rpc('ss_list', { p_from: week[0], p_to: week[4] })) || []; } catch (e) { UI.toast('โหลดรายการสอนแทน / แลกคาบไม่สำเร็จ: ' + e.message, 'error'); return []; }
+  }
+
   // days × periods grid; cell text depends on the view (class view shows the teacher, teacher view the class)
-  function grid(slots, byTeacher) {
+  function grid(slots, byTeacher, week) {
     // every period of the school day like the printed timetable (owner, 12 Dec 2026: a free first period must still show);
     // shortcut: day = periods 0–9 (10–11 had no slots in 2/2569), later periods only when this grid uses them
     const used = periods.filter((p) => p.period <= 9 || slots.some((s) => s.period === p.period));
@@ -52,11 +91,13 @@
       if (!s) return '<td></td>';
       if (s.kind === 'break') return '<td class="tt-break">พัก</td>';
       if (s.kind === 'homeroom') return `<td class="tt-break">โฮมรูม${byTeacher && s.grade ? `<div class="small">ม.${s.grade}/${s.room}</div>` : ''}</td>`;
-      const who = byTeacher ? (s.grade ? `ม.${s.grade}/${s.room}` : '') : (s.teacher ? 'ครู' + s.teacher : '');
-      return `<td class="tt-${s.kind}"><b>${esc(s.subject || '')}</b>${who ? `<div class="small">${esc(who)}</div>` : ''}${s.place ? `<div class="muted small">${esc(s.place)}</div>` : ''}</td>`;
+      const tag = s.chg ? `<div class="tt-chg${s.st === 'รออนุมัติ' ? ' wait' : ''}">${esc(s.chg)}${s.st ? ' · ' + esc(s.st) : ''}</div>` : '';
+      if (s.away) return `<td class="tt-away"><s>${esc(s.subject || '')}</s>${byTeacher && s.grade ? `<div class="small">ม.${esc(s.grade)}/${esc(s.room)}</div>` : ''}<div class="small">${esc(s.away)}</div>${tag}</td>`;
+      const who = byTeacher ? (s.grade ? `ม.${s.grade}/${s.room}` : '') : (s.who || (s.teacher ? 'ครู' + s.teacher : ''));
+      return `<td class="tt-${s.kind}${s.chg ? ' tt-changed' : ''}"><b>${esc(s.subject || '')}</b>${who ? `<div class="small">${esc(who)}</div>` : ''}${s.place ? `<div class="muted small">${esc(s.place)}</div>` : ''}${tag}</td>`;
     };
     return `<div class="tbl-wrap"><table class="tbl tt-grid" data-no-page><thead><tr><th>วัน</th>${used.map((p) => `<th>${p.period}<div class="muted small">${hm(p.starts)}–${hm(p.ends)}</div></th>`).join('')}</tr></thead>
-      <tbody>${[1, 2, 3, 4, 5].map((d) => `<tr><th>${DAYS[d]}</th>${used.map((p) => cell(at.get(d + ':' + p.period))).join('')}</tr>`).join('')}</tbody></table></div>`;
+      <tbody>${[1, 2, 3, 4, 5].map((d) => `<tr><th>${DAYS[d]}${week ? `<div class="muted small">${esc(UI.fmtDate(week[d - 1]))}</div>` : ''}</th>${used.map((p) => cell(at.get(d + ':' + p.period))).join('')}</tr>`).join('')}</tbody></table></div>`;
   }
 
   async function page(q) {
@@ -70,13 +111,21 @@
     try { await base(); } catch (e) { return out(UI.empty('โหลดตารางสอนไม่สำเร็จ: ' + e.message, 'triangle-alert')); }
     if (!term) return out(UI.empty('ยังไม่มีตารางสอนในระบบ', 'calendar-x'));
     const head = `<div class="muted small" style="margin-bottom:8px">ภาคเรียนที่ ${term.term}/${term.year}</div>`;
+    const dq = /^\d{4}-\d{2}-\d{2}$/.test(q.get('d') || '') ? q.get('d') : '', week = dq ? weekOf(dq) : null;
+    const dateField = `<div class="field"><label>ดูตารางจริงของสัปดาห์ (วันที่)</label><input class="input" type="date" id="tt-d" value="${esc(dq)}"></div>`;
+    const weekNote = week ? `<div class="notice info" style="margin:8px 0">${icon('calendar-days', 'i16')}<div>ตารางจริงสัปดาห์ ${esc(UI.fmtDate(week[0]))} – ${esc(UI.fmtDate(week[4]))} · รวมสอนแทน / แลกคาบที่ครูตกลงแล้ว (ป้าย <b>รออนุมัติ</b> = รอหัวหน้ากลุ่มสาระ / รองผู้อำนวยการ) · <a href="#" id="tt-d-clear">กลับไปตารางหลัก</a></div></div>` : '';
+    const bindDate = (href) => {
+      const di = document.getElementById('tt-d'), cl = document.getElementById('tt-d-clear');
+      if (di) di.addEventListener('change', () => App.go(href(di.value)));
+      if (cl) cl.addEventListener('click', (e) => { e.preventDefault(); App.go(href('')); });
+    };
     if (tab === 'match') return admin ? match(out, head, q.get('done') === '1') : out(UI.empty('เฉพาะผู้ดูแล TK-Academic', 'lock'));
 
     if (tab === 'teacher') {
       let list; try { list = await loadNames(); } catch (e) { return out(UI.empty(e.message, 'triangle-alert')); }
       const mine = list.find((n) => n.confirmed && n.user_id === Store.profile.id);
       const pick = q.get('t') || (mine ? mine.name : '');
-      let html = `${head}<div class="toolbar"><div class="field grow"><label>ค้นหาครู (ชื่อตามที่พิมพ์ในตาราง)</label><input class="input" id="tt-t" type="search" list="tt-tl" value="${esc(pick)}" placeholder="พิมพ์ชื่อครู แล้วเลือกจากรายการ" autocomplete="off"><datalist id="tt-tl">${list.map((n) => `<option value="${esc(n.name)}"></option>`).join('')}</datalist></div></div>`;
+      let html = `${head}<div class="toolbar"><div class="field grow"><label>ค้นหาครู (ชื่อตามที่พิมพ์ในตาราง)</label><input class="input" id="tt-t" type="search" list="tt-tl" value="${esc(pick)}" placeholder="พิมพ์ชื่อครู แล้วเลือกจากรายการ" autocomplete="off"><datalist id="tt-tl">${list.map((n) => `<option value="${esc(n.name)}"></option>`).join('')}</datalist></div>${dateField}</div>${weekNote}`;
       if (pick) {
         const cols = 'grade,room,day,period,kind,subject,teacher,place';
         const { data, error } = await Store.sb.from('tt_slots').select(cols).eq('year', term.year).eq('term', term.term).eq('teacher', pick);
@@ -111,11 +160,19 @@
           });
         }
         const nAct = extra.length;
-        html += error ? UI.empty(error.message, 'triangle-alert') : `<div class="muted small" style="margin:8px 0">สอน ${(data || []).length} คาบ · กิจกรรม / โฮมรูม ${nAct} คาบต่อสัปดาห์${homes.length ? ` · ห้องที่ปรึกษา ม.${homes.map(esc).join(', ม.')}` : ' · ไม่พบห้องที่ปรึกษา (ชื่อยังไม่ได้ยืนยันในจับคู่ชื่อครู หรือไม่ได้เป็นครูที่ปรึกษา)'}</div>${grid((data || []).concat(extra), true)}`;
+        let shown = (data || []).concat(extra);
+        if (week && !error) {
+          const uids = new Set(list.filter((n) => n.name === pick && n.confirmed && n.user_id).map((n) => n.user_id));
+          if (uids.size) shown = overlay(shown, await weekChanges(week), week, { uids });
+          else html += `<div class="notice warn" style="margin:8px 0">${icon('triangle-alert', 'i16')}<div>ชื่อนี้ยังไม่ได้ยืนยันในจับคู่ชื่อครู จึงแสดงสอนแทน / แลกคาบของครูคนนี้ไม่ได้</div></div>`;
+        }
+        html += error ? UI.empty(error.message, 'triangle-alert') : `<div class="muted small" style="margin:8px 0">สอน ${(data || []).length} คาบ · กิจกรรม / โฮมรูม ${nAct} คาบต่อสัปดาห์${homes.length ? ` · ห้องที่ปรึกษา ม.${homes.map(esc).join(', ม.')}` : ' · ไม่พบห้องที่ปรึกษา (ชื่อยังไม่ได้ยืนยันในจับคู่ชื่อครู หรือไม่ได้เป็นครูที่ปรึกษา)'}</div>${grid(shown, true, week)}`;
       }
       out(html);
       const ti = document.getElementById('tt-t'), names = new Set(list.map((n) => n.name));
-      const pickName = () => { const v = ti.value.trim(); if (names.has(v) && v !== pick) App.go('#/tt?tab=teacher&t=' + encodeURIComponent(v)); };
+      const tHref = (t, d) => '#/tt?tab=teacher&t=' + encodeURIComponent(t) + (d ? '&d=' + d : '');
+      const pickName = () => { const v = ti.value.trim(); if (names.has(v) && v !== pick) App.go(tHref(v, dq)); };
+      bindDate((d) => tHref(pick, d));
       ti.addEventListener('input', pickName);   // choosing from the list fires input with the full name
       ti.addEventListener('change', () => { pickName(); if (ti.value.trim() && !names.has(ti.value.trim())) UI.toast('ไม่พบชื่อนี้ในตารางสอน เลือกจากรายการที่ขึ้นมา', 'error'); });
       return;
@@ -123,11 +180,14 @@
 
     const g = +(q.get('g') || (Store.myHomes[0] || '1/1').split('/')[0]), r = +(q.get('r') || (Store.myHomes[0] || '1/1').split('/')[1]);
     let html = `${head}<div class="toolbar"><div class="field"><label>ระดับชั้น</label><select class="input" id="tt-g">${[1, 2, 3, 4, 5, 6].map((x) => `<option value="${x}" ${x === g ? 'selected' : ''}>ม.${x}</option>`).join('')}</select></div>
-      <div class="field"><label>ห้อง</label><select class="input" id="tt-r">${Array.from({ length: 30 }, (_, i) => i + 1).map((x) => `<option value="${x}" ${x === r ? 'selected' : ''}>${x}</option>`).join('')}</select></div></div>`;
+      <div class="field"><label>ห้อง</label><select class="input" id="tt-r">${Array.from({ length: 30 }, (_, i) => i + 1).map((x) => `<option value="${x}" ${x === r ? 'selected' : ''}>${x}</option>`).join('')}</select></div>${dateField}</div>${weekNote}`;
     const { data, error } = await Store.sb.from('tt_slots').select('grade,room,day,period,kind,subject,teacher,place').eq('year', term.year).eq('term', term.term).eq('grade', g).eq('room', r);
-    html += error ? UI.empty(error.message, 'triangle-alert') : (data && data.length ? grid(data, false) : UI.empty(`ไม่มีตารางเรียนของ ม.${g}/${r}`, 'calendar-x'));
+    const rows = !error && data && data.length && week ? overlay(data, await weekChanges(week), week, { g, r }) : data;
+    html += error ? UI.empty(error.message, 'triangle-alert') : (data && data.length ? grid(rows, false, week) : UI.empty(`ไม่มีตารางเรียนของ ม.${g}/${r}`, 'calendar-x'));
     out(html);
-    const go = () => App.go(`#/tt?tab=class&g=${document.getElementById('tt-g').value}&r=${document.getElementById('tt-r').value}`);
+    const cHref = (d) => `#/tt?tab=class&g=${document.getElementById('tt-g').value}&r=${document.getElementById('tt-r').value}${d ? '&d=' + d : ''}`;
+    const go = () => App.go(cHref(dq));
+    bindDate(cHref);
     document.getElementById('tt-g').addEventListener('change', go);
     document.getElementById('tt-r').addEventListener('change', go);
   }
@@ -191,5 +251,5 @@
     });
   }
 
-  window.TT = { page, _test: { taughtText,  grid: (s, b, p) => { periods = p; return grid(s, b); } } };
+  window.TT = { page, _test: { taughtText, overlay, weekOf,  grid: (s, b, p, w) => { periods = p; return grid(s, b, w); } } };
 })();

@@ -78,6 +78,10 @@
 .tt-grid tbody th { position: sticky; left: 0; background: var(--white); z-index: 1; min-width: 72px; }
 .tt-grid .tt-break { color: var(--gray-500, #888); background: var(--gray-50, #f7f7f9); }
 .tt-grid .tt-activity { background: #fbf6e6; }
+.tt-grid .tt-changed { background: #e8f3ff; box-shadow: inset 3px 0 0 var(--navy-800); }
+.tt-grid .tt-away { background: #f4f4f6; color: var(--ink-500); }
+.tt-grid .tt-chg { display: inline-block; margin-top: 3px; padding: 1px 6px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: #d8f0e3; color: #1e6b45; white-space: nowrap; }
+.tt-grid .tt-chg.wait { background: #fff0c8; color: #7a5a00; }
 /* จัดสอนแทน */
 .badge.b-purple{background:#efe7fb;color:#5b2a9e}
 .ss-cand{align-items:center;gap:10px}
@@ -168,6 +172,10 @@ html.dark .tbl tbody tr:hover td.pin-acts{background:var(--surf2)}
 html.dark .field-head a,html.dark .gate a{color:#a9cdf0}
 html.dark .tt-grid .tt-activity{background:rgba(225,200,90,.12)}
 html.dark .tt-grid .tt-break{background:var(--ink-50);color:var(--ink-500)}
+html.dark .tt-grid .tt-changed{background:rgba(143,193,238,.14)}
+html.dark .tt-grid .tt-away{background:var(--ink-50)}
+html.dark .tt-grid .tt-chg{background:rgba(80,190,130,.2);color:#9fe0bd}
+html.dark .tt-grid .tt-chg.wait{background:rgba(240,200,80,.2);color:#f2d27a}
 html.dark .notice,html.dark .b-info{background:rgba(110,140,210,.18);color:#c9d6f5}
 html.dark .notice.warn,html.dark .b-warning{background:rgba(214,150,20,.2);color:#f3d28a}
 html.dark .notice.danger,html.dark .b-danger{background:rgba(214,60,50,.22);color:#f7b3ad}

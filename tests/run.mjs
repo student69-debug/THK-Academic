@@ -96,6 +96,32 @@ t('timetable grid: every school-day period (0–9) even when free, later periods
   assert.ok(tsrc.includes("rpc('tt_teacher_homerooms'") && tsrc.includes("HR_ACT = ['ลส.นน.', 'ประชุมระดับ', 'ชุมนุม']") && tsrc.includes('taken.has(k)'));
   assert.ok(ctx.TT._test.grid([{ day: 1, period: 0, kind: 'homeroom', grade: 2, room: 1 }], true, P).includes('ม.2/1'));
 });
+t('timetable of a week: swaps / substitutions laid over the master timetable from the partner\'s signature, รออนุมัติ until approved', () => {
+  const { overlay, weekOf } = ctx.TT._test;
+  const w = weekOf('2026-12-23');   // a Wednesday
+  assert.equal(w.join(','), '2026-12-21,2026-12-22,2026-12-23,2026-12-24,2026-12-25');
+  const base = [{ day: 1, period: 5, kind: 'class', subject: 'วิทยาการคำนวณ', teacher: 'หนึ่ง', grade: 2, room: 1 },
+    { day: 3, period: 3, kind: 'class', subject: 'คณิต', teacher: 'สมชาย', grade: 2, room: 1 }];
+  const sw = { status: 'assigned', kind: 'swap', need_sign: true, signed_at: 'x', flow: 'published', form: true, day: '2026-12-21', period: 5, grade: 2, room: 1,
+    subject: 'วิทยาการคำนวณ', orig_user: 'u1', orig_name: 'ครูหนึ่ง', sub_user: 'u2', sub_name: '<ครูสมชาย>', swap_day: '2026-12-23', swap_period: 3, swap_grade: 2, swap_room: 1, swap_subject: 'คณิต' };
+  const at = (rows, d, p) => rows.find((r) => r.day === d && r.period === p);
+  const c = overlay(base, [sw], w, { g: 2, r: 1 });
+  assert.equal(at(c, 1, 5).subject, 'คณิต'); assert.equal(at(c, 1, 5).who, '<ครูสมชาย>'); assert.equal(at(c, 1, 5).st, 'รออนุมัติ');
+  assert.equal(at(c, 3, 3).subject, 'วิทยาการคำนวณ'); assert.equal(at(c, 3, 3).who, 'ครูหนึ่ง');
+  const one = overlay(base.slice(0, 1), [sw], w, { uids: new Set(['u1']) });
+  assert.ok(at(one, 1, 5).away && at(one, 3, 3).subject === 'วิทยาการคำนวณ' && !at(one, 3, 3).away);
+  const two = overlay(base.slice(1), [sw], w, { uids: new Set(['u2']) });
+  assert.ok(at(two, 3, 3).away && at(two, 1, 5).subject === 'คณิต');
+  assert.equal(overlay(base, [{ ...sw, signed_at: null }], w, { g: 2, r: 1 })[0].chg, undefined, 'not shown before the partner signs');
+  assert.equal(at(overlay(base, [{ ...sw, flow: 'signed' }], w, { g: 2, r: 1 }), 1, 5).st, 'อนุมัติแล้ว');
+  assert.equal(overlay(base, [{ ...sw, day: '2027-01-04', swap_day: '2027-01-06' }], w, { g: 2, r: 1 })[0].chg, undefined, 'other week ignored');
+  ctx.TT._test.grid([], false, []);   // reset periods
+  const P = [1, 3, 5].map((p) => ({ period: p, starts: '08:00', ends: '09:00' }));
+  const html = ctx.TT._test.grid(c, false, P, w);
+  assert.ok(html.includes('tt-chg wait') && html.includes('แลกคาบ') && !html.includes('<ครูสมชาย>'), 'badge drawn, names escaped');
+  const sf = fs.readFileSync(new URL('../js/subform.js', import.meta.url), 'utf8');
+  assert.ok(/data-ssf-reject/.test(sf) && /p_role: 'row', p_item: x\.id, p_decision: 'deny'/.test(sf), 'partner refuse button calls ss_sign deny');
+});
 t('installable app: own cache names (one origin with Student Life), manifest icons exist, devices saved as academic', () => {
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   assert.ok(sw.includes("'thk-acad-badge'") && sw.includes("'thk-acad-static'") && !/'sa-(badge|static)'/.test(sw));
