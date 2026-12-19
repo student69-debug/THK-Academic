@@ -103,13 +103,13 @@ t('timetable of a week: swaps / substitutions laid over the master timetable fro
   const base = [{ day: 1, period: 5, kind: 'class', subject: 'วิทยาการคำนวณ', teacher: 'หนึ่ง', grade: 2, room: 1 },
     { day: 3, period: 3, kind: 'class', subject: 'คณิต', teacher: 'สมชาย', grade: 2, room: 1 }];
   const sw = { status: 'assigned', kind: 'swap', need_sign: true, signed_at: 'x', flow: 'published', form: true, day: '2026-12-21', period: 5, grade: 2, room: 1,
-    subject: 'วิทยาการคำนวณ', orig_user: 'u1', orig_name: 'ครูหนึ่ง', sub_user: 'u2', sub_name: '<ครูสมชาย>', swap_day: '2026-12-23', swap_period: 3, swap_grade: 2, swap_room: 1, swap_subject: 'คณิต' };
+    subject: 'วิทยาการคำนวณ', orig_user: 'u1', orig_name: 'ครูหนึ่ง', sub_user: 'u2', sub_name: '<ครูสมชาย>', swap_day: '2026-12-23', swap_period: 3, swap_grade: 2, swap_room: 1, swap_subject: 'คณิต', swap_place: '245' };
   const at = (rows, d, p) => rows.find((r) => r.day === d && r.period === p);
   const c = overlay(base, [sw], w, { g: 2, r: 1 });
   assert.equal(at(c, 1, 5).subject, 'คณิต'); assert.equal(at(c, 1, 5).who, '<ครูสมชาย>'); assert.equal(at(c, 1, 5).st, 'รออนุมัติ');
   assert.equal(at(c, 3, 3).subject, 'วิทยาการคำนวณ'); assert.equal(at(c, 3, 3).who, 'ครูหนึ่ง');
   const one = overlay(base.slice(0, 1), [sw], w, { uids: new Set(['u1']) });
-  assert.ok(at(one, 1, 5).away && at(one, 3, 3).subject === 'วิทยาการคำนวณ' && !at(one, 3, 3).away);
+  assert.ok(at(one, 1, 5).away && at(one, 3, 3).subject === 'วิทยาการคำนวณ' && !at(one, 3, 3).away && at(one, 3, 3).place === '245');
   const two = overlay(base.slice(1), [sw], w, { uids: new Set(['u2']) });
   assert.ok(at(two, 3, 3).away && at(two, 1, 5).subject === 'คณิต');
   assert.equal(overlay(base, [{ ...sw, signed_at: null }], w, { g: 2, r: 1 })[0].chg, undefined, 'not shown before the partner signs');

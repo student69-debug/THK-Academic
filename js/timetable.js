@@ -71,7 +71,7 @@
         if (d2 && cls(x.swap_grade, x.swap_room)) put(d2, x.swap_period, { subject: x.subject, who: x.orig_name, chg: tag, st });
         if (d1 && mine(x.orig_user)) put(d1, x.period, { away: `แลกไปสอน${sd(x.swap_day)} คาบ ${x.swap_period}`, chg: tag, st });
         if (d1 && mine(x.sub_user)) put(d1, x.period, { kind: 'class', subject: x.swap_subject, grade: x.grade, room: x.room, place: x.place, away: null, chg: tag, st });
-        if (d2 && mine(x.orig_user)) put(d2, x.swap_period, { kind: 'class', subject: x.subject, grade: x.swap_grade, room: x.swap_room, place: null, away: null, chg: tag, st });
+        if (d2 && mine(x.orig_user)) put(d2, x.swap_period, { kind: 'class', subject: x.subject, grade: x.swap_grade, room: x.swap_room, place: x.swap_place || null, away: null, chg: tag, st });
         if (d2 && mine(x.sub_user)) put(d2, x.swap_period, { away: `แลกไปสอน${sd(x.day)} คาบ ${x.period}`, chg: tag, st });
       }
     });
