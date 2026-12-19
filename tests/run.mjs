@@ -537,7 +537,7 @@ await (async () => {   // ศูนย์สอบจำลอง (async: shortc
 { // จัดสอนแทน: one way per leave (18 Dec 2026)
   const su = fs.readFileSync(new URL('../js/substitute.js', import.meta.url), 'utf8'), m = fs.readFileSync(new URL('../db/migrations/20261218010000_ss_one_way.sql', import.meta.url), 'utf8');
   assert.ok(/'radio'/.test(su) && /'way_worksheet'/.test(su) && /ways: \[v\.way, v\.way_worksheet \? 'worksheet' : ''\]/.test(su), 'จัดสอนแทน / แลกคาบ one-of, ใบงาน extra tick');
-  assert.ok(/sameOnly \|\| k\.same_dept/.test(su.replace('!sameOnly', 'sameOnly')) && /if \(!canSwap\) c\.swap = \[\]/.test(su), 'the choose dialog follows the way');
+  assert.ok(/poolOf\(rows, isSub \? 'sub' : 'swap', w, exc\)/.test(su) && /canSwap = any \|\| w\.includes\('swap'\)/.test(su), 'the choose dialog follows the way');
   const m2 = fs.readFileSync(new URL('../db/migrations/20261218020000_ss_swap_two_weeks.sql', import.meta.url), 'utf8');
   assert.ok(/7 \* g\.g/.test(m2) && /x in \('sub', 'swap'\)/.test(m2), 'swap over two weeks; only sub / swap are one-of');
   assert.ok(/เลือกความประสงค์ได้ 1 แนวทาง/.test(m) && /สอนแทนได้เฉพาะครูกลุ่มสาระเดียวกับครูผู้ลา/.test(m) && /ss_fit_err\(it\.id, 'swap'/.test(m), 'the database checks it too');
@@ -546,4 +546,28 @@ await (async () => {   // ศูนย์สอบจำลอง (async: shortc
   assert.ok(/subOnly \? 'ครูผู้รับสอนแทน' : 'ครูผู้รับแลก'/.test(sf) && /subOnly \? '' : '<th>วันที่แลกคาบ<\/th><th>คาบที่<\/th>/.test(sf) && /repeat\(subOnly \? 7 : 10\)/.test(sf), 'sub only: no swap columns, sign column ครูผู้รับสอนแทน');
   assert.ok(/วิชา \/ ห้อง \(คาบที่แลก\)/.test(sf) && /esc\(x\.swap_subject/.test(sf) && /esc\(x\.swap_grade\)/.test(sf) && /esc\(x\.swap_place\)/.test(sf), 'swap rows print the swapped subject and room');
 } n++; console.log('ok', 'จัดสอนแทน: one way per leave');
+{ // จัดสอนแทน: three types, group first, skip list, exception, Dual Role (19 Dec 2026)
+  const su = fs.readFileSync(new URL('../js/substitute.js', import.meta.url), 'utf8');
+  const src = su.slice(su.indexOf('  function poolOf('), su.indexOf('\n  }\n', su.indexOf('  function poolOf(')) + 4);
+  const poolOf = new Function(src + '; return poolOf;')();
+  const R = [{ user_id: 'a', same_dept: true }, { user_id: 'b', same_dept: false }], O = [{ user_id: 'b', same_dept: false }];
+  assert.equal(poolOf(R, 'sub', ['sub'], false).list.map((k) => k.user_id).join(), 'a', 'type 1: same group only');
+  assert.equal(poolOf(O, 'sub', ['sub'], false).list.length, 0, 'type 1 never opens other groups');
+  assert.equal(poolOf(R, 'sub', ['sub', 'worksheet'], false).list.map((k) => k.user_id).join(), 'a', 'type 2: same group while anyone there passes');
+  const op = poolOf(O, 'sub', ['sub', 'worksheet'], false);
+  assert.ok(op.opened && op.list[0].user_id === 'b', 'type 2: nobody in the group = other groups, with the notice');
+  assert.equal(poolOf(R, 'swap', ['swap'], true).list.map((k) => k.user_id).join(), 'b', 'exception = other groups');
+  assert.equal(poolOf(R, 'sub', [], false).list.length, 2, 'old-flow leave: no group rule');
+  assert.ok(/sessionStorage\.setItem\(skipKey/.test(su) && !/ss_skip|skip.*ss_choose/.test(su.replace(/p_skip/g, '')), 'skip list stays in this tab, never saved');
+  assert.ok(/p_skip: \[\.\.\.skipOf\(id\)\]/.test(su) && /\$\{pub \? '' : `<button class="btn green" id="ss-auto-all"/.test(su), 'auto gets the skip list, and only before publishing (C3)');
+  assert.ok(/exception: \{ reason, note/.test(su) && /ขอเลือกครูต่างกลุ่มสาระ/.test(su) && /EXC = \[\['coord'/.test(su), 'exception with one of 6 reasons');
+  assert.ok(/mode = null/.test(su) && /realArranger\(\) && viewMode\(\) === 'admin'/.test(su) && /linked === false \? 'admin'/.test(su), 'Dual Role: teacher view first, admin view only for arrangers');
+  assert.ok(/ss_place_save/.test(su), 'places are set by admins');
+  const sf = fs.readFileSync(new URL('../js/subform.js', import.meta.url), 'utf8');
+  assert.ok(/p_decision: 'deny_exc'/.test(sf) && /เหตุผล \(ไม่บังคับ\)/.test(sf) && !/required minlength="3" placeholder="เช่น ติดประชุม/.test(sf), 'head refuses one exception period; refusing needs no reason (C1)');
+  const tt = fs.readFileSync(new URL('../js/timetable.js', import.meta.url), 'utf8');
+  assert.ok(/!x\.exception \|\| x\.flow === 'signed'/.test(tt), 'an exception period reaches the timetable only after every approval (C4)');
+  const m = fs.readFileSync(new URL('../db/migrations/20261219030000_ss_exchange_rules.sql', import.meta.url), 'utf8');
+  assert.ok(/p_role in \('head', 'deputy'\) and p_uid = l\.user_id then\s+return false/.test(m) && /ss_place_err/.test(m) && /create function private\.ss_gate/.test(m) && !/'40001'/.test(m), 'database: no self-approval, places, group gate');
+} n++; console.log('ok', 'จัดสอนแทน: three types, group first, skip, exception, Dual Role');
 console.log(`${n} pass`);

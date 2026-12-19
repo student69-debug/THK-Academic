@@ -36,7 +36,7 @@
       return `<p class="ssf-day">${tick(rs.length > 0)} ${act} ${d ? esc(dayText(d)) : 'วัน........... ที่ ........ เดือน ..................... พ.ศ. ........'} โดยมีผู้ปฏิบัติหน้าที่แทนเรียบร้อยแล้ว พร้อมลงลายมือชื่อรับทราบและรับปฏิบัติ ดังนี้</p>
         <table class="ssf-t${subOnly ? ' ssf-sub' : ''}"><thead><tr><th>คาบที่</th><th>เวลา</th><th>ห้องเรียน</th><th>วิชา</th><th>ระดับชั้น / ห้องเรียน</th><th>ผู้ปฏิบัติหน้าที่แทน (ตัวบรรจง)</th>${subOnly ? '' : '<th>วันที่แลกคาบ</th><th>คาบที่</th><th>วิชา / ห้อง (คาบที่แลก)</th>'}<th>ลงชื่อ (${subOnly ? 'ครูผู้รับสอนแทน' : 'ครูผู้รับแลก'})</th></tr></thead><tbody>
         ${rs.map((x) => `<tr class="ssf-row"><td>${esc(x.period)}</td><td>${esc(x.starts || '')}${x.ends ? '–' + esc(x.ends) : ''}</td><td>${esc(x.place || '')}</td><td>${esc(x.subject || '')}</td><td>ม.${esc(x.grade)}/${esc(x.room)}</td>
-          <td>${x.status === 'assigned' ? esc(x.sub_name || '') : x.status === 'none' ? 'ไม่จัด' + (x.note ? ` (${esc(x.note)})` : '') : ''}</td>
+          <td>${x.status === 'assigned' ? esc(x.sub_name || '') + (x.exception ? ' (ข้อยกเว้น)' : '') : x.status === 'none' ? 'ไม่จัด' + (x.note ? ` (${esc(x.note)})` : '') : ''}</td>
           ${subOnly ? '' : `<td>${x.kind === 'swap' && x.swap_day ? esc(shortDay(x.swap_day)) : ''}</td><td>${x.kind === 'swap' ? esc(x.swap_period) : ''}</td><td>${x.kind === 'swap' ? `${esc(x.swap_subject || '')}${x.swap_grade ? ` ม.${esc(x.swap_grade)}/${esc(x.swap_room)}` : ''}${x.swap_place ? ` ห้อง ${esc(x.swap_place)}` : ''}` : ''}</td>`}<td>${img(x.sign_path)}</td></tr>`).join('')}
         ${Array.from({ length: pad }, () => `<tr class="ssf-pad">${'<td>&nbsp;</td>'.repeat(subOnly ? 7 : 10)}</tr>`).join('')}</tbody></table>`;
     };
@@ -77,6 +77,7 @@
     const rowsMine = f.items.filter((x) => (c.rows || []).includes(x.id));
     const signedRows = f.items.filter((x) => x.status === 'assigned' && x.signed_at).length, needRows = f.items.filter((x) => x.status === 'assigned').length;
     const has = (r) => (f.signs || []).some((s) => s.role === r);
+    const excRows = f.items.filter((x) => x.exception && x.status === 'assigned');
     const myRole = c.requester ? 'requester' : c.head ? 'head' : c.deputy ? 'deputy' : rowsMine.length ? 'row' : '';
     const status = l.flow === 'draft' ? '' : `<div class="ssf-status">
         <span class="badge ${has('requester') ? 'b-success' : 'b-neutral'}">ผู้ขออนุญาต ${has('requester') ? 'ลงชื่อแล้ว' : 'ยังไม่ลงชื่อ'}</span>
@@ -103,6 +104,9 @@
             <label class="ssf-opt"><input type="radio" name="ssf-dec" value="other"> อื่น ๆ</label>
             <label class="ssf-opt"><input type="radio" name="ssf-dec" value="deny"> ไม่อนุมัติ (ส่งกลับให้ครูแก้)</label></div>
           <input class="input" id="ssf-note" maxlength="200" placeholder="ระบุความเห็นอื่น / เหตุผลที่ไม่อนุมัติ (3–200 ตัวอักษร)" hidden></div>` : ''}
+        ${myRole === 'head' && excRows.length ? `<div class="notice warn" style="margin:8px 0">${icon('triangle-alert', 'i16')}<div><b>คาบที่ขอข้อยกเว้น (เลือกครูต่างกลุ่มสาระ)</b> · ลงนามเห็นควรอนุญาต = อนุมัติข้อยกเว้น
+          ${excRows.map((x) => `<div class="ssf-exc"><span>${esc(`${UI.fmtDate(x.day)} คาบ ${x.period} ม.${x.grade}/${x.room} · ${x.sub_name || ''}`)}${x.exc_reason ? ` · เหตุผล: ${esc(x.exc_reason)}${x.exc_note ? ` (${esc(x.exc_note)})` : ''}` : ''}</span>
+            <button type="button" class="btn ghost sm" data-ssf-dexc="${esc(x.id)}">ไม่อนุมัติข้อยกเว้นคาบนี้</button></div>`).join('')}</div></div>` : ''}
         <div id="ssf-pad">${SignPad.field(myRole === 'row' ? 'ครูผู้รับแลก' : ROLE_TH[myRole])}</div>
         <div class="actions" style="flex-wrap:wrap"><button class="btn primary" id="ssf-sign">${icon('pen-line')}ลงลายมือชื่อ${myRole === 'row' ? ' (ตกลง)' : ''}</button>
           ${myRole === 'row' ? rowsMine.map((x) => `<button class="btn accent" data-ssf-reject="${esc(x.id)}">${icon('circle-x')}ปฏิเสธ${rowsMine.length > 1 ? ` คาบ ${esc(x.period)} ${esc(shortDay(x.day))}` : ''}</button>`).join('') : ''}</div></div></div>` : '';
@@ -148,11 +152,25 @@
       UI.dialog({
         title: x.kind === 'swap' ? 'ปฏิเสธการแลกคาบ' : 'ปฏิเสธคาบสอนแทน',
         body: `<div class="muted small" style="margin-bottom:8px">${esc(`${UI.fmtDate(x.day)} คาบ ${x.period} ม.${x.grade}/${x.room}`)} · คาบนี้จะกลับเป็น "รอจัด" และครูผู้ลาได้รับแจ้งเหตุผลเพื่อเลือกครูใหม่</div>
-          <div class="field"><label>เหตุผล *</label><input class="input" name="note" maxlength="200" required minlength="3" placeholder="เช่น ติดประชุมคาบนั้น"></div>`,
+          <div class="field"><label>เหตุผล (ไม่บังคับ)</label><input class="input" name="note" maxlength="200" placeholder="เช่น ติดประชุมคาบนั้น"></div>`,
         submitLabel: 'ปฏิเสธ', submitClass: 'accent',
         onSubmit: async (v) => {
-          await Store.rpc('ss_sign', { p_leave: l.id, p_role: 'row', p_item: x.id, p_decision: 'deny', p_note: v.note, p_path: null, p_rev: l.rev });
+          await Store.rpc('ss_sign', { p_leave: l.id, p_role: 'row', p_item: x.id, p_decision: 'deny', p_note: v.note || null, p_path: null, p_rev: l.rev });
           UI.toast('ปฏิเสธแล้ว · แจ้งครูผู้ลาแล้ว', 'success'); page(id);
+        },
+      });
+    }));
+    // owner (19 Dec 2026): the head turns down the exception of ONE period; only that period goes back, the others keep their signatures
+    document.querySelectorAll('[data-ssf-dexc]').forEach((b) => b.addEventListener('click', () => {
+      const x = excRows.find((r) => r.id === b.dataset.ssfDexc);
+      UI.dialog({
+        title: 'ไม่อนุมัติข้อยกเว้น',
+        body: `<div class="muted small" style="margin-bottom:8px">${esc(`${UI.fmtDate(x.day)} คาบ ${x.period} ม.${x.grade}/${x.room}`)} · คาบนี้จะกลับเป็น "รอจัด" ครูผู้ลาได้รับแจ้งให้เลือกครูใหม่ คาบอื่นคงไว้</div>
+          <div class="field"><label>เหตุผล (ไม่บังคับ)</label><input class="input" name="note" maxlength="200"></div>`,
+        submitLabel: 'ไม่อนุมัติข้อยกเว้น', submitClass: 'accent',
+        onSubmit: async (v) => {
+          await Store.rpc('ss_sign', { p_leave: l.id, p_role: 'head', p_item: x.id, p_decision: 'deny_exc', p_note: v.note || null, p_path: null, p_rev: l.rev });
+          UI.toast('ส่งคาบนี้กลับให้ครูผู้ลาเลือกใหม่แล้ว', 'success'); page(id);
         },
       });
     }));

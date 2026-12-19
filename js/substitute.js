@@ -11,7 +11,26 @@
   const hm = (t) => String(t || '').slice(0, 5);
   let periods = null, people = null;
 
-  const arranger = () => !!Store.arranger;
+  // Dual Role (owner, 19 Dec 2026): an arranger who also teaches (confirmed timetable name) starts in มุมมองครู every time the menu
+  // is entered; the database applies the same rules in both views, the view only changes what this page shows
+  let mode = null, linked = null;
+  if (typeof window.addEventListener === 'function') window.addEventListener('hashchange', () => { if (!/^#\/sub/.test(location.hash)) mode = null; });
+  const realArranger = () => !!Store.arranger;
+  const viewMode = () => (!realArranger() ? 'teacher' : linked === false ? 'admin' : (mode || 'teacher'));
+  const arranger = () => realArranger() && viewMode() === 'admin';
+  async function loadLinked() {
+    if (linked !== null || !realArranger()) return;
+    const { data, error } = await Store.sb.from('tt_teachers').select('name').eq('user_id', Store.profile.id).eq('confirmed', true).limit(1);
+    linked = !error && !!(data && data.length);
+  }
+  const modeBar = () => !realArranger() ? '' : linked === false
+    ? `<div class="notice info" style="margin-bottom:8px">${icon('info', 'i16')}<div>มุมมองผู้ดูแลระบบ · บัญชีนี้ยังไม่ได้จับคู่กับชื่อครูในตารางสอน จึงไม่มีมุมมองครู</div></div>`
+    : `<div class="seg ss-mode" role="tablist" aria-label="มุมมอง"><button type="button" role="tab" data-mode="teacher" class="${viewMode() === 'teacher' ? 'on' : ''}" aria-selected="${viewMode() === 'teacher'}">${icon('user-round', 'i16')}มุมมองครู</button><button type="button" role="tab" data-mode="admin" class="${viewMode() === 'admin' ? 'on' : ''}" aria-selected="${viewMode() === 'admin'}">${icon('shield', 'i16')}มุมมองผู้ดูแลระบบ</button></div>`;
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('click', (e) => {
+    const b = e.target.closest('.ss-mode [data-mode]'); if (!b || b.dataset.mode === viewMode()) return;
+    mode = b.dataset.mode; people = null;
+    if (location.hash === '#/sub') App.render(); else App.go('#/sub');   // start the new view from its first tab, nothing carried over
+  });
   async function loadPeriods() {
     if (periods) return periods;
     const { data, error } = await Store.sb.from('tt_periods').select('year,term,period,starts,ends').order('year', { ascending: false }).order('term', { ascending: false }).order('period');
@@ -68,17 +87,34 @@
         orig_name: r.sub_name, note: `แลกคาบกับ ${r.sub_name || ''}` })))
     .sort((a, b) => (a.day + String(a.period).padStart(2, '0')).localeCompare(b.day + String(b.period).padStart(2, '0')));
   const reasons = new Map();   // item id -> reason text from the last auto run (this tab only)
+  // ข้ามรายชื่อครั้งนี้: per leave, this browser tab only; never stored in the database, logs or reports (owner, 19 Dec 2026)
+  const skipKey = (lid) => 'ss-skip:' + lid;
+  const skipOf = (lid) => { try { return new Set(JSON.parse(sessionStorage.getItem(skipKey(lid)) || '[]')); } catch (e) { return new Set(); } };
+  const skipSet = (lid, set) => { try { sessionStorage.setItem(skipKey(lid), JSON.stringify([...set])); } catch (e) { /* storage off: the skip lasts for this window only */ } };
+  const EXC = [['coord', 'ไม่สามารถประสานงานภายในกลุ่มสาระได้'], ['busy', 'ครูภายในกลุ่มสาระไม่สะดวกรับคาบ'], ['pref', 'ไม่สะดวกประสานงานภายในกลุ่มสาระ'],
+    ['arranged', 'ได้ประสานงานกับครูต่างกลุ่มสาระไว้แล้ว'], ['teach', 'ความเหมาะสมในการจัดการเรียนการสอน'], ['other', 'อื่น ๆ (ระบุ)']];
+  const excBadge = (x) => x.exception ? ` <span class="badge b-warning">ข้อยกเว้น${x.flow === 'signed' ? '' : ' · รออนุมัติ'}</span>` : '';
+  // which list the picker may show (spec 2.5): type 1 = same group only; types 2 / 3 = same group while anyone there passes, else other groups
+  function poolOf(rows, kind, w, exc) {
+    const any = !w.some((k) => ['sub', 'swap', 'worksheet'].includes(k));
+    if (any) return { list: rows, opened: false, inGroup: rows.filter((k) => k.same_dept).length };
+    const ins = rows.filter((k) => k.same_dept), outs = rows.filter((k) => !k.same_dept);
+    if (kind === 'sub' && !w.includes('worksheet')) return { list: ins, opened: false, inGroup: ins.length, type1: true };
+    if (exc) return { list: outs, opened: false, inGroup: ins.length, exc: true };
+    return ins.length ? { list: ins, opened: false, inGroup: ins.length } : { list: outs, opened: outs.length > 0, inGroup: 0 };
+  }
 
   const tabsBar = (cur) => {
     // owner (16 Dec 2026): every teacher records and arranges their own leave; arrangers see everyone's
     const t = [['mine', 'จัดสอนแทน'],   // owner, 17 Dec 2026: tab renamed (was สอนแทนของฉัน)
        ['day', 'ตารางสอนแทนรายวัน'], ['leaves', arranger() ? 'การลา / ไปราชการ' : 'การลาของฉัน']].concat(arranger() ? [['report', 'รายงาน'], ['settings', 'ตั้งค่า']] : []);
-    return `<div class="tabs">${t.map(([k, l]) => `<a href="#/sub${k === 'mine' ? '/mine' : '?tab=' + k}" class="${k === cur ? 'on' : ''}">${esc(l)}</a>`).join('')}${CL.tab('#/sub?tab=history', cur === 'history')}</div>`;
+    return `${modeBar()}<div class="tabs">${t.map(([k, l]) => `<a href="#/sub${k === 'mine' ? '/mine' : '?tab=' + k}" class="${k === cur ? 'on' : ''}">${esc(l)}</a>`).join('')}${CL.tab('#/sub?tab=history', cur === 'history')}</div>`;
   };
   const out = (cur, html) => App.setPage('จัดสอนแทน', `${tabsBar(cur)}<div style="margin-top:12px">${html}</div>`);
   const fail = (cur, e) => out(cur, `<div class="card"><div class="card-body">${UI.empty('โหลดไม่สำเร็จ: ' + (e.message || e), 'triangle-alert')}</div></div>`);
 
   async function page(q, path) {
+    await loadLinked().catch(() => { linked = false; });
     if (path.startsWith('sub/leave/')) {
       out('leaves', '<div class="card"><div class="card-body">กำลังโหลด…</div></div>');
       try { await loadPeriods(); return await arrange(path.slice(10)); } catch (e) { return fail('leaves', e); }
@@ -291,7 +327,7 @@
     if (ty) { ty.addEventListener('change', showHead); showHead(); }
   }
   async function leaves() {
-    const ls = await Store.rpc('ss_leave_list'), ar = arranger();
+    const ar = arranger(), ls = ((await Store.rpc('ss_leave_list')) || []).filter((l) => ar || l.user_id === Store.profile.id);
     out('leaves', `${ar ? '' : `<div class="notice info" style="margin-bottom:12px">${icon('info', 'i16')}<div>บันทึกการลาของคุณ แล้วกด "จัดคาบ" เลือกครูสอนแทน / แลกคาบเอง (ระบบเรียงครูที่เหมาะให้) จากนั้นตรวจทานและประกาศ ครูที่รับคาบ หัวหน้ากลุ่มสาระ และรองผู้อำนวยการจะได้รับแจ้งให้ลงชื่อ</div></div>`}
       <div class="card"><div class="card-body">${ls.length ? `<div class="tbl-wrap"><table class="tbl" id="ss-lv"><thead><tr><th>ครู</th><th>ประเภท</th><th>วันที่</th><th>คาบ</th><th>สถานะ</th><th></th></tr></thead><tbody>
       ${ls.map((l) => `<tr><td><b>${esc(l.name)}</b>${l.note ? `<div class="muted small">${esc(l.note)}</div>` : ''}</td><td>${esc(l.subject_kind ? (TYPES.find((x) => x[0] === l.subject_kind) || [])[1] : KIND[l.kind] || l.kind)}${l.form ? ` ${flowBadge(l.flow)}` : ''}</td>
@@ -316,29 +352,30 @@
     const pub = l.flow !== 'draft', days = [...new Set(items.map((x) => x.day))];
     const waiting = items.filter((x) => x.status === 'waiting').length;
     const row = (x) => `<tr data-id="${esc(x.id)}"><td>${esc(periodText(x.period))}</td><td><b>${esc(cls(x))}</b><div class="small">${esc(x.subject || '')}</div></td>
-      <td>${x.status === 'waiting' ? '<span class="badge b-warning">รอจัด</span>' : choiceText(x)}${x.status === 'assigned' && x.run > f.max_run ? ` <span class="badge b-warning">สอนติดกัน ${Number(x.run)} คาบ</span>` : ''}
+      <td>${x.status === 'waiting' ? '<span class="badge b-warning">รอจัด</span>' : choiceText(x)}${excBadge({ ...x, flow: l.flow })}${x.status === 'assigned' && x.run > f.max_run ? ` <span class="badge b-warning">สอนติดกัน ${Number(x.run)} คาบ</span>` : ''}
         ${x.signed_at ? ' <span class="badge b-success">ลงชื่อแล้ว</span>' : ''}${reasons.has(x.id) ? `<div class="muted small">${esc(reasons.get(x.id))}</div>` : ''}</td>
       <td><button type="button" class="btn ${x.locked ? 'amber' : 'ghost'} sm" data-lock aria-pressed="${x.locked ? 'true' : 'false'}" title="ล็อกแล้วจัดอัตโนมัติจะไม่เปลี่ยนคาบนี้">${icon(x.locked ? 'lock' : 'lock-open', 'i16')}${x.locked ? 'ล็อก' : 'ไม่ล็อก'}</button></td>
       <td><div class="row-acts"><button type="button" class="btn blue sm" data-choose>${icon('user-round-check', 'i16')}เลือก</button><button type="button" class="btn ghost sm" data-none>ไม่จัด</button>
-        ${x.status !== 'waiting' ? '<button type="button" class="btn ghost sm" data-clear>ล้าง</button>' : ''}<button type="button" class="btn secondary sm" data-one title="จัดอัตโนมัติคาบนี้" aria-label="จัดอัตโนมัติคาบนี้">${icon('wand-sparkles', 'i16')}</button></div></td></tr>`;
+        ${x.status !== 'waiting' ? '<button type="button" class="btn ghost sm" data-clear>ล้าง</button>' : ''}${pub ? '' : `<button type="button" class="btn secondary sm" data-one title="จัดอัตโนมัติคาบนี้" aria-label="จัดอัตโนมัติคาบนี้">${icon('wand-sparkles', 'i16')}</button>`}</div></td></tr>`;
     out('leaves', `<div class="page-head acts-only"><div class="actions">
         <a class="btn ghost" href="#/sub?tab=leaves">${icon('arrow-left')}${arranger() ? 'การลาทั้งหมด' : 'การลาของฉัน'}</a>
-        <button class="btn green" id="ss-auto-all">${icon('wand-sparkles')}จัดอัตโนมัติทั้งหมด</button>
+        ${pub ? '' : `<button class="btn green" id="ss-auto-all">${icon('wand-sparkles')}จัดอัตโนมัติทั้งหมด</button>`}
         ${l.status === 'active' ? `<button class="btn blue" id="ss-edit-leave">${icon('pencil')}แก้ไขการลา</button><button class="btn amber" id="ss-cancel-leave">${icon('trash-2')}ยกเลิกการลา</button>` : ''}
         <a class="btn primary" href="#/sub/form/${esc(l.id)}">${icon('file-signature')}${pub ? 'ดูแบบฟอร์ม / ลงชื่อ' : l.user_id === Store.profile.id && l.subject_kind ? 'ตรวจทานและยืนยัน' : 'ตรวจทานและประกาศ'}</a></div></div>
       ${!pub && l.returned_note ? `<div class="notice danger" style="margin-bottom:12px">${icon('circle-x', 'i16')}<div><b>ไม่อนุมัติ · ส่งกลับให้แก้ไข</b> โดย ${esc(l.returned_by || '')}<br>เหตุผล: ${esc(l.returned_note)}<br>แก้ไขคาบ / การลาแล้วกด "ตรวจทานและยืนยัน" อีกครั้ง</div></div>` : ''}
       <div class="card"><div class="card-body"><b>${esc(l.name || '')}</b> · ${esc((TYPES.find((x) => x[0] === (l.subject_kind || l.kind)) || [])[1] || '')} · ${range(l.from_date, l.to_date)} ${flowBadge(l.flow)}
         <div class="muted small">คาบทั้งหมด ${items.length} · รอจัด ${waiting} · ล็อกไว้ ${items.filter((x) => x.locked).length} · เรียงครูแทน: กลุ่มสาระเดียวกันก่อน แล้วดูคาบสอนในวัน คาบติดกัน (ไม่เกิน ${Number(f.max_run)}) และจำนวนครั้งที่สอนแทน</div>
-        ${pub ? `<div class="notice warn" style="margin-top:8px">${icon('triangle-alert', 'i16')}<div>ประกาศแล้ว · ถ้าเปลี่ยนคาบใด ครูแถวนั้น หัวหน้ากลุ่มสาระ และรองผู้อำนวยการต้องลงชื่อใหม่</div></div>` : ''}</div></div>
-      ${days.map((d) => `<div class="card" style="margin-top:12px"><div class="card-body"><div class="ss-dayhead"><h3>${fmtDate(d)}</h3><button type="button" class="btn secondary sm" data-day="${esc(d)}">${icon('wand-sparkles', 'i16')}จัดอัตโนมัติวันนี้</button></div>
+        ${pub ? `<div class="notice warn" style="margin-top:8px">${icon('triangle-alert', 'i16')}<div>ประกาศแล้ว · จัดอัตโนมัติไม่ได้แล้ว เปลี่ยนครูทีละคาบ · ถ้าเปลี่ยนคาบใด ครูแถวนั้น หัวหน้ากลุ่มสาระ และรองผู้อำนวยการต้องลงชื่อใหม่</div></div>` : `<div class="muted small" style="margin-top:6px">จัดอัตโนมัติเป็นฉบับร่าง ยังไม่ส่งถึงใคร · ตรวจ / เปลี่ยนครูได้ก่อนกด "ตรวจทานและ${l.user_id === Store.profile.id && l.subject_kind ? 'ยืนยัน' : 'ประกาศ'}"</div>`}</div></div>
+      ${days.map((d) => `<div class="card" style="margin-top:12px"><div class="card-body"><div class="ss-dayhead"><h3>${fmtDate(d)}</h3>${pub ? '' : `<button type="button" class="btn secondary sm" data-day="${esc(d)}">${icon('wand-sparkles', 'i16')}จัดอัตโนมัติวันนี้</button>`}</div>
         <div class="tbl-wrap"><table class="tbl ss-arr" data-no-page><thead><tr><th>คาบ</th><th>ห้อง / วิชา</th><th>ที่จัดไว้</th><th>ล็อก</th><th></th></tr></thead><tbody>${items.filter((x) => x.day === d).map(row).join('')}</tbody></table></div></div></div>`).join('')
         || `<div class="card" style="margin-top:12px"><div class="card-body">${UI.empty('ไม่มีคาบที่ต้องจัด', 'calendar-check')}</div></div>`}`);
+    const editLeave = async () => { try { const z = ((await Store.rpc('ss_leave_list')) || []).find((y) => y.id === l.id); if (z) leaveDialog(z); } catch (err) { UI.toast(err.message, 'error'); } };
     const ask = async () => !pub || UI.confirm('ประกาศแล้ว เปลี่ยนแล้วครูแถวนี้ หัวหน้ากลุ่มสาระ และรองผู้อำนวยการต้องลงชื่อใหม่ ทำต่อไหม?', { title: 'แก้หลังประกาศ', ok: 'ทำต่อ', tone: 'warn' });
     const runAuto = async (dayList, item) => {
       let ok = 0, sw = 0, miss = 0;
       for (const d of dayList) {
-        const r = await Store.rpc('ss_auto', { p_leave: id, p_day: d, p_item: item || null });   // one day per call keeps each call short
-        (r.items || []).forEach((x) => { if (x.kind === 'sub') ok++; else if (x.kind === 'swap') sw++; else { miss++; reasons.set(x.id, reasonText(x.reasons)); } if (x.kind) reasons.delete(x.id); });
+        const r = await Store.rpc('ss_auto', { p_leave: id, p_day: d, p_item: item || null, p_skip: [...skipOf(id)] });   // one day per call keeps each call short
+        (r.items || []).forEach((x) => { if (x.kind === 'sub') ok++; else if (x.kind === 'swap') sw++; else { miss++; reasons.set(x.id, (x.reasons && x.reasons.skipped_all ? 'ครูในกลุ่มที่เหลือถูกข้ามทั้งหมด · ใช้ "ขอเลือกครูต่างกลุ่มสาระ" ในหน้าต่างเลือก · ' : '') + reasonText(x.reasons)); } if (x.kind) reasons.delete(x.id); });
       }
       UI.toast(`จัดครูแทน ${ok} · แลกคาบ ${sw}${miss ? ` · ไม่พบครูที่เหมาะ ${miss} คาบ (ดูเหตุผลใต้คาบ)` : ''}`, miss ? 'warn' : 'success');
       App.render();
@@ -352,7 +389,8 @@
       if (!(await UI.confirm(`ยกเลิกการลาของ ${l.name || ''}? คาบสอนแทนทั้งหมดของการลานี้จะถูกยกเลิก และครูแทนได้รับแจ้ง`, { title: 'ยกเลิกการลา', ok: 'ยกเลิกการลา', tone: 'danger' }))) return;
       try { await Store.rpc('ss_leave_cancel', { p_id: l.id }); UI.toast('ยกเลิกแล้ว', 'success'); App.go('#/sub?tab=leaves'); } catch (err) { UI.toast(err.message, 'error'); }
     });
-    $('#ss-auto-all').addEventListener('click', async (e) => {
+    const autoAll = $('#ss-auto-all');   // not drawn after publishing (C3)
+    if (autoAll) autoAll.addEventListener('click', async (e) => {
       if (!(await UI.confirm('ให้ระบบจัดทุกคาบที่ไม่ได้ล็อก (คาบที่เลือกเองถูกล็อกไว้แล้ว ไม่เปลี่ยน)?', { title: 'จัดอัตโนมัติทั้งหมด', ok: 'จัดอัตโนมัติ' })) || !(await ask())) return;
       const b = e.currentTarget; b.disabled = true;
       try { await runAuto(days); } catch (err) { UI.toast(err.message, 'error'); b.disabled = false; }
@@ -367,7 +405,7 @@
       const x = items.find((y) => y.id === b.closest('tr').dataset.id); if (!x) return;
       try {
         if (b.hasAttribute('data-lock')) { b.disabled = true; await Store.rpc('ss_lock', { p_id: x.id, p_on: !x.locked }); return App.render(); }
-        if (b.hasAttribute('data-choose')) return chooseDialog(x, f, ask);
+        if (b.hasAttribute('data-choose')) return chooseDialog(x, f, ask, editLeave);
         if (b.hasAttribute('data-none')) return noneDialog(x, ask);
         if (b.hasAttribute('data-clear')) {
           if (!(await ask())) return;
@@ -378,53 +416,80 @@
     }));
   }
 
-  async function chooseDialog(x, f, ask) {
+  async function chooseDialog(x, f, ask, editLeave) {
     const d = UI.dialog({ title: `จัดคาบ · ${cls(x)} ${periodText(x.period)}`, size: 'lg', body: 'กำลังหาครูที่เหมาะสม…', undo: false, footer: '<button type="button" class="btn ghost" data-close>ปิด</button>' });
     let c;
     try { c = await Store.rpc('ss_choices', { p_id: x.id }); } catch (e) { d.close(); return UI.toast(e.message, 'error'); }
-    // the leave's way (owner, 18 Dec 2026): sub = same กลุ่มสาระ only, swap = แลกคาบ only, worksheet = any free teacher; none = old rules
+    // spec 19 Dec 2026: 1 สอนแทนอย่างเดียว = same group only · 2 สอนแทน + ใบงาน / 3 แลกคาบ = same group first, other groups only when
+    // nobody there passes or through "ขอเลือกครูต่างกลุ่มสาระ" (an exception the head approves); the database checks the same
     const w = c.ways || [], any = !w.some((k) => ['sub', 'swap', 'worksheet'].includes(k));
-    const canSub = any || w.includes('sub') || w.includes('worksheet'), canSwap = any || w.includes('swap'), sameOnly = !any && !w.includes('worksheet');
-    const pool = canSub ? c.sub.filter((k) => !sameOnly || k.same_dept) : [];
-    if (!canSwap) c.swap = [];
-    const free = pool.filter((k) => !k.busy), busy = pool.filter((k) => k.busy);
-    const BUSY = { leave: 'ลา / ไปราชการวันนี้', class: 'ติดสอนตามตารางคาบนี้', sub: 'ติดสอนแทนคาบนี้', swap: 'ติดสอนคาบที่แลกไว้' };
-    const tags = (k) => [k.busy ? [BUSY[k.busy] || k.busy, 'b-danger'] : null, k.same_dept ? ['กลุ่มสาระเดียวกัน', 'b-purple'] : null,
-      [`สอนวันนี้ ${Number(k.periods_today)} คาบ`, 'b-neutral'], [`ติดกัน ${Number(k.run_if)} คาบ`, k.run_if > c.max_run ? 'b-warning' : 'b-neutral'],
-      [k.subs_term ? `สอนแทนแล้ว ${Number(k.subs_term)} คาบ` : 'ยังไม่เคยสอนแทน', k.subs_term ? 'b-neutral' : 'b-info'],
-      k.has_tt ? null : ['ยังไม่มีตารางสอนในระบบ · ตรวจเองว่าว่าง', 'b-warning'], k.duty ? [`มีภาระงาน: ${k.duty}`, 'b-warning'] : null].filter(Boolean)
-      .map(([t, tone]) => `<span class="badge ${tone}">${esc(t)}</span>`).join('');
-    const subRow = (k, i) => `<div class="list-row ss-cand" data-s="${esc(String(k.name || '').toLowerCase())}"><div class="grow"><b>${i < 3 && !k.busy ? `${i + 1}. ` : ''}${esc(k.name || '')}</b>${k.dept ? `<span class="muted small"> · ${esc(k.dept)}</span>` : ''}
-      <div class="ss-tags">${tags(k)}</div></div>${k.busy ? '' : `<button type="button" class="btn blue sm" data-u="${esc(k.user_id)}">เลือก</button>`}</div>`;
-    const swRow = (o) => `<div class="list-row ss-cand"><div class="grow"><b>${esc(o.name || '')}</b>${o.dept ? `<span class="muted small"> · ${esc(o.dept)}</span>` : ''}
-      <div class="small">สอน ${esc(o.subject || '')} ${esc(`ม.${o.grade}/${o.room}`)} · ${fmtDate(o.swap_day)} คาบ ${Number(o.swap_period)}${o.starts ? ` (${esc(o.starts)}–${esc(o.ends)})` : ''}</div>
-      <div class="muted small">ครู${esc(o.name || '')}มาสอนคาบนี้แทน · ครูที่ลาไปสอนคาบ ${Number(o.swap_period)} ของ${fmtDate(o.swap_day)}แทน</div></div>
-      <button type="button" class="btn green sm" data-sw="${esc(o.user_id)}|${esc(o.swap_day)}|${Number(o.swap_period)}">แลก</button></div>`;
+    const canSub = any || w.includes('sub') || w.includes('worksheet'), canSwap = any || w.includes('swap');
+    const type1 = !any && !w.includes('worksheet') && !w.includes('swap');
+    const lid = f.leave.id, skip = skipOf(lid);
+    const free = c.sub.filter((k) => !k.busy);
+    let exc = false, reason = '', note = '', tab = canSub ? 'sub' : 'swap';
+    if (c.exception && c.exception.on) { exc = true; reason = c.exception.reason || ''; note = c.exception.note || ''; }
     const body = d.form.querySelector('.dialog-body');
-    const draw = (tab) => {
-      body.innerHTML = `<div class="muted small">${esc(x.subject || '')} · ${fmtDate(x.day)} · ตอนนี้: ${choiceText(x)}</div>
-        <div class="seg" style="margin:8px 0" role="tablist">${canSub ? `<button type="button" role="tab" data-tab="sub" class="${tab === 'sub' ? 'on' : ''}" aria-selected="${tab === 'sub'}">สอนแทน <span class="n">${free.length}</span></button>` : ''}
-          ${canSwap ? `<button type="button" role="tab" data-tab="swap" class="${tab === 'swap' ? 'on' : ''}" aria-selected="${tab === 'swap'}">แลกคาบ <span class="n">${c.swap.length}</span></button>` : ''}</div>
-        ${any ? '' : `<div class="muted small">การลานี้เลือก: ${esc(WAYS.filter(([k]) => w.includes(k)).map((x) => x[2]).join(' · '))}</div>`}
-        ${!free.length && !c.swap.length ? `<div class="notice warn">${icon('triangle-alert', 'i16')}<div>ไม่มีครูที่จัดได้ · ${esc(reasonText(c.reasons))}</div></div>` : ''}
-        ${tab === 'sub' ? `<div class="field" style="margin:8px 0"><label>ค้นหาชื่อครู</label><input class="input" id="ss-f" placeholder="ชื่อครู"></div>
-          <div class="muted small">${sameOnly ? 'เฉพาะครูกลุ่มสาระเดียวกัน · ' : 'เรียง: กลุ่มสาระเดียวกันก่อน · '} ไม่สอนติดกันเกิน ${Number(c.max_run)} คาบ · สอนวันนี้น้อย · สอนแทนน้อย</div>
-          ${free.map(subRow).join('') || UI.empty('ไม่มีครูว่างคาบนี้', 'user-round-x')}
-          ${busy.length ? `<details style="margin-top:8px"><summary>ครูที่ไม่ว่างคาบนี้ (${busy.length})</summary>${busy.map(subRow).join('')}</details>` : ''}`
-        : `<div class="muted small">ครูที่สอนห้อง ${esc(cls(x))} และว่างตรงกันทั้งสองฝั่ง (สัปดาห์นี้หรือสัปดาห์ถัดไป)</div>${c.swap.map(swRow).join('') || UI.empty('ไม่มีคาบที่แลกได้', 'arrow-left-right')}`}`;
-      UI.refreshIcons();
+    const light = (rows) => new Set(rows.slice().sort((a, b) => (a.periods_today + a.subs_month) - (b.periods_today + b.subs_month)).slice(0, 3).map((k) => k.user_id));
+    const subRow = (k, low) => `<div class="list-row ss-cand${skip.has(k.user_id) ? ' ss-skipped' : ''}" data-s="${esc(String(k.name || '').toLowerCase())}">
+      ${UI.staffAvatar(k.user_id, k.name || '', 'ss-av')}<div class="grow"><b>${esc(k.name || '')}</b>${low.has(k.user_id) ? ' <span class="badge b-success">ภาระน้อย</span>' : ''}
+        <div class="muted small">${esc(k.dept || 'ไม่ระบุกลุ่มสาระ')} · ว่างคาบนี้${k.has_tt ? '' : ' (ยังไม่มีตารางสอนในระบบ · ตรวจเองว่าว่าง)'}</div>
+        <div class="ss-tags"><span class="badge b-neutral">วันนี้สอน ${Number(k.periods_today)} คาบ</span><span class="badge b-neutral">เดือนนี้สอนแทน ${Number(k.subs_month || 0)} คาบ</span>${k.run_if > c.max_run ? `<span class="badge b-warning">ติดกัน ${Number(k.run_if)} คาบ (เกิน ${Number(c.max_run)})</span>` : ''}${k.duty ? `<span class="badge b-warning">มีภาระงาน: ${esc(k.duty)}</span>` : ''}</div></div>
+      <div class="ss-pick">${skip.has(k.user_id) ? `<button type="button" class="btn ghost sm" data-unskip="${esc(k.user_id)}">ยกเลิกการข้าม</button>`
+        : `<button type="button" class="btn blue sm" data-u="${esc(k.user_id)}">เลือกครูคนนี้</button><button type="button" class="btn ghost sm" data-skip="${esc(k.user_id)}">ข้ามรายชื่อครั้งนี้</button>`}</div></div>`;
+    const swRow = (o) => `<div class="list-row ss-cand${skip.has(o.user_id) ? ' ss-skipped' : ''}" data-s="${esc(String(o.name || '').toLowerCase())}">
+      ${UI.staffAvatar(o.user_id, o.name || '', 'ss-av')}<div class="grow"><b>${esc(o.name || '')}</b><div class="muted small">${esc(o.dept || 'ไม่ระบุกลุ่มสาระ')}</div>
+        <div class="small">แลกกับ ${fmtDate(o.swap_day)} คาบ ${Number(o.swap_period)}${o.starts ? ` (${esc(o.starts)}–${esc(o.ends)})` : ''} · ${esc(o.subject || '')} ${esc(`ม.${o.grade}/${o.room}`)}${o.place ? ` · ห้อง ${esc(o.place)}` : ''}</div>
+        <div class="muted small">ครู${esc(o.name || '')}มาสอนวิชาตัวเองคาบนี้ · ครูผู้ลาไปสอนวิชาตัวเองคาบ ${Number(o.swap_period)} ของ${fmtDate(o.swap_day)}</div></div>
+      <div class="ss-pick">${skip.has(o.user_id) ? `<button type="button" class="btn ghost sm" data-unskip="${esc(o.user_id)}">ยกเลิกการข้าม</button>`
+        : `<button type="button" class="btn green sm" data-sw="${esc(o.user_id)}|${esc(o.swap_day)}|${Number(o.swap_period)}">เลือกคู่แลก</button><button type="button" class="btn ghost sm" data-skip="${esc(o.user_id)}">ข้ามรายชื่อครั้งนี้</button>`}</div></div>`;
+    const draw = () => {
+      const isSub = tab === 'sub', rows = isSub ? free : c.swap;
+      const p = poolOf(rows, isSub ? 'sub' : 'swap', w, exc), shown = p.list.filter((k) => !skip.has(k.user_id)), skipped = p.list.filter((k) => skip.has(k.user_id));
+      const low = isSub ? light(shown) : new Set();
+      const canExc = !any && !p.type1 && p.inGroup > 0 && !exc && (isSub ? w.includes('worksheet') : true);
+      body.innerHTML = `<div class="muted small">${esc(x.subject || '')} · ${fmtDate(x.day)} · ตอนนี้: ${choiceText(x)}${x.exception ? ' <span class="badge b-warning">ข้อยกเว้น</span>' : ''}</div>
+        ${canSub && canSwap ? `<div class="seg" style="margin:8px 0" role="tablist"><button type="button" role="tab" data-tab="sub" class="${isSub ? 'on' : ''}" aria-selected="${isSub}">สอนแทน</button><button type="button" role="tab" data-tab="swap" class="${isSub ? '' : 'on'}" aria-selected="${!isSub}">แลกคาบ</button></div>` : ''}
+        ${any ? '' : `<div class="muted small">การลานี้เลือก: ${esc(WAYS.filter(([k]) => w.includes(k)).map((y) => y[2]).join(' · '))}</div>`}
+        <div class="notice info" style="margin:8px 0">${icon('info', 'i16')}<div>${exc ? 'ข้อยกเว้น: แสดงครูต่างกลุ่มสาระ · หัวหน้ากลุ่มสาระอนุมัติตอนลงนาม · คาบนี้ยังไม่เข้าตารางจริงจนกว่าตอบรับและอนุมัติครบ'
+          : p.type1 ? `สอนแทนอย่างเดียว: เฉพาะครูกลุ่มสาระ${esc(c.orig_dept || 'เดียวกัน')}ที่ว่าง`
+          : p.opened ? 'ไม่พบครูภายในกลุ่มสาระที่สามารถจัดคาบได้ ระบบจึงเปิดให้ค้นหาครูต่างกลุ่มสาระ'
+          : any ? 'เลือกครูที่ว่างได้ทุกกลุ่มสาระ (การลาแบบเดิม)' : `แสดงเฉพาะครูกลุ่มสาระ${esc(c.orig_dept || 'เดียวกัน')}ที่${isSub ? 'ว่าง' : 'แลกได้'}`} · เลือกใครก็ได้ในรายชื่อ ระบบแค่แนะนำ</div></div>
+        ${exc ? `<div class="form-grid"><div class="field"><label for="ss-exr">เหตุผลขอข้อยกเว้น</label><select class="input" id="ss-exr" required><option value="">— เลือกเหตุผล —</option>${EXC.map(([k, t]) => `<option value="${k}" ${k === reason ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
+          <div class="field" id="ss-exn-f" ${reason === 'other' ? '' : 'hidden'}><label for="ss-exn">ระบุเหตุผล</label><input class="input" id="ss-exn" maxlength="200" value="${esc(note)}"></div></div>
+          <button type="button" class="btn ghost sm" data-noexc>${icon('arrow-left', 'i16')}กลับไปเลือกครูในกลุ่มสาระ</button>` : ''}
+        <div class="field" style="margin:8px 0"><label for="ss-f">ค้นหาชื่อครู</label><input class="input" id="ss-f" placeholder="ชื่อครู"></div>
+        ${shown.map((k) => (isSub ? subRow(k, low) : swRow(k))).join('') || `<div class="notice warn">${icon('triangle-alert', 'i16')}<div>${p.type1
+          ? `ไม่มีครูกลุ่มสาระเดียวกันให้เลือก${skipped.length ? ' (ข้ามไว้ ' + skipped.length + ' คน)' : ''} · แนะนำแก้การลา เพิ่ม "ใบงาน" จึงเลือกครูต่างกลุ่มได้`
+          : `ไม่มี${isSub ? 'ครูว่าง' : 'คู่แลก'}ให้เลือก · ${esc(reasonText(c.reasons))}`}</div></div>`}
+        ${p.type1 && !shown.length && editLeave ? '<button type="button" class="btn amber" data-addws>แก้การลา เพิ่มใบงาน</button>' : ''}
+        ${skipped.length ? `<details style="margin-top:8px"><summary>ข้ามไว้ในคำขอนี้ (${skipped.length})</summary>${skipped.map((k) => (isSub ? subRow(k, new Set()) : swRow(k))).join('')}</details>` : ''}
+        ${canExc ? `<div class="ss-exc"><div class="muted small">ประสานงานในกลุ่มสาระไม่ได้ / ไม่สะดวก?</div><button type="button" class="btn amber" data-exc>${icon('shuffle', 'i16')}ขอเลือกครูต่างกลุ่มสาระ</button></div>` : ''}
+        ${!any && p.type1 && free.some((k) => !k.same_dept) ? '<div class="muted small" style="margin-top:8px">สอนแทนอย่างเดียวขอข้อยกเว้นไม่ได้ ถ้าจะให้ครูต่างกลุ่มสอนแทน ต้องมีใบงาน</div>' : ''}`;
+      UI.refreshIcons(); UI.hydratePhotos(body);
       const fi = body.querySelector('#ss-f');
-      if (fi) fi.addEventListener('input', (e) => { const s = e.target.value.trim().toLowerCase(); body.querySelectorAll('.ss-cand').forEach((y) => { y.hidden = !!s && !y.dataset.s.includes(s); }); });
+      fi.addEventListener('input', (e) => { const s = e.target.value.trim().toLowerCase(); body.querySelectorAll('.ss-cand').forEach((y) => { y.hidden = !!s && !y.dataset.s.includes(s); }); });
+      const exr = body.querySelector('#ss-exr');
+      if (exr) exr.addEventListener('change', () => { reason = exr.value; body.querySelector('#ss-exn-f').hidden = reason !== 'other'; });
+      const exn = body.querySelector('#ss-exn'); if (exn) exn.addEventListener('input', () => { note = exn.value; });
     };
-    draw(canSub && (free.length || !c.swap.length || !canSwap) ? 'sub' : 'swap');
+    draw();
     body.addEventListener('click', async (e) => {
-      const t = e.target.closest('[data-tab]'); if (t) return draw(t.dataset.tab);
-      const b = e.target.closest('[data-u],[data-sw]'); if (!b || !(await ask())) return;
+      const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; return draw(); }
+      if (e.target.closest('[data-exc]')) { exc = true; return draw(); }
+      if (e.target.closest('[data-noexc]')) { exc = false; reason = ''; note = ''; return draw(); }
+      if (e.target.closest('[data-addws]')) { d.close(); return editLeave(); }
+      const sk = e.target.closest('[data-skip],[data-unskip]');
+      if (sk) { if (sk.dataset.skip) skip.add(sk.dataset.skip); else skip.delete(sk.dataset.unskip); skipSet(lid, skip); return draw(); }
+      const b = e.target.closest('[data-u],[data-sw]'); if (!b) return;
+      if (exc && (!reason || (reason === 'other' && note.trim().length < 3))) { UI.toast(reason ? 'ระบุเหตุผลอื่น 3–200 ตัวอักษร' : 'เลือกเหตุผลขอข้อยกเว้น', 'error'); return body.querySelector(reason ? '#ss-exn' : '#ss-exr').focus(); }
+      if (!(await ask())) return;
       b.disabled = true;
+      const ex = exc ? { exception: { reason, note: reason === 'other' ? note.trim() : '' } } : {};
       try {
-        if (b.dataset.u) await Store.rpc('ss_choose', { p_id: x.id, p: { kind: 'sub', user: b.dataset.u } });
-        else { const [u, day, per] = b.dataset.sw.split('|'); await Store.rpc('ss_choose', { p_id: x.id, p: { kind: 'swap', user: u, swap_day: day, swap_period: Number(per) } }); }
-        reasons.delete(x.id); d.close(); UI.toast('บันทึกแล้ว (ล็อกคาบนี้ไว้ จัดอัตโนมัติจะไม่เปลี่ยน)', 'success'); App.render();
+        if (b.dataset.u) await Store.rpc('ss_choose', { p_id: x.id, p: { kind: 'sub', user: b.dataset.u, ...ex } });
+        else { const [u, day, per] = b.dataset.sw.split('|'); await Store.rpc('ss_choose', { p_id: x.id, p: { kind: 'swap', user: u, swap_day: day, swap_period: Number(per), ...ex } }); }
+        reasons.delete(x.id); d.close(); UI.toast(exc ? 'บันทึกแล้ว · คาบนี้รออนุมัติข้อยกเว้น' : 'บันทึกแล้ว (ล็อกคาบนี้ไว้ จัดอัตโนมัติจะไม่เปลี่ยน)', 'success'); App.render();
       } catch (err) { UI.toast(err.message, 'error'); b.disabled = false; }
     });
   }
@@ -478,12 +543,38 @@
       ${DEPTS.map((dp) => { const mine = (hs || []).filter((h) => h.dept === dp);
         return `<tr><td>${esc(dp)}</td><td><div class="ss-tags">${mine.map((h) => `<span class="badge b-purple">${esc(nameOf.get(h.user_id) || '-')}${admin ? ` <button type="button" class="btn ghost sm" data-hd="${esc(dp)}|${esc(h.user_id)}" aria-label="เอาออก">✕</button>` : ''}</span>`).join('') || '<span class="muted small">ยังไม่ตั้ง</span>'}</div>
           ${admin ? `<select class="input" data-ha="${esc(dp)}" aria-label="เพิ่มหัวหน้ากลุ่มสาระ ${esc(dp)}" style="margin-top:6px;max-width:320px"><option value="">+ เพิ่มหัวหน้ากลุ่มสาระ</option>${ppl.filter((p) => p.dept === dp && !mine.some((h) => h.user_id === p.id)).map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>` : ''}</td></tr>`; }).join('')}</tbody></table></div></div></div>`;
-    out('settings', signCard + `<div class="card"><div class="card-body"><div class="notice info">${icon('info', 'i16')}<div>กลุ่มสาระใช้ให้คะแนน "กลุ่มสาระเดียวกัน" (+10) ตอนเรียงรายชื่อครูแทน · ครูที่มีป้าย "ยังไม่มีตารางสอน" เลือกเป็นครูแทนได้ด้วยมือ แต่ปุ่มจัดอัตโนมัติจะไม่เลือก ให้จับคู่ชื่อที่ ตารางสอน → จับคู่ชื่อครู · ${admin ? 'ติ๊ก "ผู้จัดสอนแทน" ให้ครูที่บันทึกการลาและจัดครูแทนได้' : 'ผู้ดูแล TK-Academic เป็นคนให้สิทธิ์ผู้จัดสอนแทน'}</div></div>
+    // places (owner, 19 Dec 2026): how many classes a place takes at the same time; not listed = 1 (never assumed shared)
+    const { data: pls } = await Store.sb.from('ss_places').select('place,capacity,note').order('place');
+    const placeCard = admin ? `<div class="card" style="margin-bottom:12px"><div class="card-body"><h3 style="margin-top:0">สถานที่ (ตรวจตอนแลกคาบ)</h3>
+      <div class="notice info">${icon('info', 'i16')}<div>ทุกสถานที่ในตารางสอนรับได้ 1 ห้องเรียนต่อคาบ จนกว่าจะตั้งที่นี่ (เช่น สนาม / โดม ที่ใช้พร้อมกันหลายห้อง) · แลกคาบที่ทำให้สถานที่เกินจำนวนจะถูกปฏิเสธ</div></div>
+      <form class="form-grid" id="pl-f"><div class="field"><label for="pl-p">สถานที่ (ตามตารางสอน)</label><input class="input" id="pl-p" list="pl-dl" maxlength="60" required></div>
+        <div class="field"><label for="pl-c">ห้องเรียนพร้อมกันได้</label><input class="input" id="pl-c" type="number" min="1" max="50" value="2" required></div>
+        <div class="field"><label for="pl-n">หมายเหตุ</label><input class="input" id="pl-n" maxlength="200"></div>
+        <div class="field"><label>&nbsp;</label><button class="btn primary">${icon('save', 'i16')}บันทึก</button></div></form><datalist id="pl-dl"></datalist>
+      ${(pls || []).length ? `<div class="tbl-wrap" style="margin-top:8px"><table class="tbl" data-no-page><thead><tr><th>สถานที่</th><th>ห้องเรียนพร้อมกัน</th><th>หมายเหตุ</th></tr></thead><tbody>${pls.map((x) => `<tr><td>${esc(x.place)}</td><td>${Number(x.capacity)}</td><td>${esc(x.note || '')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="muted small" style="margin-top:8px">ยังไม่ได้ตั้งสถานที่ใด</div>'}</div></div>` : '';
+    out('settings', placeCard + signCard + `<div class="card"><div class="card-body"><div class="notice info">${icon('info', 'i16')}<div>กลุ่มสาระใช้ให้คะแนน "กลุ่มสาระเดียวกัน" (+10) ตอนเรียงรายชื่อครูแทน · ครูที่มีป้าย "ยังไม่มีตารางสอน" เลือกเป็นครูแทนได้ด้วยมือ แต่ปุ่มจัดอัตโนมัติจะไม่เลือก ให้จับคู่ชื่อที่ ตารางสอน → จับคู่ชื่อครู · ${admin ? 'ติ๊ก "ผู้จัดสอนแทน" ให้ครูที่บันทึกการลาและจัดครูแทนได้' : 'ผู้ดูแล TK-Academic เป็นคนให้สิทธิ์ผู้จัดสอนแทน'}</div></div>
       <div class="toolbar"><div class="field grow"><label>ค้นหา</label><input class="input" id="st-f" placeholder="ชื่อครู"></div></div>
       <div class="tbl-wrap"><table class="tbl" id="st-t"><thead><tr><th>ชื่อ</th><th>กลุ่มสาระ</th><th>ผู้จัดสอนแทน</th></tr></thead><tbody>
       ${ppl.map((p) => `<tr data-s="${esc(String(p.name || '').toLowerCase())}"><td>${esc(p.name)}${p.tt === false ? ' <span class="badge b-warning">ยังไม่มีตารางสอน</span>' : ''}</td>
         <td><select class="input" data-dept="${esc(p.id)}" aria-label="กลุ่มสาระของ ${esc(p.name)}"><option value="">— ไม่ระบุ —</option>${DEPTS.map((x) => `<option ${x === p.dept ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></td>
         <td>${p.acad ? '<span class="badge b-info">ผู้ดูแลเว็บ</span>' : `<label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" data-role="${esc(p.id)}" ${p.arranger ? 'checked' : ''} ${admin ? '' : 'disabled'}> ผู้จัดสอนแทน</label>`}</td></tr>`).join('')}</tbody></table></div></div></div>`);
+    const plf = $('#pl-f');
+    if (plf) {
+      const p0 = (periods || [])[0];
+      if (p0) (async () => {   // place names from this term's timetable, for the datalist only
+        const seen = new Set();
+        for (let i = 0; i < 10; i++) {
+          const { data, error } = await Store.sb.from('tt_slots').select('place').eq('year', p0.year).eq('term', p0.term).eq('kind', 'class').not('place', 'is', null).range(i * 1000, i * 1000 + 999);
+          if (error || !data) break; data.forEach((r) => r.place && seen.add(r.place)); if (data.length < 1000) break;
+        }
+        const dl = $('#pl-dl'); if (dl) dl.innerHTML = [...seen].sort((a2, b2) => a2.localeCompare(b2, 'th')).map((v) => `<option value="${esc(v)}">`).join('');
+      })();
+      plf.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try { await Store.rpc('ss_place_save', { p: { place: $('#pl-p').value, capacity: Number($('#pl-c').value), note: $('#pl-n').value } }); UI.toast('บันทึกสถานที่แล้ว', 'success'); App.render(); }
+        catch (err) { UI.toast(err.message, 'error'); }
+      });
+    }
     const sv = $('#st-save');
     if (sv) sv.addEventListener('click', async () => {
       sv.disabled = true;
@@ -513,7 +604,7 @@
   }
 
   /* ---------- printed documents (drawn from the rows each time) ---------- */
-  const head = (title) => `<div class="hd"><img src="img/school.png?v=20261219b" alt=""><div><h2>${esc(title)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
+  const head = (title) => `<div class="hd"><img src="img/school.png?v=20261219d" alt=""><div><h2>${esc(title)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
   const signs = (a, b) => `<div class="signs"><div><div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div><div>${esc(a)}</div></div>
     <div><div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div><div>${esc(b)}</div></div></div>`;
   const range = (f, t) => (f === t ? fmtDate(f) : `${fmtDate(f)} ถึง ${fmtDate(t)}`);

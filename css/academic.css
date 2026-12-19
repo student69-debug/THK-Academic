@@ -482,3 +482,17 @@ html.dark .hs-dots button{background:rgba(219,231,243,.3)}html.dark .hs-dots but
 @media (max-width:760px){.sv-preview .svq.ssf{width:190mm;max-width:none;font-size:12px}}
 #mb-t input[type=checkbox]{width:22px;height:22px}#mb-t td:first-child label{min-height:44px;min-width:44px;display:flex;align-items:center}
 .nav a.nav-hub{background:rgba(255,255,255,.1);margin-bottom:6px}
+
+/* จัดสอนแทน: view switch + teacher picker (19 Dec 2026) */
+.ss-mode{margin-bottom:8px;display:flex!important;flex-direction:row!important;flex-wrap:nowrap;max-width:480px}
+.ss-mode button{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1 1 0;width:auto!important}
+.ss-cand{align-items:flex-start;gap:10px}
+.ss-cand .ss-av{width:40px;height:40px;flex:0 0 40px}
+.ss-pick{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.ss-skipped{opacity:.6}
+.ss-exc{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.ssf-exc{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;margin-top:6px}
+@media (max-width:640px){
+  .ss-cand{flex-wrap:wrap}.ss-pick{flex:1 1 100%;flex-direction:row}.ss-pick .btn{flex:1;min-height:44px}
+  .ss-exc .btn,.ssf-exc .btn{min-height:44px}
+}

@@ -49,7 +49,8 @@
   const weekOf = (d) => { const dt = new Date(d + 'T00:00:00'); dt.setDate(dt.getDate() - ((dt.getDay() + 6) % 7));
     return [0, 1, 2, 3, 4].map((i) => { const x = new Date(dt); x.setDate(dt.getDate() + i); return iso(x); }); };
   const shownChange = (x) => x.status === 'assigned' && (x.kind === 'sub' || x.kind === 'swap') && !!x.sub_user
-    && (x.need_sign ? !!x.signed_at : !(x.form && x.flow === 'draft'));
+    && (x.need_sign ? !!x.signed_at : !(x.form && x.flow === 'draft'))
+    && (!x.exception || x.flow === 'signed');   // C4 (19 Dec 2026): an exception period shows only after every approval
   // who = { g, r } (class view) or { uids: Set } (teacher view); week = 5 ISO dates Mon–Fri
   function overlay(slots, changes, week, who) {
     const at = new Map(slots.map((s) => [s.day + ':' + s.period, s]));
