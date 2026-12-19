@@ -461,6 +461,7 @@
         <div class="field" style="margin:8px 0"><label for="ss-f">ค้นหาชื่อครู</label><input class="input" id="ss-f" placeholder="ชื่อครู"></div>
         ${shown.map((k) => (isSub ? subRow(k, low) : swRow(k))).join('') || `<div class="notice warn">${icon('triangle-alert', 'i16')}<div>${p.type1
           ? `ไม่มีครูกลุ่มสาระเดียวกันให้เลือก${skipped.length ? ' (ข้ามไว้ ' + skipped.length + ' คน)' : ''} · แนะนำแก้การลา เพิ่ม "ใบงาน" จึงเลือกครูต่างกลุ่มได้`
+          : skipped.length && !exc ? `ข้ามครูในกลุ่มสาระไว้ครบแล้ว (${skipped.length} คน) · กด "ยกเลิกการข้าม" ด้านล่าง หรือ "ขอเลือกครูต่างกลุ่มสาระ"`
           : `ไม่มี${isSub ? 'ครูว่าง' : 'คู่แลก'}ให้เลือก · ${esc(reasonText(c.reasons))}`}</div></div>`}
         ${p.type1 && !shown.length && editLeave ? '<button type="button" class="btn amber" data-addws>แก้การลา เพิ่มใบงาน</button>' : ''}
         ${skipped.length ? `<details style="margin-top:8px"><summary>ข้ามไว้ในคำขอนี้ (${skipped.length})</summary>${skipped.map((k) => (isSub ? subRow(k, new Set()) : swRow(k))).join('')}</details>` : ''}
@@ -604,7 +605,7 @@
   }
 
   /* ---------- printed documents (drawn from the rows each time) ---------- */
-  const head = (title) => `<div class="hd"><img src="img/school.png?v=20261219d" alt=""><div><h2>${esc(title)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
+  const head = (title) => `<div class="hd"><img src="img/school.png?v=20261219e" alt=""><div><h2>${esc(title)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
   const signs = (a, b) => `<div class="signs"><div><div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div><div>${esc(a)}</div></div>
     <div><div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div><div>${esc(b)}</div></div></div>`;
   const range = (f, t) => (f === t ? fmtDate(f) : `${fmtDate(f)} ถึง ${fmtDate(t)}`);
