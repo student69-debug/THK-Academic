@@ -12,7 +12,7 @@
   const bkkDay = (ts) => ts ? new Date(Date.parse(ts) + 7 * 36e5).toISOString().slice(0, 10) : null;
   const mb = (n) => (Number(n || 0) / 1048576).toFixed(1) + ' MB';
   const badge = (s) => { const [t, c] = STATUS[s] || [s, 'b-neutral']; return `<span class="badge ${c}">${esc(t)}</span>`; };
-  let settings = null, checkers = null, managers = null;
+  let settings = null, checkers = null, managers = null, prevInfo = null;
 
   // pure helpers (tests)
   function fileErrors(files, have = 0) {
@@ -130,7 +130,7 @@
     };
     const wide = () => { if (mq.matches && cur < 0 && (p.files || []).length) show(0); };
     d = UI.dialog({ ...o, size: 'lp-rv-dlg', onClose: () => mq.removeEventListener('change', wide),
-      body: `<div class="lp-rv">${viewerHtml(p)}<section class="lp-rv-right">${o.body}</section></div>` });
+      body: `<div class="lp-rv${o.wideRight ? ' lp-rv-form' : ''}">${viewerHtml(p)}<section class="lp-rv-right">${o.body}</section></div>` });
     signLinks(d.form);
     d.form.querySelector('.lp-rv-left').addEventListener('click', (e) => { const b = e.target.closest('[data-pv]'); if (b) show(Number(b.dataset.pv)); });
     mq.addEventListener('change', wide);
@@ -149,12 +149,14 @@
       ${st === 'returned' && p.check_note ? `<div class="notice danger">${icon('message-square-warning', 'i16')}<div><b>ข้อเสนอแนะจากผู้ตรวจ</b> (${esc(p.checked_name || 'ผู้ดูแล')})<div>${esc(p.check_note)}</div></div></div>` : ''}
       ${st === 'passed' ? `<div class="notice success">${icon('circle-check', 'i16')}<div>ผ่านแล้ว โดย ${esc(p.checked_name || '')} · ${fmtDate(p.checked_at, true)}${p.check_note ? `<div>${esc(p.check_note)}</div>` : ''}</div></div>` : ''}
       ${st === 'sent' ? `<div class="notice info">${icon('hourglass', 'i16')}<div>ส่งแล้ว ${fmtDate(p.sent_at, true)} · รอผู้ตรวจของกลุ่มสาระ${p.dept ? ' ' + esc(p.dept) : ''}</div></div>` : ''}
+      ${k === 'plan' && p && p.review && p.review.items && st !== 'sent' ? `<div class="lp-resbox">${LPF.resultHtml(p)}<button type="button" class="btn secondary sm lp-print-form" style="margin-top:8px">${icon('printer', 'i16')}พิมพ์แบบบันทึกผลการตรวจสอบ</button></div>` : ''}
+      ${k === 'plan' ? LPF.infoHtml((p && p.info && p.info.subject) ? p.info : (prevInfo || (p && p.info)), ed) : ''}
       <h4 style="margin:12px 0 6px">ไฟล์ (PDF ไม่เกิน ${MAX_MB} MB ต่อไฟล์ สูงสุด ${MAX_FILES} ไฟล์)</h4>
       <div class="lp-flist">${p ? fileList(p, ed) : '<div class="muted small">ยังไม่มีไฟล์</div>'}</div>
       ${ed ? `<label class="btn secondary" style="margin-top:8px">${icon('file-plus', 'i16')}เพิ่มไฟล์ PDF<input type="file" class="lp-add" accept="application/pdf,.pdf" multiple hidden></label>` : ''}
       <div class="field" style="margin-top:14px"><label>หมายเหตุถึงผู้ตรวจ (ไม่บังคับ)</label>
         <textarea class="input lp-note" rows="3" maxlength="500" ${ed ? '' : 'disabled'} aria-label="หมายเหตุ ${KIND[k]}">${esc((p && p.note) || '')}</textarea></div>
-      ${ed ? `<div class="row-acts" style="margin-top:10px"><button class="btn ghost lp-save-note">${icon('save', 'i16')}บันทึกหมายเหตุ</button>
+      ${ed ? `<div class="row-acts" style="margin-top:10px"><button class="btn ghost lp-save-note">${icon('save', 'i16')}${k === 'plan' ? 'บันทึกข้อมูล' : 'บันทึกหมายเหตุ'}</button>
         <button class="btn primary lp-send" ${canSend(p) ? '' : 'disabled title="แนบไฟล์ PDF ก่อนส่ง"'}>${icon('send', 'i16')}ส่งให้ผู้ตรวจ</button></div>` : ''}
       ${p ? logHtml(p) : ''}`}</div></div>`;
   }
@@ -162,14 +164,23 @@
     const { data, error } = await Store.sb.from('lp_plans').select('*').eq('user_id', me()).eq('term', settings.term);
     if (error) throw error;
     const by = { plan: (data || []).find((x) => x.kind === 'plan'), post: (data || []).find((x) => x.kind === 'post') };
+    // แบบบันทึกผลการตรวจสอบ: รายวิชา / รหัส / ตำแหน่ง / วิทยฐานะ — empty this term → the teacher's last plan fills them in
+    prevInfo = null;
+    if (!(by.plan && by.plan.info && by.plan.info.subject)) {
+      const { data: last } = await Store.sb.from('lp_plans').select('info').eq('user_id', me()).eq('kind', 'plan').not('info', 'is', null).order('updated_at', { ascending: false }).limit(1);
+      prevInfo = last && last[0] ? last[0].info : null;
+    }
     out('mine', `<div class="muted small" style="margin-bottom:8px">${dueLine()}</div>
       <div class="lp-boxes">${box('plan', by.plan, false)}${box('post', by.post, !by.post && !canStartPost(by.plan))}</div>`);
     signLinks($('#content'));
     document.querySelectorAll('.lp-box').forEach((el) => bindBox(el, el.dataset.k, by[el.dataset.k]));
   }
   function bindBox(el, k, p) {
+    const pr = el.querySelector('.lp-print-form'); if (pr) pr.addEventListener('click', () => LPF.printForm(p));
     const add = el.querySelector('.lp-add'); if (!add) return;
     const note = () => el.querySelector('.lp-note').value;
+    // plan only: the teacher's own fields of the form (sent with every save; the database trims / checks them)
+    const extra = () => (k === 'plan' ? { info: LPF.infoValue(el) } : {});
     add.addEventListener('change', async () => {
       const files = [...add.files]; add.value = '';
       const errs = fileErrors(files, p ? p.files.length : 0);
@@ -214,13 +225,17 @@
       } catch (err) { UI.toast(err.message, 'error'); }
     });
     el.querySelector('.lp-save-note').addEventListener('click', async () => {
-      try { await Store.rpc('lp_save', { p: { kind: k, note: note() } }); UI.toast('บันทึกหมายเหตุแล้ว', 'success'); } catch (e) { UI.toast(e.message, 'error'); }
+      try { await Store.rpc('lp_save', { p: { kind: k, note: note(), ...extra() } }); UI.toast(k === 'plan' ? 'บันทึกข้อมูลแล้ว' : 'บันทึกหมายเหตุแล้ว', 'success'); } catch (e) { UI.toast(e.message, 'error'); }
     });
     el.querySelector('.lp-send').addEventListener('click', async () => {
       if (!canSend(p)) return;
+      if (k === 'plan') {
+        const miss = LPF.infoMissing(LPF.infoValue(el));
+        if (miss.length) { const f = el.querySelector('[data-lpi]:not([disabled])'); const first = [...el.querySelectorAll('[data-lpi]')].find((x) => !x.value.trim()) || f; if (first) first.focus(); return UI.toast('กรอก ' + miss.join(' / ') + ' ก่อนส่ง', 'error'); }
+      }
       if (!(await UI.confirm(`ส่ง${KIND[k]} ภาคเรียน ${settings.term} (${p.files.length} ไฟล์) ให้ผู้ตรวจ? ระหว่างรอตรวจจะแก้ไขไม่ได้`, { title: 'ส่ง' + KIND[k], ok: 'ส่งให้ผู้ตรวจ' }))) return;
       try {
-        await Store.rpc('lp_save', { p: { kind: k, note: note() } });
+        await Store.rpc('lp_save', { p: { kind: k, note: note(), ...extra() } });
         await Store.rpc('lp_send', { p_id: p.id });
         UI.toast('ส่งให้ผู้ตรวจแล้ว', 'success'); Store.loadLp && Store.loadLp(); mine();
       } catch (e) { UI.toast(e.message, 'error'); }
@@ -241,6 +256,7 @@
     if (t) t.addEventListener('click', (e) => { const b = e.target.closest('[data-open]'); if (b) checkDialog(rows.find((x) => x.id === b.dataset.open)); });
   }
   function checkDialog(p) {
+    if (p.kind === 'plan') return formDialog(p);
     const d = reviewDialog(p, { title: `ตรวจ${KIND[p.kind] || ''} · ${p.name || ''}`,
       body: `${metaHtml(p)}<div class="lp-rv-list">${fileList(p, false)}</div>${p.note ? `<div class="notice info" style="margin-top:8px">${icon('message-square', 'i16')}<div><b>หมายเหตุจากครู</b><div>${esc(p.note)}</div></div></div>` : ''}
         <div class="field" style="margin-top:12px"><label>ข้อเสนอแนะ (ส่งกลับต้องใส่เหตุผล)</label><textarea class="input" name="note" rows="4" maxlength="1000"></textarea></div>${logHtml(p)}`,
@@ -254,6 +270,28 @@
       b.disabled = true;
       try { await Store.rpc('lp_check', { p_id: p.id, p_ok: ok, p_note: note }); d.close(); UI.toast(ok ? 'บันทึกผล: ผ่าน' : 'ส่งกลับให้ครูแก้แล้ว', 'success'); Store.loadLp && Store.loadLp(); check(); }
       catch (err) { b.disabled = false; UI.toast(err.message, 'error'); }
+    });
+  }
+
+  /* แผนการสอน = แบบบันทึกผลการตรวจสอบแผนการจัดการเรียนรู้ 21 ข้อ (owner, 22 Dec 2026); the database counts and decides (lp_review) */
+  function formDialog(p) {
+    const d = reviewDialog(p, { title: `ตรวจแผนการสอน · ${p.name || ''}`, wideRight: true,
+      body: `${metaHtml(p)}${LPF.infoView(p.info)}<div class="lp-rv-list">${fileList(p, false)}</div>${p.note ? `<div class="notice info">${icon('message-square', 'i16')}<div><b>หมายเหตุจากครู</b><div>${esc(p.note)}</div></div></div>` : ''}
+        ${LPF.formHtml(p.review)}${logHtml(p)}`,
+      footer: `<button type="button" class="btn ghost" data-close>ยกเลิก</button>
+        <button type="button" class="btn primary" data-lpf-save>${icon('clipboard-check', 'i16')}บันทึกผลการตรวจ</button>` });
+    const f = LPF.bindForm(d.form);
+    d.form.querySelector('[data-lpf-save]').addEventListener('click', async (e) => {
+      const b = e.currentTarget, v = f.value();
+      if (v.missing.length) { f.focus(v.missing[0]); return UI.toast(`ยังไม่ได้ตรวจ ${v.missing.length} ข้อ (ข้อ ${v.missing.slice(0, 5).join(', ')}${v.missing.length > 5 ? ' …' : ''})`, 'error'); }
+      const pass = v.yes >= LPF.PASS;
+      if (!pass && v.improve.length < 3) { d.form.querySelector('[data-lpf-imp]').focus(); return UI.toast('ใส่หัวข้อที่เห็นควรปรับปรุง', 'error'); }
+      if (!(await UI.confirm(`มี ${v.yes} / ${LPF.KEYS.length} ข้อ → ${pass ? 'นำไปใช้สอนได้ (ผ่าน)' : 'เห็นควรปรับปรุง (ส่งกลับให้ครูแก้)'}`, { title: 'บันทึกผลการตรวจ', tone: pass ? 'info' : 'warn', ok: 'บันทึก' }))) return;
+      b.disabled = true;
+      try {
+        const r = await Store.rpc('lp_review', { p_id: p.id, p: { items: v.items, notes: v.notes, style: v.style, improve: v.improve } });
+        d.close(); UI.toast(r && r.passed ? 'บันทึกผล: นำไปใช้สอนได้' : 'บันทึกผล: ส่งกลับให้ครูปรับปรุง', 'success'); Store.loadLp && Store.loadLp(); check();
+      } catch (err) { b.disabled = false; UI.toast(err.message, 'error'); }
     });
   }
 
@@ -306,13 +344,16 @@
     const { data: p, error } = await Store.sb.from('lp_plans').select('*').eq('id', id).maybeSingle();
     if (error || !p) return UI.toast('เปิดเอกสารนี้ไม่ได้', 'error');
     const reopen = Store.isAdmin() && p.status === 'passed';
-    reviewDialog(p, { title: `${KIND[p.kind] || ''} · ${p.name || ''}`, cancelLabel: 'ปิด',
+    const d = reviewDialog(p, { title: `${KIND[p.kind] || ''} · ${p.name || ''}`, cancelLabel: 'ปิด',
       body: `${metaHtml(p, true)}<div class="lp-rv-list">${fileList(p, false)}</div>${p.note ? `<div class="small" style="margin-top:8px"><b>หมายเหตุจากครู:</b> ${esc(p.note)}</div>` : ''}
-        ${p.check_note ? `<div class="small" style="margin-top:6px"><b>ข้อเสนอแนะ (${esc(p.checked_name || '')}):</b> ${esc(p.check_note)}</div>` : ''}
+        ${p.kind === 'plan' ? LPF.infoView(p.info) : ''}
+        ${p.kind === 'plan' && p.review && p.review.items ? `${LPF.resultHtml(p)}<div><button type="button" class="btn secondary sm" data-lpq-open>${icon('printer', 'i16')}พิมพ์แบบบันทึกผลการตรวจสอบ</button></div>`
+          : p.check_note ? `<div class="small" style="margin-top:6px"><b>ข้อเสนอแนะ (${esc(p.checked_name || '')}):</b> ${esc(p.check_note)}</div>` : ''}
         ${reopen ? `<div class="field" style="margin-top:12px"><label>เหตุผลที่เปิดให้แก้ (ผู้ดูแล)</label><textarea class="input" name="note" rows="3" maxlength="1000"></textarea></div>` : ''}${logHtml(p)}`,
       ...(reopen ? { submitLabel: 'เปิดให้แก้', submitClass: 'amber', onSubmit: async (v) => {
         if ((v.note || '').trim().length < 3) throw new Error('ใส่เหตุผลที่เปิดให้แก้');
         await Store.rpc('lp_reopen', { p_id: p.id, p_note: v.note }); App.render(); } } : {}) });
+    const pb = d.form.querySelector('[data-lpq-open]'); if (pb) pb.addEventListener('click', () => LPF.printForm(p));
   }
 
   /* ---------- ตั้งค่า (ผู้ดูแล) ---------- */

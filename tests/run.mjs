@@ -56,7 +56,7 @@ t('summary: per aspect counts and broken totals, cancelled left out', () => {
   assert.equal(s.broken[0].rooms.join(), '247,246');
 });
 t('no browser pop-ups and no raw confirm/alert in js/', () => {
-  for (const f of ['app.js', 'supervise.js', 'timetable.js', 'push.js', 'substitute.js', 'subform.js', 'signpad.js', 'home.js', 'lessonplan.js', 'news.js']) assert.ok(!/(^|[^.\w])(confirm|alert|prompt)\(/m.test(fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8')), f);
+  for (const f of ['app.js', 'supervise.js', 'timetable.js', 'push.js', 'substitute.js', 'subform.js', 'signpad.js', 'home.js', 'lessonplan.js', 'lpform.js', 'news.js']) assert.ok(!/(^|[^.\w])(confirm|alert|prompt)\(/m.test(fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8')), f);
 });
 t('phone bottom bar: inside the shell, filled by nav(), bell count copied, hidden on computers and in print', () => {
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8'), app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../css/academic.css', import.meta.url), 'utf8');
@@ -572,11 +572,33 @@ await (async () => {   // ศูนย์สอบจำลอง (async: shortc
 } n++; console.log('ok', 'จัดสอนแทน: three types, group first, skip, exception, Dual Role');
 t('แผนการสอน: check / view window = PDF left inside the window on computers, file list on phones', () => {
   const lp = fs.readFileSync(new URL('../js/lessonplan.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../css/academic.css', import.meta.url), 'utf8');
-  assert.ok(/function checkDialog\(p\) \{\s*const d = reviewDialog\(p,/.test(lp) && /reviewDialog\(p, \{ title: `\$\{KIND\[p\.kind\]/.test(lp), 'check and view use the two-pane window');
+  assert.ok(/function checkDialog\(p\) \{\s*if \(p\.kind === 'plan'\) return formDialog\(p\);\s*const d = reviewDialog\(p,/.test(lp) && /reviewDialog\(p, \{ title: `\$\{KIND\[p\.kind\]/.test(lp), 'check and view use the two-pane window');
   assert.ok(/matchMedia\(WIDE\)/.test(lp) && lp.includes("const WIDE = '(min-width: 1000px)'") && /if \(mq\.matches && cur < 0/.test(lp), 'the PDF loads only on a wide screen');
   assert.ok(/if \(n !== ask \|\| !d\.form\.isConnected\) return;/.test(lp), 'a slow file never replaces the one chosen later');
   assert.ok(/onClose: \(\) => mq\.removeEventListener\('change', wide\)/.test(lp), 'listener removed when the window closes');
   assert.ok(/\$\{esc\(f\.name\)\}/.test(lp.slice(lp.indexOf('const viewerHtml'), lp.indexOf('function reviewDialog'))), 'file names escaped');
   assert.ok(/\.lp-rv-left\{display:none\}/.test(css) && /@media \(min-width:1000px\)\{\s*\.dialog\.lp-rv-dlg/.test(css), 'left side only on computers');
+});
+t('แผนการสอน: แบบบันทึกผลการตรวจสอบ 21 ข้อ = the same keys as the database, 17 to pass, escaped', () => {
+  vm.runInContext(fs.readFileSync(new URL('../js/lpform.js', import.meta.url), 'utf8'), ctx);
+  const L = ctx.LPF, m = fs.readFileSync(new URL('../db/migrations/20261222100000_lp_review_form.sql', import.meta.url), 'utf8');
+  const keys = (m.match(/'\["1\.1"[^\]]*\]'/) || m.match(/array\[('1\.1'[^\]]*)\]/) || [])[0];
+  assert.ok(keys, 'lp_items list found in the migration');
+  assert.deepEqual([...L.KEYS], keys.match(/\d+(?:\.\d+)?/g), 'page items = private.lp_items()');
+  assert.equal(L.KEYS.length, 21); assert.equal(L.PASS, 17); assert.ok(/v_yes >= 17/.test(m) && !/'40001'/.test(m), 'database passes at 17 too');
+  const all = (v) => Object.fromEntries(L.KEYS.map((k) => [k, v]));
+  assert.equal(L._test.count(all(true)).yes, 21);
+  const four = { ...all(true), '1.1': false, '2.1': false, '3.1': false, '4': false, '5': false };
+  assert.equal(L._test.verdict(L._test.count(four))[0], 'เห็นควรปรับปรุง');
+  assert.equal(L._test.verdict(L._test.count({ ...four, '4': true }))[0], 'นำไปใช้สอนได้', '17 = pass');
+  assert.ok(L._test.improveText(four).startsWith('ข้อ 1.1'), 'ไม่มี items fill the improvement text');
+  assert.equal(L.infoMissing({ subject: 'x', code: ' ', position: 'ครู' }).join(), 'รหัสวิชา,วิทยฐานะ');
+  const bad = '<img src=x>';
+  const html = L.sheet({ name: bad, dept: bad, term: '2/2569', info: { subject: bad, code: bad, position: bad, rank: bad }, review: { items: all(true), notes: { '1.1': bad }, style: bad, improve: bad, by: bad } })
+    + L.resultHtml({ review: { items: four, notes: { '1.1': bad }, style: bad, by: bad } }) + L.infoView({ subject: bad }) + L.infoHtml({ subject: bad, rank: bad }, true) + L.formHtml({ items: four, notes: { '1.1': bad }, style: bad, improve: bad });
+  assert.ok(!html.includes('<img src=x>'), 'every value escaped');
+  assert.ok(L.sheet({ term: '1/2570', review: {} }).includes('ภาคเรียนที่ 1 ปีการศึกษา 2570'));
+  const lp = fs.readFileSync(new URL('../js/lessonplan.js', import.meta.url), 'utf8');
+  assert.ok(/Store\.rpc\('lp_review', \{ p_id: p\.id, p: \{ items: v\.items/.test(lp) && /LPF\.infoMissing\(LPF\.infoValue\(el\)\)/.test(lp), 'checker saves through lp_review; send needs the four fields');
 });
 console.log(`${n} pass`);
