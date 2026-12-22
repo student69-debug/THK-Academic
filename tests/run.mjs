@@ -572,7 +572,7 @@ await (async () => {   // ศูนย์สอบจำลอง (async: shortc
 } n++; console.log('ok', 'จัดสอนแทน: three types, group first, skip, exception, Dual Role');
 t('แผนการสอน: check / view window = PDF left inside the window on computers, file list on phones', () => {
   const lp = fs.readFileSync(new URL('../js/lessonplan.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../css/academic.css', import.meta.url), 'utf8');
-  assert.ok(/function checkDialog\(p\) \{\s*if \(p\.kind === 'plan'\) return formDialog\(p\);\s*const d = reviewDialog\(p,/.test(lp) && /reviewDialog\(p, \{ title: `\$\{KIND\[p\.kind\]/.test(lp), 'check and view use the two-pane window');
+  assert.ok(/const checkDialog = \(p\) => formDialog\(p\);/.test(lp) && /async function formDialog\(p\) \{[\s\S]{0,600}const d = reviewDialog\(p,/.test(lp) && /reviewDialog\(p, \{ title: `\$\{KIND\[p\.kind\]/.test(lp), 'check and view use the two-pane window');
   assert.ok(/matchMedia\(WIDE\)/.test(lp) && lp.includes("const WIDE = '(min-width: 1000px)'") && /if \(mq\.matches && cur < 0/.test(lp), 'the PDF loads only on a wide screen');
   assert.ok(/if \(n !== ask \|\| !d\.form\.isConnected\) return;/.test(lp), 'a slow file never replaces the one chosen later');
   assert.ok(/onClose: \(\) => mq\.removeEventListener\('change', wide\)/.test(lp), 'listener removed when the window closes');
@@ -600,5 +600,9 @@ t('แผนการสอน: แบบบันทึกผลการตร
   assert.ok(L.sheet({ term: '1/2570', review: {} }).includes('ภาคเรียนที่ 1 ปีการศึกษา 2570'));
   const lp = fs.readFileSync(new URL('../js/lessonplan.js', import.meta.url), 'utf8');
   assert.ok(/Store\.rpc\('lp_review', \{ p_id: p\.id, p: \{ items: v\.items/.test(lp) && /LPF\.infoMissing\(LPF\.infoValue\(el\)\)/.test(lp), 'checker saves through lp_review; send needs the four fields');
+  assert.ok(!/'lp_check'/.test(lp) && /kind === 'post' && !p\.info/.test(lp), 'บันทึกหลังแผน uses the same form (no lp_check left), the plan info is shown');
+  const m2 = fs.readFileSync(new URL('../db/migrations/20261223010000_lp_review_post.sql', import.meta.url), 'utf8');
+  assert.ok(/r\.kind in \(''plan'', ''post''\)/.test(m2) && !/'40001'/.test(m2), 'database: lp_check refuses both kinds');
+  assert.ok(L.sheet({ kind: 'post', term: '2/2569', review: {} }).includes('บันทึกหลังแผน'));
 });
 console.log(`${n} pass`);

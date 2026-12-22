@@ -149,7 +149,7 @@
       ${st === 'returned' && p.check_note ? `<div class="notice danger">${icon('message-square-warning', 'i16')}<div><b>ข้อเสนอแนะจากผู้ตรวจ</b> (${esc(p.checked_name || 'ผู้ดูแล')})<div>${esc(p.check_note)}</div></div></div>` : ''}
       ${st === 'passed' ? `<div class="notice success">${icon('circle-check', 'i16')}<div>ผ่านแล้ว โดย ${esc(p.checked_name || '')} · ${fmtDate(p.checked_at, true)}${p.check_note ? `<div>${esc(p.check_note)}</div>` : ''}</div></div>` : ''}
       ${st === 'sent' ? `<div class="notice info">${icon('hourglass', 'i16')}<div>ส่งแล้ว ${fmtDate(p.sent_at, true)} · รอผู้ตรวจของกลุ่มสาระ${p.dept ? ' ' + esc(p.dept) : ''}</div></div>` : ''}
-      ${k === 'plan' && p && p.review && p.review.items && st !== 'sent' ? `<div class="lp-resbox">${LPF.resultHtml(p)}<button type="button" class="btn secondary sm lp-print-form" style="margin-top:8px">${icon('printer', 'i16')}พิมพ์แบบบันทึกผลการตรวจสอบ</button></div>` : ''}
+      ${p && p.review && p.review.items && st !== 'sent' ? `<div class="lp-resbox">${LPF.resultHtml(p)}<button type="button" class="btn secondary sm lp-print-form" style="margin-top:8px">${icon('printer', 'i16')}พิมพ์แบบบันทึกผลการตรวจสอบ</button></div>` : ''}
       ${k === 'plan' ? LPF.infoHtml((p && p.info && p.info.subject) ? p.info : (prevInfo || (p && p.info)), ed) : ''}
       <h4 style="margin:12px 0 6px">ไฟล์ (PDF ไม่เกิน ${MAX_MB} MB ต่อไฟล์ สูงสุด ${MAX_FILES} ไฟล์)</h4>
       <div class="lp-flist">${p ? fileList(p, ed) : '<div class="muted small">ยังไม่มีไฟล์</div>'}</div>
@@ -255,27 +255,14 @@
     const t = $('#lp-check');
     if (t) t.addEventListener('click', (e) => { const b = e.target.closest('[data-open]'); if (b) checkDialog(rows.find((x) => x.id === b.dataset.open)); });
   }
-  function checkDialog(p) {
-    if (p.kind === 'plan') return formDialog(p);
-    const d = reviewDialog(p, { title: `ตรวจ${KIND[p.kind] || ''} · ${p.name || ''}`,
-      body: `${metaHtml(p)}<div class="lp-rv-list">${fileList(p, false)}</div>${p.note ? `<div class="notice info" style="margin-top:8px">${icon('message-square', 'i16')}<div><b>หมายเหตุจากครู</b><div>${esc(p.note)}</div></div></div>` : ''}
-        <div class="field" style="margin-top:12px"><label>ข้อเสนอแนะ (ส่งกลับต้องใส่เหตุผล)</label><textarea class="input" name="note" rows="4" maxlength="1000"></textarea></div>${logHtml(p)}`,
-      footer: `<button type="button" class="btn ghost" data-close>ยกเลิก</button>
-        <button type="button" class="btn amber" data-r="0">${icon('undo-2', 'i16')}ส่งกลับให้แก้</button>
-        <button type="button" class="btn green" data-r="1">${icon('circle-check', 'i16')}ผ่าน</button>` });
-    d.form.querySelector('.dialog-foot').addEventListener('click', async (e) => {
-      const b = e.target.closest('[data-r]'); if (!b) return;
-      const ok = b.dataset.r === '1', note = d.form.note.value.trim();
-      if (!ok && note.length < 3) { d.form.note.focus(); return UI.toast('ใส่เหตุผลที่ส่งกลับ', 'error'); }
-      b.disabled = true;
-      try { await Store.rpc('lp_check', { p_id: p.id, p_ok: ok, p_note: note }); d.close(); UI.toast(ok ? 'บันทึกผล: ผ่าน' : 'ส่งกลับให้ครูแก้แล้ว', 'success'); Store.loadLp && Store.loadLp(); check(); }
-      catch (err) { b.disabled = false; UI.toast(err.message, 'error'); }
-    });
-  }
+  // แผนการสอน and บันทึกหลังแผน are both checked with the 21-item form (owner, 22 / 23 Dec 2026)
+  const checkDialog = (p) => formDialog(p);
 
   /* แผนการสอน = แบบบันทึกผลการตรวจสอบแผนการจัดการเรียนรู้ 21 ข้อ (owner, 22 Dec 2026); the database counts and decides (lp_review) */
-  function formDialog(p) {
-    const d = reviewDialog(p, { title: `ตรวจแผนการสอน · ${p.name || ''}`, wideRight: true,
+  async function formDialog(p) {
+    // บันทึกหลังแผน has no รายวิชา of its own: show the teacher's plan of that term (the database copies it on saving)
+    if (p.kind === 'post' && !p.info) { const { data } = await Store.sb.from('lp_plans').select('info').eq('user_id', p.user_id).eq('term', p.term).eq('kind', 'plan').maybeSingle(); if (data && data.info) p = { ...p, info: data.info }; }
+    const d = reviewDialog(p, { title: `ตรวจ${KIND[p.kind] || ''} · ${p.name || ''}`, wideRight: true,
       body: `${metaHtml(p)}${LPF.infoView(p.info)}<div class="lp-rv-list">${fileList(p, false)}</div>${p.note ? `<div class="notice info">${icon('message-square', 'i16')}<div><b>หมายเหตุจากครู</b><div>${esc(p.note)}</div></div></div>` : ''}
         ${LPF.formHtml(p.review)}${logHtml(p)}`,
       footer: `<button type="button" class="btn ghost" data-close>ยกเลิก</button>
@@ -346,8 +333,8 @@
     const reopen = Store.isAdmin() && p.status === 'passed';
     const d = reviewDialog(p, { title: `${KIND[p.kind] || ''} · ${p.name || ''}`, cancelLabel: 'ปิด',
       body: `${metaHtml(p, true)}<div class="lp-rv-list">${fileList(p, false)}</div>${p.note ? `<div class="small" style="margin-top:8px"><b>หมายเหตุจากครู:</b> ${esc(p.note)}</div>` : ''}
-        ${p.kind === 'plan' ? LPF.infoView(p.info) : ''}
-        ${p.kind === 'plan' && p.review && p.review.items ? `${LPF.resultHtml(p)}<div><button type="button" class="btn secondary sm" data-lpq-open>${icon('printer', 'i16')}พิมพ์แบบบันทึกผลการตรวจสอบ</button></div>`
+        ${p.info ? LPF.infoView(p.info) : ''}
+        ${p.review && p.review.items ? `${LPF.resultHtml(p)}<div><button type="button" class="btn secondary sm" data-lpq-open>${icon('printer', 'i16')}พิมพ์แบบบันทึกผลการตรวจสอบ</button></div>`
           : p.check_note ? `<div class="small" style="margin-top:6px"><b>ข้อเสนอแนะ (${esc(p.checked_name || '')}):</b> ${esc(p.check_note)}</div>` : ''}
         ${reopen ? `<div class="field" style="margin-top:12px"><label>เหตุผลที่เปิดให้แก้ (ผู้ดูแล)</label><textarea class="input" name="note" rows="3" maxlength="1000"></textarea></div>` : ''}${logHtml(p)}`,
       ...(reopen ? { submitLabel: 'เปิดให้แก้', submitClass: 'amber', onSubmit: async (v) => {

@@ -130,7 +130,7 @@
       <td class="c">${tick(it[k] === true)}</td><td class="c">${tick(it[k] === false)}</td><td>${esc(nt[k] || '')}</td></tr>`).join('')).join('');
     const date = r.at || p.checked_at;
     return `<div class="svq lpq">
-      <div class="lpq-hd"><img src="img/school.png?v=20261222b" alt=""><h2>แบบบันทึกผลการตรวจสอบแผนการจัดการเรียนรู้</h2>
+      <div class="lpq-hd"><img src="img/school.png?v=20261223a" alt=""><h2>แบบบันทึกผลการตรวจสอบแผนการจัดการเรียนรู้</h2>${p.kind === 'post' ? '<div><b>เอกสารที่ตรวจ: บันทึกหลังแผน</b></div>' : ''}
         <div>กลุ่มสาระการเรียนรู้ ${u(p.dept, '60mm')}</div>
         <div>รายวิชา ${u(i.subject, '45mm')} รหัสวิชา ${u(i.code, '20mm')} ${termText(p.term)}</div>
         <div>ครูผู้สอน ${u(p.name, '50mm')} ตำแหน่ง ${u(i.position, '20mm')} วิทยฐานะ ${u(i.rank, '30mm')}</div></div>
@@ -148,7 +148,7 @@
       <div class="lpq-keep">หัวหน้ากลุ่มสาระเก็บไว้</div></div>`;
   }
   function printForm(p) {
-    const html = sheet(p), name = `แบบบันทึกผลตรวจแผน_${(p.name || '').replace(/\s+/g, '_')}_${(p.term || '').replace('/', '-')}`;
+    const html = sheet(p), name = `แบบบันทึกผลตรวจ${p.kind === 'post' ? 'บันทึกหลังแผน' : 'แผน'}_${(p.name || '').replace(/\s+/g, '_')}_${(p.term || '').replace('/', '-')}`;
     const d = UI.dialog({ title: 'ตัวอย่างก่อนพิมพ์ · แบบบันทึกผลการตรวจสอบ', size: 'lg', body: `<div class="sv-preview">${html}</div>`,
       footer: `<button type="button" class="btn ghost" data-close>ปิด</button><button type="button" class="btn secondary" data-lpq-pdf>${icon('download', 'i16')}ดาวน์โหลด PDF</button><button type="button" class="btn primary" data-lpq-print>${icon('printer', 'i16')}พิมพ์</button>` });
     UI.refreshIcons();
