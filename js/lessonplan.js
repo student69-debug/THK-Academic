@@ -97,6 +97,48 @@
   const logHtml = (p) => (p.log || []).length ? `<details class="lp-log"><summary>ประวัติ (${p.log.length})</summary><ul>${p.log.slice().reverse().map((l) =>
     `<li><b>${esc(ACT[l.action] || l.action)}</b> · ${esc(l.by || '')} · ${fmtDate(l.at, true)}${l.note ? `<div class="small">${esc(l.note)}</div>` : ''}</li>`).join('')}</ul></details>` : '';
 
+  /* ---------- ตรวจ / ดูเอกสาร: one window, PDF left + details right (owner, 22 Dec 2026: "ไม่ต้องโหลด … ดูไฟล์ซ้าย … ขวาแบบประเมิน")
+     Computers (WIDE) read the PDF inside the window with the browser's own viewer; narrower screens keep the file list
+     (each file opens in the phone's viewer) because a phone is too narrow and iPhone shows only page 1 of a PDF in a frame. */
+  const WIDE = '(min-width: 1000px)';
+  const viewerHtml = (p) => {
+    const fs = p.files || [];
+    if (!fs.length) return '<section class="lp-rv-left"><div class="lp-rv-wait muted">ยังไม่มีไฟล์</div></section>';
+    return `<section class="lp-rv-left" aria-label="ไฟล์${esc(KIND[p.kind] || '')}">
+      <div class="lp-rv-bar">${fs.length > 1 ? `<div class="lp-rv-tabs">${fs.map((f, i) => `<button type="button" class="chip" data-pv="${i}" aria-pressed="false" title="${esc(f.name)}">${icon('file-text', 'i16')}<span>${esc(f.name)}</span></button>`).join('')}</div>`
+        : `<div class="lp-rv-name">${icon('file-text', 'i16')}<span>${esc(fs[0].name)}</span></div>`}
+        <a class="btn ghost sm lp-rv-out" data-f="${esc(fs[0].path)}" title="เปิดไฟล์นี้ในแท็บใหม่">${icon('external-link', 'i16')}เปิดในแท็บใหม่</a></div>
+      <div class="lp-rv-frame"><div class="lp-rv-wait muted">กำลังเปิดไฟล์…</div><iframe title="ไฟล์${esc(KIND[p.kind] || '')}" hidden></iframe></div></section>`;
+  };
+  function reviewDialog(p, o) {
+    const mq = window.matchMedia(WIDE);
+    let d, cur = -1, ask = 0;
+    const show = async (i) => {
+      const f = (p.files || [])[i], root = d && d.form; if (!f || !root) return;
+      cur = i;
+      root.querySelectorAll('[data-pv]').forEach((b) => { const on = Number(b.dataset.pv) === i; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+      const out = root.querySelector('.lp-rv-out'); if (out) out.dataset.f = f.path;
+      const fr = root.querySelector('.lp-rv-frame iframe'), wait = root.querySelector('.lp-rv-wait');
+      fr.hidden = true; wait.hidden = false; wait.textContent = 'กำลังเปิดไฟล์…';
+      const n = ++ask;
+      try {
+        const u = (await Store.signedUrls(BUCKET, [f.path])).get(f.path);
+        if (n !== ask || !d.form.isConnected) return;   // another file was chosen / the window closed meanwhile
+        if (!u) throw new Error('เปิดไฟล์ไม่สำเร็จ');
+        fr.src = u; fr.hidden = false; wait.hidden = true;
+      } catch (err) { if (n === ask) wait.textContent = err.message + ' · ลองกด "เปิดในแท็บใหม่"'; }
+    };
+    const wide = () => { if (mq.matches && cur < 0 && (p.files || []).length) show(0); };
+    d = UI.dialog({ ...o, size: 'lp-rv-dlg', onClose: () => mq.removeEventListener('change', wide),
+      body: `<div class="lp-rv">${viewerHtml(p)}<section class="lp-rv-right">${o.body}</section></div>` });
+    signLinks(d.form);
+    d.form.querySelector('.lp-rv-left').addEventListener('click', (e) => { const b = e.target.closest('[data-pv]'); if (b) show(Number(b.dataset.pv)); });
+    mq.addEventListener('change', wide);
+    wide();
+    return d;
+  }
+  const metaHtml = (p, withStatus) => `<div>${withStatus ? badge(p.status) + ' ' : ''}<b>${esc(p.name || '')}</b><div class="muted small">${esc(KIND[p.kind] || '')} · ภาคเรียน ${esc(p.term)} · ${esc(p.dept || 'ยังไม่ระบุกลุ่มสาระ')} · ส่งเมื่อ ${fmtDate(p.sent_at, true)}</div></div>`;
+
   /* ---------- ของฉัน: two boxes (แผนการสอน, บันทึกหลังแผน) ---------- */
   function box(k, p, locked) {
     const ed = !locked && canEdit(p), st = p ? p.status : 'none';
@@ -199,14 +241,12 @@
     if (t) t.addEventListener('click', (e) => { const b = e.target.closest('[data-open]'); if (b) checkDialog(rows.find((x) => x.id === b.dataset.open)); });
   }
   function checkDialog(p) {
-    const d = UI.dialog({ title: `ตรวจ${KIND[p.kind] || ''} · ${p.name || ''}`,
-      body: `<div class="muted small">ภาคเรียน ${esc(p.term)} · ${esc(p.dept || 'ยังไม่ระบุกลุ่มสาระ')} · ส่งเมื่อ ${fmtDate(p.sent_at, true)}</div>
-        ${fileList(p, false)}${p.note ? `<div class="notice info" style="margin-top:8px">${icon('message-square', 'i16')}<div><b>หมายเหตุจากครู</b><div>${esc(p.note)}</div></div></div>` : ''}
+    const d = reviewDialog(p, { title: `ตรวจ${KIND[p.kind] || ''} · ${p.name || ''}`,
+      body: `${metaHtml(p)}<div class="lp-rv-list">${fileList(p, false)}</div>${p.note ? `<div class="notice info" style="margin-top:8px">${icon('message-square', 'i16')}<div><b>หมายเหตุจากครู</b><div>${esc(p.note)}</div></div></div>` : ''}
         <div class="field" style="margin-top:12px"><label>ข้อเสนอแนะ (ส่งกลับต้องใส่เหตุผล)</label><textarea class="input" name="note" rows="4" maxlength="1000"></textarea></div>${logHtml(p)}`,
       footer: `<button type="button" class="btn ghost" data-close>ยกเลิก</button>
         <button type="button" class="btn amber" data-r="0">${icon('undo-2', 'i16')}ส่งกลับให้แก้</button>
         <button type="button" class="btn green" data-r="1">${icon('circle-check', 'i16')}ผ่าน</button>` });
-    signLinks(d.form);
     d.form.querySelector('.dialog-foot').addEventListener('click', async (e) => {
       const b = e.target.closest('[data-r]'); if (!b) return;
       const ok = b.dataset.r === '1', note = d.form.note.value.trim();
@@ -266,15 +306,13 @@
     const { data: p, error } = await Store.sb.from('lp_plans').select('*').eq('id', id).maybeSingle();
     if (error || !p) return UI.toast('เปิดเอกสารนี้ไม่ได้', 'error');
     const reopen = Store.isAdmin() && p.status === 'passed';
-    const d = UI.dialog({ title: `${KIND[p.kind] || ''} · ${p.name || ''}`, cancelLabel: 'ปิด',
-      body: `<div>${badge(p.status)} <span class="muted small">ภาคเรียน ${esc(p.term)} · ${esc(p.dept || 'ยังไม่ระบุกลุ่มสาระ')} · ส่งเมื่อ ${fmtDate(p.sent_at, true)}</span></div>
-        ${fileList(p, false)}${p.note ? `<div class="small" style="margin-top:8px"><b>หมายเหตุจากครู:</b> ${esc(p.note)}</div>` : ''}
+    reviewDialog(p, { title: `${KIND[p.kind] || ''} · ${p.name || ''}`, cancelLabel: 'ปิด',
+      body: `${metaHtml(p, true)}<div class="lp-rv-list">${fileList(p, false)}</div>${p.note ? `<div class="small" style="margin-top:8px"><b>หมายเหตุจากครู:</b> ${esc(p.note)}</div>` : ''}
         ${p.check_note ? `<div class="small" style="margin-top:6px"><b>ข้อเสนอแนะ (${esc(p.checked_name || '')}):</b> ${esc(p.check_note)}</div>` : ''}
         ${reopen ? `<div class="field" style="margin-top:12px"><label>เหตุผลที่เปิดให้แก้ (ผู้ดูแล)</label><textarea class="input" name="note" rows="3" maxlength="1000"></textarea></div>` : ''}${logHtml(p)}`,
       ...(reopen ? { submitLabel: 'เปิดให้แก้', submitClass: 'amber', onSubmit: async (v) => {
         if ((v.note || '').trim().length < 3) throw new Error('ใส่เหตุผลที่เปิดให้แก้');
         await Store.rpc('lp_reopen', { p_id: p.id, p_note: v.note }); App.render(); } } : {}) });
-    signLinks(d.form);
   }
 
   /* ---------- ตั้งค่า (ผู้ดูแล) ---------- */

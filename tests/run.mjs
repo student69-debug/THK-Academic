@@ -570,4 +570,13 @@ await (async () => {   // ศูนย์สอบจำลอง (async: shortc
   const m = fs.readFileSync(new URL('../db/migrations/20261219030000_ss_exchange_rules.sql', import.meta.url), 'utf8');
   assert.ok(/p_role in \('head', 'deputy'\) and p_uid = l\.user_id then\s+return false/.test(m) && /ss_place_err/.test(m) && /create function private\.ss_gate/.test(m) && !/'40001'/.test(m), 'database: no self-approval, places, group gate');
 } n++; console.log('ok', 'จัดสอนแทน: three types, group first, skip, exception, Dual Role');
+t('แผนการสอน: check / view window = PDF left inside the window on computers, file list on phones', () => {
+  const lp = fs.readFileSync(new URL('../js/lessonplan.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../css/academic.css', import.meta.url), 'utf8');
+  assert.ok(/function checkDialog\(p\) \{\s*const d = reviewDialog\(p,/.test(lp) && /reviewDialog\(p, \{ title: `\$\{KIND\[p\.kind\]/.test(lp), 'check and view use the two-pane window');
+  assert.ok(/matchMedia\(WIDE\)/.test(lp) && lp.includes("const WIDE = '(min-width: 1000px)'") && /if \(mq\.matches && cur < 0/.test(lp), 'the PDF loads only on a wide screen');
+  assert.ok(/if \(n !== ask \|\| !d\.form\.isConnected\) return;/.test(lp), 'a slow file never replaces the one chosen later');
+  assert.ok(/onClose: \(\) => mq\.removeEventListener\('change', wide\)/.test(lp), 'listener removed when the window closes');
+  assert.ok(/\$\{esc\(f\.name\)\}/.test(lp.slice(lp.indexOf('const viewerHtml'), lp.indexOf('function reviewDialog'))), 'file names escaped');
+  assert.ok(/\.lp-rv-left\{display:none\}/.test(css) && /@media \(min-width:1000px\)\{\s*\.dialog\.lp-rv-dlg/.test(css), 'left side only on computers');
+});
 console.log(`${n} pass`);

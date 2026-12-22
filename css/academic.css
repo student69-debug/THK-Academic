@@ -496,3 +496,26 @@ html.dark .hs-dots button{background:rgba(219,231,243,.3)}html.dark .hs-dots but
   .ss-cand{flex-wrap:wrap}.ss-pick{flex:1 1 100%;flex-direction:row}.ss-pick .btn{flex:1;min-height:44px}
   .ss-exc .btn,.ssf-exc .btn{min-height:44px}
 }
+
+/* ตรวจแผนการสอน: PDF left, details right on computers (22 Dec 2026); narrower screens = file list + form as before */
+.lp-rv-left{display:none}
+.lp-rv-right{display:flex;flex-direction:column;gap:12px;min-width:0}
+.lp-rv-right>.field{margin:0}
+@media (min-width:1000px){
+  .dialog.lp-rv-dlg{width:min(1680px,100%);height:calc(100vh - 40px);height:calc(100dvh - 40px)}
+  .lp-rv-dlg>.dialog-body{padding:0;overflow:hidden}
+  .lp-rv{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,32%,460px);flex:1;min-height:0}
+  .lp-rv-left{display:flex;flex-direction:column;min-width:0;min-height:0;border-right:1px solid var(--ink-200,#e3e7ef);background:var(--ink-50,#f4f6fb)}
+  .lp-rv-bar{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--ink-200,#e3e7ef);min-width:0}
+  .lp-rv-tabs{display:flex;gap:6px;flex:1;min-width:0;overflow-x:auto;padding-bottom:2px}
+  .lp-rv-tabs .chip{flex:none;max-width:260px}.lp-rv-tabs .chip span,.lp-rv-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lp-rv-name{display:flex;align-items:center;gap:6px;flex:1;min-width:0;font-weight:600}
+  .lp-rv-out{flex:none}
+  .lp-rv-frame{position:relative;flex:1;min-height:0}
+  .lp-rv-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+  .lp-rv-wait{padding:24px;text-align:center}
+  .lp-rv-right{overflow:auto;padding:18px 20px;overscroll-behavior:contain}
+  .lp-rv-right .lp-rv-list{display:none}
+}
+.lp-rv-right textarea.input{height:auto;min-height:120px;resize:vertical}
+@media (min-width:1000px){.lp-rv-right textarea.input{min-height:180px}}
