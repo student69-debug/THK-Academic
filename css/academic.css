@@ -573,3 +573,24 @@ html.dark .lpf-c,html.dark .lpf-i,html.dark .lpf-sum{background:var(--surf2,#232
   .rs-rub input[name=label]{min-width:0;width:100%}
   .rs-act .btn{min-height:44px}
 }
+/* วิจัยในชั้นเรียน: score 5-4-3-2-1 ticks + printed evaluation form (23 Dec 2026) */
+.rs-qs{display:flex;flex-direction:column;gap:8px}
+.rs-q{border:1px solid var(--ink-100,#e3e7ef);border-radius:10px;padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
+.rs-ql{flex:1 1 280px;min-width:0;overflow-wrap:anywhere}
+.rs-pts{display:flex;flex-wrap:wrap;gap:6px}
+.rs-pts label{position:relative;cursor:pointer}
+.rs-pts input{position:absolute;opacity:0;width:1px;height:1px}
+.rs-pts span{display:grid;place-items:center;width:44px;height:44px;border:1.5px solid var(--ink-200,#cfd6e0);border-radius:10px;font-weight:600}
+.rs-pts input:checked+span{background:var(--navy-800,#2c5a86);border-color:var(--navy-800,#2c5a86);color:#fff}
+.rs-pts input:focus-visible+span{outline:2px solid var(--navy-800,#2c5a86);outline-offset:2px}
+.rs-pts input:disabled+span{opacity:.6;cursor:default}
+.rs-sum-bar{position:sticky;bottom:0;background:var(--surf,#fff);padding:8px 2px;margin-top:8px;border-top:1px solid var(--ink-100,#e3e7ef)}
+.svq.rsq{position:relative;font-size:13.5px}
+.rsq-qr{position:absolute;top:0;right:0;width:26mm;text-align:center;font-size:10px}
+.rsq-qr svg{width:24mm;height:24mm;display:block;margin:auto}
+.rsq .hd img{width:64px;height:64px}
+.rsq table th,.rsq table td{vertical-align:middle}
+.rsq-p2{break-before:page;page-break-before:always;padding-top:4mm}
+.rsq-sign{margin:16px 0 0 45%;text-align:center}
+.rs-dots{display:block;border-bottom:1px dotted #000;height:1.4em}
+@media (max-width:760px){.sv-preview .svq.rsq{width:190mm;max-width:none}}

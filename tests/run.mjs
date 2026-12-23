@@ -258,6 +258,15 @@ t('วิจัยในชั้นเรียน: item scores within the max,
   assert.ok(g.some((x) => x.name === 'ยังไม่ระบุกลุ่มสาระ'));
   const h = sheet({ term: '2/2569', rubric: rub }, [{ name: '<b>x</b>', title: '<i>t</i>', dept: 'คณิต', rank: 'ครู', status: 'sent', avg: 20 }], g, '');
   assert.ok(!h.includes('<b>x') && !h.includes('<i>t') && h.includes('คะแนนเต็ม 30'));
+  // owner (23 Dec 2026): school form 20 × 5-4-3-2-1, quality levels by percent, printed form with QR
+  const { level, formSheet } = ctx.RS._test;
+  assert.equal(level(90, 100).n, 5); assert.equal(level(89.99, 100).n, 4); assert.equal(level(70, 100).n, 3); assert.equal(level(50, 100).n, 2); assert.equal(level(49.9, 100).text, '1 (กำลังพัฒนา)'); assert.equal(level(null, 100), null);
+  const r5 = [{ id: 'q1', label: '<b>ข้อ</b>', max: 5 }, { id: 'q2', label: 'ข้อสอง', max: 5 }];
+  const fh = formSheet({ term: '2/2569', rubric: r5 }, { id: 'w1', name: '<i>n</i>', title: 'เรื่อง' }, { items: { q1: 5, q2: 4 }, total: 9, note: '<s>x</s>', at: '2026-12-23T03:00:00Z', judge_name: 'กรรมการ' }, '<svg id="qr"></svg>');
+  assert.ok(!fh.includes('<b>ข้อ') && !fh.includes('<i>n') && !fh.includes('<s>x') && fh.includes('<svg id="qr">') && fh.includes('&nbsp;5 (ยอดเยี่ยม)&nbsp;') && fh.includes('ระดับคุณภาพ') && !fh.includes('เก็บไว้ที่วิจัยกลุ่มสาระ'));
+  assert.equal((fh.match(/✓/g) || []).length, 2 + 1, 'two ticks + the instruction line');
+  const mig = fs.readFileSync(new URL('../db/migrations/20261223040000_rs_rubric_2569.sql', import.meta.url), 'utf8');
+  assert.equal((mig.match(/^    '/gm) || []).length, 20, 'school rubric = 20 items');
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), rs = fs.readFileSync(new URL('../js/research.js', import.meta.url), 'utf8');
   assert.ok(app.includes("a('rs', 'microscope', 'วิจัยในชั้นเรียน')") && app.includes("if (path === 'rs') return RS.page(q);") && app.includes('|lp|rs|'));
   assert.ok(rs.includes("CL.html('rs')") && !/\.from\('rs_\w+'\)\.(insert|update|delete|upsert)/.test(rs), 'writes only through rs_* functions');
