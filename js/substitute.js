@@ -605,7 +605,7 @@
   }
 
   /* ---------- printed documents (drawn from the rows each time) ---------- */
-  const head = (title) => `<div class="hd"><img src="img/school.png?v=20261223a" alt=""><div><h2>${esc(title)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
+  const head = (title) => `<div class="hd"><img src="img/school.png?v=20261223b" alt=""><div><h2>${esc(title)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
   const signs = (a, b) => `<div class="signs"><div><div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div><div>${esc(a)}</div></div>
     <div><div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div><div>${esc(b)}</div></div></div>`;
   const range = (f, t) => (f === t ? fmtDate(f) : `${fmtDate(f)} ถึง ${fmtDate(t)}`);
@@ -624,19 +624,19 @@
   const loadSheet = (f, t, rows) => `<div class="svq">${head('สรุปภาระงานสอนแทนรายบุคคล')}<div style="text-align:center;margin:6px 0">ระหว่างวันที่ ${range(f, t)}</div>
     ${perTeacher(rows).map((p) => `<b>${esc(p.name)} · ${p.n} คาบ</b>${detailTable(rows.filter((r) => r.status === 'assigned' && (r.sub_name || '-') === p.name), true)}`).join('') || '<p>ไม่มีการสอนแทนในช่วงนี้</p>'}
     ${signs('ผู้จัดสอนแทน', 'รองผู้อำนวยการกลุ่มบริหารวิชาการ')}</div>`;
-  function printSheet(html) {
+  function printSheet(html, name = 'จัดสอนแทน') {
     const d = UI.dialog({ title: 'ตัวอย่างก่อนพิมพ์', size: 'lg', body: `<div class="sv-preview">${html}</div>`,
       footer: `<button type="button" class="btn ghost" data-close>ปิด</button><button type="button" class="btn secondary" id="ss-pdf">${icon('download', 'i16')}ดาวน์โหลด PDF</button><button type="button" class="btn primary" id="ss-pr">${icon('printer', 'i16')}พิมพ์</button>` });
     UI.refreshIcons();
     d.form.querySelector('#ss-pr').addEventListener('click', () => {
       const s = $('#print-sheet'); s.innerHTML = html; document.body.classList.add('printing-sheet');
-      const t0 = document.title; document.title = 'จัดสอนแทน_' + today() + ' · TK-Academic';   // "Save as PDF" file name + PDF title
+      const t0 = document.title; document.title = name + '_' + today() + ' · TK-Academic';   // "Save as PDF" file name + PDF title
       const done = () => { document.title = t0; document.body.classList.remove('printing-sheet'); s.innerHTML = ''; window.removeEventListener('afterprint', done); };
       window.addEventListener('afterprint', done); window.print();
     });
     d.form.querySelector('#ss-pdf').addEventListener('click', async (e) => {
       const b = e.currentTarget; b.disabled = true;
-      try { await SV.pdfOf(html, 'จัดสอนแทน_' + today() + '.pdf'); } catch (err) { UI.toast('สร้าง PDF ไม่สำเร็จ: ' + err.message, 'error'); } finally { b.disabled = false; }
+      try { await SV.pdfOf(html, name + '_' + today() + '.pdf'); } catch (err) { UI.toast('สร้าง PDF ไม่สำเร็จ: ' + err.message, 'error'); } finally { b.disabled = false; }
     });
   }
 

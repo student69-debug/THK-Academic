@@ -556,3 +556,20 @@ html.dark .lpf-c,html.dark .lpf-i,html.dark .lpf-sum{background:var(--surf2,#232
 .lpq-signs{display:flex;gap:16px;justify-content:space-between;margin-top:12px;text-align:center}.lpq-signs>div{flex:1;min-width:0;line-height:1.7}
 .lpq-keep{margin:6px 0 0 auto;width:max-content;border:1px solid #c00;color:#c00;padding:2px 10px;font-weight:600}
 @media (max-width:760px){.sv-preview .svq.lpq{width:190mm;max-width:none}}
+/* วิจัยในชั้นเรียน: works to score as cards (every width); rubric editor rows reflow on phones */
+.rs-list{display:flex;flex-direction:column;gap:10px}
+.rs-item{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--ink-100,#e3e7ef);border-radius:12px;padding:12px}
+.rs-main{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}
+.rs-act{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rs-rub input[name=label]{min-width:220px}
+.rs-rub input[name=max]{width:90px}
+.rs-score input{width:90px}
+@media (max-width:640px){
+  .rs-rub thead{display:none}
+  .rs-rub tr{display:grid;grid-template-columns:28px 1fr 44px;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--ink-100,#e3e7ef)}
+  .rs-rub td{padding:0;border:0;min-width:0!important}
+  .rs-rub td:nth-child(2){grid-column:2/4}
+  .rs-rub td:nth-child(3){grid-column:2/3}
+  .rs-rub input[name=label]{min-width:0;width:100%}
+  .rs-act .btn{min-height:44px}
+}

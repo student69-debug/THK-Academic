@@ -241,6 +241,30 @@ t('แผนการสอน: menu, route and bell lines are wired in app.js',
   const lp = fs.readFileSync(new URL('../js/lessonplan.js', import.meta.url), 'utf8');
   assert.ok(lp.includes("isManager() ? [['settings'") && lp.includes("Store.isAdmin() ? settingsPage() : duePage()") && lp.includes("rpc('lp_due_save'") && lp.includes("rpc('lp_manager_set'"), 'ผู้กำหนดเวลาส่ง: due dates only');
 });
+vm.runInContext(fs.readFileSync(new URL('../js/research.js', import.meta.url), 'utf8'), ctx);
+t('วิจัยในชั้นเรียน: item scores within the max, total, average of judges, groups, report escaped, wired in', () => {
+  const { maxOf, scoreErrors, sumItems, avg, groupBy, sheet } = ctx.RS._test;
+  const rub = [{ id: 'a', label: 'ชื่อเรื่อง', max: 10 }, { id: 'b', label: 'วิธีวิจัย', max: 20 }];
+  assert.equal(maxOf(rub), 30);
+  assert.equal(scoreErrors(rub, { a: '8', b: '15.5' }).length, 0);
+  assert.ok(scoreErrors(rub, { a: '11', b: '1' })[0].includes('เกินคะแนนเต็ม'));
+  assert.ok(scoreErrors(rub, { a: '', b: '1' })[0].includes('ใส่คะแนน'));
+  assert.ok(scoreErrors(rub, { a: '-1', b: '1' }).length === 1, 'negative refused');
+  assert.equal(sumItems(rub, { a: '8', b: '15.5' }), 23.5);
+  assert.equal(avg([23.5, 30]), 26.75); assert.equal(avg([]), null); assert.equal(avg([null, 10]), 10);
+  const rows = [{ dept: 'คณิต', status: 'sent', avg: 20 }, { dept: 'คณิต', status: 'sent', avg: 30 }, { dept: 'คณิต', status: 'none', avg: null }, { dept: null, status: 'sent', avg: null }];
+  const g = groupBy(rows, (r) => r.dept), m = g.find((x) => x.name === 'คณิต');
+  assert.ok(m.all === 3 && m.sent === 2 && m.scored === 2 && m.avg === 25);
+  assert.ok(g.some((x) => x.name === 'ยังไม่ระบุกลุ่มสาระ'));
+  const h = sheet({ term: '2/2569', rubric: rub }, [{ name: '<b>x</b>', title: '<i>t</i>', dept: 'คณิต', rank: 'ครู', status: 'sent', avg: 20 }], g, '');
+  assert.ok(!h.includes('<b>x') && !h.includes('<i>t') && h.includes('คะแนนเต็ม 30'));
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), rs = fs.readFileSync(new URL('../js/research.js', import.meta.url), 'utf8');
+  assert.ok(app.includes("a('rs', 'microscope', 'วิจัยในชั้นเรียน')") && app.includes("if (path === 'rs') return RS.page(q);") && app.includes('|lp|rs|'));
+  assert.ok(rs.includes("CL.html('rs')") && !/\.from\('rs_\w+'\)\.(insert|update|delete|upsert)/.test(rs), 'writes only through rs_* functions');
+  assert.ok(!/(^|[^.\w])(confirm|alert|prompt)\(/m.test(rs), 'no browser pop-ups');
+  const sql = fs.readFileSync(new URL('../db/migrations/20261223010000_classroom_research.sql', import.meta.url), 'utf8');
+  assert.ok(/v > \(it->>'max'\)::numeric/.test(sql) && /w\.user_id <> auth\.uid\(\)/.test(sql) && !/'40001'/.test(sql), 'database: max per item, never own work');
+});
 vm.runInContext(fs.readFileSync(new URL('../js/news.js', import.meta.url), 'utf8'), ctx);
 t('ข่าวสาร / ปฏิทิน: Monday-first month grid, multi-day events on every day, month shift across years, writes only through RPCs', () => {
   const { onDay, monthGrid, shiftMonth, monthTh } = (ctx.window.News || ctx.News)._test;
@@ -271,7 +295,7 @@ t('ข่าวสาร / ปฏิทิน: Monday-first month grid, multi-da
 vm.runInContext(fs.readFileSync(new URL('../js/changelog.js', import.meta.url), 'utf8'), ctx);
 t('ประวัติการเปลี่ยนแปลง: every menu has entries and a history tab; newest date first; text escaped', () => {
   const CL = ctx.window.CL || ctx.CL;
-  for (const k of ['home', 'sv', 'lp', 'tt', 'sub', 'ol', 'news', 'cal', 'admins']) assert.ok((CL.LOG[k] || []).length && CL.LOG[k].every(([d, x]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && x), k);
+  for (const k of ['home', 'sv', 'lp', 'rs', 'tt', 'sub', 'ol', 'news', 'cal', 'admins']) assert.ok((CL.LOG[k] || []).length && CL.LOG[k].every(([d, x]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && x), k);
   CL.LOG.zz = [['2026-01-01', 'old'], ['2026-12-01', '<b>new</b>']];
   const h = CL.html('zz'); assert.ok(h.indexOf('&lt;b&gt;new') < h.indexOf('old') && !h.includes('<b>new'));
   const src = (f) => fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8');

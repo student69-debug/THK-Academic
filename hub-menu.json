@@ -2,6 +2,7 @@
   { "label": "นิเทศห้องเรียน", "icon": "clipboard-check", "route": "sv/new", "words": "นิเทศ บรรยากาศ ห้องเรียน" },
   { "label": "ผลการนิเทศ", "icon": "chart-column", "route": "sv/results", "words": "นิเทศ" },
   { "label": "แผนการสอน", "icon": "file-text", "route": "lp", "words": "ส่งแผน" },
+  { "label": "วิจัยในชั้นเรียน", "icon": "microscope", "route": "rs", "words": "วิจัย งานวิจัย ประเมินงานวิจัย" },
   { "label": "ตารางสอน", "icon": "calendar-days", "route": "tt", "words": "คาบ" },
   { "label": "จัดสอนแทน", "icon": "user-round-check", "route": "sub", "words": "ครูลา ไปราชการ สอนแทนของฉัน" },
   { "label": "TK Online Classroom", "icon": "message-circle", "route": "ol", "words": "กลุ่ม LINE ห้องเรียน ออนไลน์" },

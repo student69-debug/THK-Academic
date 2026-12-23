@@ -126,7 +126,7 @@
     // owner, 17 Dec 2026: back to TK Life's department chooser (same as Student Life)
     $('#nav').innerHTML = `<a href="../TK-Life/" class="nav-hub">${icon('arrow-left')}<span>กลับไปหน้าเลือกฝ่าย</span></a>` + a('', 'layout-dashboard', 'หน้าแรก') + a('news', 'megaphone', 'ข่าวสารและประกาศ') + a('cal', 'calendar', 'ปฏิทิน')
       + `<div class="nav-label">นิเทศภายในสถานศึกษา</div>${Store.canWrite() ? a('sv/new', 'clipboard-check', 'นิเทศบรรยากาศห้องเรียน') : ''}${a('sv/results', 'chart-column', 'ผลการนิเทศ')}`
-      + `<div class="nav-label">งานวิชาการ</div>${a('lp', 'file-text', 'แผนการสอน')}${a('ol', 'message-circle', 'TK Online Classroom')}${a('mx', 'graduation-cap', 'ศูนย์สอบจำลอง')}`
+      + `<div class="nav-label">งานวิชาการ</div>${a('lp', 'file-text', 'แผนการสอน')}${a('rs', 'microscope', 'วิจัยในชั้นเรียน')}${a('ol', 'message-circle', 'TK Online Classroom')}${a('mx', 'graduation-cap', 'ศูนย์สอบจำลอง')}`
       + `<div class="nav-label">ตารางสอน</div>${a('tt', 'calendar-days', 'ตารางสอน')}${a('sub', 'user-round-check', 'จัดสอนแทน')}`   // owner, 17 Dec 2026: no separate สอนแทนของฉัน item (#/sub opens that tab)
       + (Store.isAdmin() ? `<div class="nav-label">ระบบ</div>${a('sv/settings', 'settings', 'ตั้งค่านิเทศ')}${a('admins', 'shield-check', 'ผู้ดูแลเว็บ')}` : '');
     // phone / tablet bottom bar (Student Life's tab bar): home · supervision · round menu button · bell · my substitute periods
@@ -195,7 +195,7 @@
     const on = $('#content .tabs a.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });   // phones: the chosen tab stays in sight
   }
   // bell notice links we open as they are (pages of this site); anything else goes home
-  const NOTICE_URL = /^#\/(sv|sub|lp|news|cal|tt|ol|mx|admins|academic)([\/?]|$)/;
+  const NOTICE_URL = /^#\/(sv|sub|lp|rs|news|cal|tt|ol|mx|admins|academic)([\/?]|$)/;
   const lock = (title, text) => setPage(title, `<div class="card"><div class="card-body">${UI.empty(text, 'lock')}</div></div>`);
 
   // THK-Academic's own admins (DB: acad_admin_list / acad_admin_set); Student Life admins are NOT admins here unless ticked
@@ -261,6 +261,7 @@
       if (path === 'sv/settings') return Store.isAdmin() ? SV.settings(q) : lock('ตั้งค่านิเทศ', 'เฉพาะผู้ดูแล TK-Academic');
       if (path.startsWith('sv/')) return SV.detail(path.slice(3));
       if (path === 'lp') return LP.page(q);
+      if (path === 'rs') return RS.page(q);
       if (path === 'tt') return TT.page(q);
       if (path === 'ol') return OL.page(q);
       if (path === 'mx') return MX.page(q);
@@ -290,7 +291,7 @@
     g.hidden = false; document.querySelector('.shell').hidden = true;
     const field = (ic, inner, eye) => `<div class="input-ic">${icon(ic, 'i16')}${inner}${eye ? `<button type="button" class="eye" data-eye aria-label="แสดงรหัสผ่าน">${icon('eye', 'i16')}</button>` : ''}</div>`;
     g.innerHTML = `${themeBtn()}<div class="card" style="max-width:460px;width:100%;margin:auto;padding:28px">
-      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261223a" alt="โลโก้ TK Academic" width="220"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">งานวิชาการ · ใช้บัญชีเดียวกับ Student Life</div></div>
+      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261223b" alt="โลโก้ TK Academic" width="220"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">งานวิชาการ · ใช้บัญชีเดียวกับ Student Life</div></div>
       <div class="seg si-tabs" role="tablist" style="display:flex;margin:16px 0 0"><button type="button" class="${stu ? '' : 'on'}" data-si="staff" role="tab" aria-selected="${!stu}">${icon('user-round', 'i16')}ครู / บุคลากร</button><button type="button" class="${stu ? 'on' : ''}" data-si="stu" role="tab" aria-selected="${stu}">${icon('graduation-cap', 'i16')}นักเรียน</button></div>
       ${msg ? `<div class="notice warn" style="margin-top:12px">${esc(msg)}</div>` : ''}
       <form class="login auth-form" id="si-s" novalidate style="margin:16px auto 0"${stu ? '' : ' hidden'}>
@@ -356,7 +357,7 @@
     const g = $('#gate');
     g.hidden = false; document.querySelector('.shell').hidden = true;
     g.innerHTML = `${themeBtn()}<div class="card" style="max-width:520px;width:100%;margin:auto;padding:24px">
-      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261223a" alt="โลโก้ TK Academic" width="180"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">ข่าวสาร ศูนย์สอบจำลอง และกลุ่ม LINE ห้องเรียนของฉัน</div></div>
+      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261223b" alt="โลโก้ TK Academic" width="180"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">ข่าวสาร ศูนย์สอบจำลอง และกลุ่ม LINE ห้องเรียนของฉัน</div></div>
       <div style="margin-top:16px">${window.Push ? Push.slot('แจ้งเมื่อมีข่าวสารและประกาศใหม่สำหรับระดับชั้นของคุณ') : ''}</div>
       <div id="acs-me" style="margin-top:16px">กำลังโหลด…</div>
       <div class="stu-acts"><button type="button" class="btn secondary" id="si-back">${icon('arrow-left', 'i16')}กลับ</button>
