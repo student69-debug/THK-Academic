@@ -259,7 +259,13 @@ t('วิจัยในชั้นเรียน: item scores within the max,
   const h = sheet({ term: '2/2569', rubric: rub }, [{ name: '<b>x</b>', title: '<i>t</i>', dept: 'คณิต', rank: 'ครู', status: 'sent', avg: 20 }], g, '');
   assert.ok(!h.includes('<b>x') && !h.includes('<i>t') && h.includes('คะแนนเต็ม 30'));
   // owner (23 Dec 2026): school form 20 × 5-4-3-2-1, quality levels by percent, printed form with QR
-  const { level, formSheet } = ctx.RS._test;
+  const { level, formSheet, coverHtml, fileLink } = ctx.RS._test;
+  ctx.UI.empty = (s) => s;
+  // cover link: Canva only; shipped forms download directly, bucket files through a signed link
+  assert(coverHtml({ cover_url: 'https://canva.link/abc' }).includes('href="https://canva.link/abc"'));
+  assert(!coverHtml({ cover_url: 'javascript:alert(1)' }).includes('href='));
+  assert(fileLink({ path: 'files/research/report-form-2569.docx', name: 'a.docx' }).includes('download=') && fs.existsSync(new URL('../files/research/report-form-2569.docx', import.meta.url)) && fs.existsSync(new URL('../files/research/report-form-2569.pdf', import.meta.url)));
+  assert(fileLink({ path: 'forms/x.pdf', name: 'x' }).includes('data-f='));
   assert.equal(level(90, 100).n, 5); assert.equal(level(89.99, 100).n, 4); assert.equal(level(70, 100).n, 3); assert.equal(level(50, 100).n, 2); assert.equal(level(49.9, 100).text, '1 (กำลังพัฒนา)'); assert.equal(level(null, 100), null);
   const r5 = [{ id: 'q1', label: '<b>ข้อ</b>', max: 5 }, { id: 'q2', label: 'ข้อสอง', max: 5 }];
   const fh = formSheet({ term: '2/2569', rubric: r5 }, { id: 'w1', name: '<i>n</i>', title: 'เรื่อง' }, { items: { q1: 5, q2: 4 }, total: 9, note: '<s>x</s>', at: '2026-12-23T03:00:00Z', judge_name: 'กรรมการ' }, '<svg id="qr"></svg>');

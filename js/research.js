@@ -61,7 +61,7 @@
   const termOf = (q) => terms.find((t) => t.term === q.get('term')) || terms.find((t) => t.open) || terms[0];
 
   const tabsBar = (cur, term) => {
-    const t = [].concat(writer() ? [['mine', 'ส่งงานวิจัย']] : [], (isJudge() || Store.isAdmin()) ? [['check', 'ตรวจให้คะแนน']] : [],
+    const t = [].concat(writer() ? [['mine', 'ส่งงานวิจัย']] : [], [['cover', 'ลิงก์สร้างหน้าปก']], (isJudge() || Store.isAdmin()) ? [['check', 'ตรวจให้คะแนน']] : [],
       reader() ? [['summary', 'สรุปผล']] : [], Store.isAdmin() ? [['settings', 'ตั้งค่า']] : []);
     const qs = (k) => '#/rs?' + new URLSearchParams({ ...(k === 'mine' ? {} : { tab: k }), ...(term ? { term: term.term } : {}) }).toString();
     return `<div class="tabs">${t.map(([k, l]) => `<a href="${esc(qs(k))}" class="${k === cur ? 'on' : ''}">${esc(l)}</a>`).join('')}${CL.tab('#/rs?tab=history', cur === 'history')}</div>`;
@@ -90,6 +90,7 @@
       const term = termOf(q);
       if (tab === 'settings' && Store.isAdmin()) return settingsPage(term);
       if (!term) return out(tab, null, `<div class="card"><div class="card-body">${UI.empty('ยังไม่มีภาคเรียน · ผู้ดูแลเพิ่มได้ที่แท็บ ตั้งค่า', 'calendar')}</div></div>`);
+      if (tab === 'cover') return out('cover', term, coverHtml(term));
       if (tab === 'check' && (isJudge() || Store.isAdmin())) return check(term);
       if (tab === 'summary' && reader()) return summary(term, q);
       if (!writer()) return summary(term, q);
@@ -113,9 +114,20 @@
       });
     });
   }
-  const fileLink = (f) => f ? `<a data-f="${esc(f.path)}">${icon('file-text', 'i16')} ${esc(f.name)}</a>` : '<span class="muted small">ยังไม่มีไฟล์</span>';
+  // files/research/… = the school's blank forms shipped with the site; everything else is in the bucket
+  const fileLink = (f) => f && /^files\/research\/[a-z0-9-]+\.(pdf|docx)$/.test(f.path) ? `<a href="${esc(f.path)}" download="${esc(f.name)}">${icon('download', 'i16')} ${esc(f.name)}</a>` : f ? `<a data-f="${esc(f.path)}">${icon('file-text', 'i16')} ${esc(f.name)}</a>` : '<span class="muted small">ยังไม่มีไฟล์</span>';
   const formsHtml = (t) => (t.forms || []).length ? `<div class="card" style="margin-bottom:12px"><div class="card-body"><h4 style="margin:0 0 6px">แบบฟอร์มสำหรับดาวน์โหลด</h4>
       <ul class="lp-files">${t.forms.map((f) => `<li>${fileLink(f)}</li>`).join('')}</ul></div></div>` : '';
+
+  const coverOk = (u) => /^https:\/\/(canva\.link|www\.canva\.com)\//.test(u || '');
+  const coverHtml = (t) => `<div class="card"><div class="card-body"><h3 style="margin:0 0 8px">สร้างหน้าปกงานวิจัยด้วย Canva</h3>
+    ${coverOk(t.cover_url) ? `<ol style="margin:0 0 12px;padding-left:1.4em"><li>กดปุ่มด้านล่าง แล้วเข้าสู่ระบบ Canva</li>
+        <li><b>ทำสำเนาก่อนแก้</b>: เมนู ไฟล์ (File) → ทำสำเนา (Make a copy)</li>
+        <li>แก้ชื่อเรื่อง ชื่อผู้วิจัย และวิทยฐานะในสำเนาของตัวเอง</li>
+        <li>ดาวน์โหลดเป็น PDF แล้วรวมเป็นหน้าแรกของเล่มงานวิจัย ก่อนส่งที่แท็บ ส่งงานวิจัย</li></ol>
+      <div class="notice warn">${icon('triangle-alert', 'i16')}<div>อย่าพิมพ์แก้ในไฟล์ต้นฉบับ เพราะครูทุกคนใช้ไฟล์เดียวกัน</div></div>
+      <a class="btn primary" style="margin-top:12px" href="${esc(t.cover_url)}" target="_blank" rel="noopener noreferrer">${icon('external-link', 'i16')}เปิดแบบหน้าปกใน Canva</a>`
+    : UI.empty('ยังไม่มีลิงก์หน้าปกของภาคเรียนนี้ · ผู้ดูแลใส่ได้ที่แท็บ ตั้งค่า', 'link')}</div></div>`;
 
   /* ---------- ส่งงานวิจัย ---------- */
   async function mine(term) {
@@ -218,7 +230,7 @@
     const th = (x) => d.toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', ...x });
     const dots = '<span class="rs-dots"></span>';
     return `<div class="svq rsq"><div class="rsq-qr">${qr || ''}<div>สแกนเปิดงานวิจัย</div></div>
-      <div class="hd"><img src="img/school.png?v=20261223c" alt=""></div>
+      <div class="hd"><img src="img/school.png?v=20261223d" alt=""></div>
       <h2 style="text-align:center;margin-top:6px">แบบประเมินคุณภาพงานวิจัยในชั้นเรียน</h2>
       <p style="text-indent:2em;margin:4px 0">แบบประเมินฉบับนี้มีวัตถุประสงค์เพื่อประเมินความสมบูรณ์/ความถูกต้องของรายงานการวิจัยในชั้นเรียน</p>
       <p style="margin:2px 0"><b>ชื่อผู้วิจัย</b> ${esc(w.name || '')} &nbsp; <b>ปีการศึกษา</b> ${esc(String(term.term).split('/')[1] || '')} (ภาคเรียนที่ ${esc(term.term)})</p>
@@ -316,7 +328,7 @@
   function sheet(term, rows, byDept, dp) {
     const list = rows.filter((r) => r.status === 'sent' && (!dp || (r.dept || NODEPT) === dp)), max = maxOf(term.rubric);
     const ln = '<div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div>';
-    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261223c" alt=""><div><h2>สรุปผลการประเมินงานวิจัยในชั้นเรียน ภาคเรียนที่ ${esc(term.term)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม${dp ? ' · กลุ่มสาระ' + esc(dp) : ''}</div></div></div>
+    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261223d" alt=""><div><h2>สรุปผลการประเมินงานวิจัยในชั้นเรียน ภาคเรียนที่ ${esc(term.term)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม${dp ? ' · กลุ่มสาระ' + esc(dp) : ''}</div></div></div>
       <b>1. สรุปตามกลุ่มสาระ</b><table><thead><tr><th>กลุ่มสาระ</th><th style="width:12%">ครู</th><th style="width:12%">ส่งแล้ว</th><th style="width:12%">ตรวจแล้ว</th><th style="width:16%">คะแนนเฉลี่ย</th></tr></thead><tbody>
       ${byDept.filter((g) => !dp || g.name === dp).map((g) => `<tr><td>${esc(g.name)}</td><td>${g.all}</td><td>${g.sent}</td><td>${g.scored}</td><td>${fmt(g.avg)}</td></tr>`).join('')}</tbody></table>
       <b>2. ผลการประเมินรายบุคคล (คะแนนเต็ม ${max})</b><table><thead><tr><th style="width:6%">ที่</th><th style="width:24%">ชื่อ-นามสกุล</th><th>ชื่อเรื่อง</th><th style="width:14%">วิทยฐานะ</th><th style="width:9%">คะแนน</th><th style="width:13%">ระดับคุณภาพ</th></tr></thead><tbody>
@@ -343,7 +355,9 @@
           <div class="field"><label>&nbsp;</label><button class="btn primary" type="submit">${icon('save', 'i16')}บันทึก</button></div></form>` : ''}</div></div>
       ${term ? `<div class="card" style="margin-top:12px"><div class="card-body"><h4 style="margin:0 0 4px">แบบฟอร์มให้ครูดาวน์โหลด (PDF / Word)</h4>
         <ul class="lp-files" id="rs-forms">${(term.forms || []).map((f) => `<li>${fileLink(f)}<button type="button" class="icon-btn" data-rm-form="${esc(f.path)}" aria-label="ลบ ${esc(f.name)}">${icon('trash-2', 'i16')}</button></li>`).join('') || '<li class="muted small">ยังไม่มี</li>'}</ul>
-        <label class="btn secondary" style="margin-top:8px">${icon('file-plus', 'i16')}เพิ่มแบบฟอร์ม<input type="file" id="rs-form-add" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden></label></div></div>
+        <label class="btn secondary" style="margin-top:8px">${icon('file-plus', 'i16')}เพิ่มแบบฟอร์ม<input type="file" id="rs-form-add" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden></label>
+        <form id="rs-cover" class="toolbar" style="margin:12px 0 0"><div class="field" style="flex:1 1 260px"><label>ลิงก์สร้างหน้าปก (Canva)</label><input class="input" type="url" name="cover" maxlength="500" placeholder="https://canva.link/…" value="${esc(term.cover_url || '')}"></div>
+          <div class="field"><label>&nbsp;</label><button class="btn primary" type="submit">${icon('save', 'i16')}บันทึกลิงก์</button></div></form></div></div>
       <div class="card" style="margin-top:12px"><div class="card-body"><h4 style="margin:0 0 4px">ข้อประเมิน · คะแนนเต็มรวม <span id="rs-max">${maxOf(rubric)}</span></h4>
         <div class="muted small" style="margin-bottom:8px">แก้ได้จนกว่ากรรมการจะเริ่มให้คะแนนในภาคเรียนนี้ · ภาคเรียนใหม่คัดลอกข้อประเมินจากภาคล่าสุด</div>
         <form id="rs-rubric"><div class="tbl-wrap"><table class="tbl rs-rub" data-no-page><thead><tr><th>ข้อ</th><th>รายการประเมิน</th><th>คะแนนเต็ม</th><th></th></tr></thead><tbody id="rs-items">${rubric.map(itemRow).join('')}</tbody></table></div>
@@ -380,6 +394,7 @@
       if (!rub.length) return UI.toast('เพิ่มข้อประเมินอย่างน้อย 1 ข้อ', 'error');
       run(() => Store.rpc('rs_term_save', { p: { term: term.term, rubric: rub } }), 'บันทึกข้อประเมินแล้ว');
     });
+    $('#rs-cover').addEventListener('submit', (e) => { e.preventDefault(); run(() => Store.rpc('rs_term_save', { p: { term: term.term, cover_url: e.target.cover.value.trim() } }), 'บันทึกลิงก์หน้าปกแล้ว'); });
     $('#rs-form-add').addEventListener('change', async (e) => {
       const file = e.target.files[0]; e.target.value = ''; if (!file) return;
       const ext = (file.name.match(/\.(pdf|docx|doc)$/i) || [])[1];
@@ -393,7 +408,7 @@
     $('#rs-forms').addEventListener('click', async (e) => {
       const b = e.target.closest('[data-rm-form]'); if (!b) return;
       if (!(await UI.confirm('เอาแบบฟอร์มนี้ออก?', { title: 'แบบฟอร์ม', tone: 'danger', ok: 'เอาออก' }))) return;
-      run(async () => { await Store.rpc('rs_term_save', { p: { term: term.term, forms: (term.forms || []).filter((f) => f.path !== b.dataset.rmForm) } }); await Store.sb.storage.from(BUCKET).remove([b.dataset.rmForm]); }, 'เอาแบบฟอร์มออกแล้ว');
+      run(async () => { await Store.rpc('rs_term_save', { p: { term: term.term, forms: (term.forms || []).filter((f) => f.path !== b.dataset.rmForm) } }); if (b.dataset.rmForm.startsWith('forms/') && !terms.some((t) => t.term !== term.term && (t.forms || []).some((f) => f.path === b.dataset.rmForm))) await Store.sb.storage.from(BUCKET).remove([b.dataset.rmForm]); }, 'เอาแบบฟอร์มออกแล้ว');
     });
     const t = $('#rs-jd');
     t.addEventListener('change', (e) => { const s = e.target.closest('[data-add]'); if (s && s.value) run(() => Store.rpc('rs_judge_set', { p_dept: s.dataset.add, p_user: s.value, p_on: true }), 'เพิ่มกรรมการแล้ว'); });
@@ -404,5 +419,5 @@
     });
   }
 
-  window.RS = { page, _test: { maxOf, scoreErrors, sumItems, avg, groupBy, sheet, level, formSheet } };
+  window.RS = { page, _test: { coverHtml, fileLink, maxOf, scoreErrors, sumItems, avg, groupBy, sheet, level, formSheet } };
 })();
