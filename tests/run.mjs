@@ -643,6 +643,10 @@ t('วิจัยในชั้นเรียน: scoring window = the same t
   assert.ok(/LP\.reviewDialog\(\{ files: w\.file \? \[w\.file\] : \[\] \}, \{ bucket: BUCKET, label: 'งานวิจัย', wideRight: true/.test(rs) && !/openLinks\(d\.form\)/.test(rs), 'shared window; links bound once');
   assert.ok(/window\.LP = \{ page, reviewDialog,/.test(lp) && /const bucket = o\.bucket \|\| BUCKET/.test(lp) && /signedUrls\(bucket, \[f\.path\]\)/.test(lp) && /signLinks\(d\.form, bucket\)/.test(lp), 'the window reads the bucket it is given');
 });
+t('วิจัยในชั้นเรียน: own / finished works are explained, never silently missing', () => {
+  const r = fs.readFileSync(new URL('../js/research.js', import.meta.url), 'utf8');
+  assert.ok(/const own = sent\.filter\(\(r\) => r\.user_id === me\(\)\), others = /.test(r) && r.includes('ตรวจงานของตัวเองไม่ได้') && r.includes('${sent && !edit ? `<div id="rs-sent"') && /rows = sent\.filter\(\(r\) => r\.user_id !== me\(\)/.test(r));
+});
 t('ผู้ดูแลแต่ละเมนู: main admins can be picked too, executives not', () => {
   const a = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.ok(a.includes("list.filter((u) => u.role !== 'executive' && !us.some(") && a.includes("u.acad ? ' (ผู้ดูแลเว็บ)' : ''"));
