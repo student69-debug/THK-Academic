@@ -749,6 +749,20 @@ t('TK Follow Up: criterion, missing score, class time, rooms, memo escaped and w
   const w = { student_id: '1', name: '<b>x', grade: 1, room: 1, no: 1, absent: 9, cause: '<i>c', fix: 'f' }, r = { kind: 'time', name: 'ครู<u>', dept: 'ไทย', head: 'ห', code: 'ค', course: '<s>v', credit: 1, rooms: ['1/1'], total_periods: 60, done_periods: 30, rows: [w] };
   const h = memo([r, { ...r, code: 'ท' }], { no: 1, term: '2/2569' }); assert.ok(!/<b>x|<i>c|<u>|<s>v/.test(h) && h.includes('จำนวน 1 คน (2 รายการ)') && h.includes('70.00'));
 });
+t('TK Follow Up part 2: counts with and without repeats, missing subjects, group memo escaped', () => {
+  const { flat, uniq, tally, missingOf, groupMemo } = ctx.FU._test;
+  const w = (s, pre, mid) => ({ student_id: s, name: 'ก<b>', grade: 4, room: 1, no: 1, pre, mid, cause: '', fix: '' });
+  const R = (o) => ({ user: 'a', name: 'ครู<i>', kind: 'score', status: 'passed', code: 'ค1', course: 'x<b>', course_id: 'c1', credit: 1, rooms: ['4/1'], score_type: 'both', pre_full: 20, pre_min: 10, mid_full: 20, mid_min: 10, rows: [], ...o });
+  const l = flat([R({ rows: [w('1', 5, 12), w('2', 12, 5)] }), R({ user: 'b', code: 'ค2', course_id: 'c2', rows: [w('1', 5, 5)] })]);
+  assert.equal(l.length, 3); assert.equal(uniq(l), 2);
+  const g = tally(l, () => 'ม.4')[0]; assert.deepEqual([g.n, g.u, g.a, g.b], [3, 2, 2, 2]);
+  const tm = flat([R({ kind: 'time', total_periods: 40, done_periods: 20, rows: [{ ...w('1'), absent: 9 }, { ...w('2'), absent: 1 }] })]);
+  assert.deepEqual(tm.map((x) => [x.a, x.b]), [[true, true], [false, false]]);
+  const rs = [R({}), R({ course_id: 'c2', status: 'returned' })];
+  assert.equal(missingOf({ id: 'a', loads: ['c1', 'c2'] }, rs, 'score').join(), 'c2'); assert.equal(missingOf({ id: 'a', loads: [] }, rs, 'score').length, 0); assert.equal(missingOf({ id: 'a', loads: [] }, rs, 'time').join(), '?');
+  const h = groupMemo([R({ rows: [w('1', 5, 12)] })], { term: '2/2569', no: 1 }, 'กลุ่ม<u>', '', 0, 'ความเห็น<s>');
+  for (const x of ['<b>x', 'x<b>', 'ก<b>', 'ครู<i>', '<u>', '<s>']) assert.ok(!h.includes(x), x);
+});
 t('TK Follow Up: the page never reads the tables, the database keeps them closed', () => {
   const m = fs.readFileSync(new URL('../db/migrations/20261224120000_follow_up.sql', import.meta.url), 'utf8'), j = fs.readFileSync(new URL('../js/followup.js', import.meta.url), 'utf8');
   assert.ok(!j.includes('.from(') && !/create policy/.test(m) && /revoke all on public\.%I from public, anon, authenticated/.test(m) && !/'40001'/.test(m));

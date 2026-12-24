@@ -683,3 +683,9 @@ textarea.input[id^="fu-"]{height:auto;padding:10px 12px;line-height:1.5}
 .svq.fuq .one{width:50%;margin:0 0 0 auto;text-align:center}.svq.fuq .ops{display:grid;grid-template-columns:1fr 1fr;gap:4mm 8mm;margin-top:5mm;text-align:center;break-inside:avoid}.svq.fuq .ops .l{text-align:left;white-space:nowrap;overflow:hidden}.svq.fuq .ln{margin-top:18px}
 @media print{.fuq .att{break-before:page}}
 @media (max-width:760px){.sv-preview .svq.fuq{width:190mm;max-width:none}}
+@media print{.fuq+.fuq{break-before:page}}
+.svq.fuq+.svq.fuq{border-top:8px solid #e3e7ef;padding-top:8mm;margin-top:8mm}@media print{.svq.fuq+.svq.fuq{border:0;padding-top:10mm;margin-top:0}}
+.fu-two .tbl th,.fu-two .tbl td{white-space:normal;padding:8px 6px;min-width:0!important;text-align:center;overflow-wrap:break-word}
+.fu-two .tbl th:first-child,.fu-two .tbl td:first-child{text-align:left;width:38%}
+.fu-two .tbl{table-layout:fixed;min-width:0;width:100%}
+@media (max-width:640px){.fu-two .tbl th,.fu-two .tbl td{padding:8px 2px}.fu-two .tbl th:first-child,.fu-two .tbl td:first-child{width:32%}}

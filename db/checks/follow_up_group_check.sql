@@ -1,0 +1,57 @@
+-- TK Follow Up part 2 (security section 115). One block with real accounts; it ends with ROLLED BACK on purpose and must not contain FAIL, "bad 0", "table grants 0".
+do $$
+declare r text := ''; v uuid; a uuid; e uuid; t uuid; m uuid; hd uuid; oh uuid; dp text; rm text; c jsonb; c2 jsonb; s text; x jsonb; id uuid; b jsonb; n int;
+begin
+  select f.id into v from public.fu_rounds f limit 1;
+  select p.id into a from public.profiles p where coalesce((app_access->>'acad_admin')::boolean,false) and staff_status='active' and role<>'executive' limit 1;
+  select p.id into e from public.profiles p where role='executive' and staff_status='active' and not coalesce((app_access->>'acad_admin')::boolean,false) limit 1;
+  select p.id, sp.dept, ft.room, sh.user_id into t, dp, rm, hd from private.fu_teach('2/2569') ft join public.profiles p on p.id=ft.user_id join public.ss_people sp on sp.user_id=p.id join public.ss_heads sh on sh.dept=sp.dept and sh.user_id<>p.id join public.profiles hp on hp.id=sh.user_id
+   where p.role='teacher' and p.staff_status='active' and not coalesce((p.app_access->>'acad_admin')::boolean,false) and not coalesce((hp.app_access->>'acad_admin')::boolean,false) and not exists (select 1 from public.acad_menu_admins q where q.user_id in (p.id,sh.user_id)) and not exists (select 1 from public.ss_heads k where k.user_id=p.id) limit 1;
+  select p.id into m from public.profiles p join public.ss_people sp on sp.user_id=p.id where sp.dept=dp and p.role='teacher' and p.staff_status='active' and p.id not in (t,hd) and not coalesce((p.app_access->>'acad_admin')::boolean,false) and not exists (select 1 from public.acad_menu_admins q where q.user_id=p.id) limit 1;
+  select k.user_id into oh from public.ss_heads k join public.profiles p on p.id=k.user_id where k.dept<>dp and k.user_id<>hd and not coalesce((p.app_access->>'acad_admin')::boolean,false) and not exists (select 1 from public.acad_menu_admins q where q.user_id=k.user_id) limit 1;
+  select st.id into s from public.students st where st.grade||'/'||st.room=rm limit 1;
+  update public.fu_rounds set open_score=true, open_time=true;
+  perform set_config('request.jwt.claims', json_build_object('sub',t,'role','authenticated')::text, true); set local role authenticated;
+  c := public.fu_course_save('ค99901','วิชาหนึ่ง',1); c2 := public.fu_course_save('ค99902','วิชาสอง',1);
+  b := jsonb_build_object('round',v,'kind','time','course',c->>'id','rooms',jsonb_build_array(rm),'total_periods',40,'done_periods',20,'rows',jsonb_build_array(jsonb_build_object('s',s,'absent',9,'cause','ก','fix','ข')),'send',true);
+  x := public.fu_report_save(b); id := (x->>'id')::uuid;
+  begin perform public.fu_pass(jsonb_build_array(jsonb_build_object('id',id,'seen',x->>'updated_at'))); r:=r||'self pass FAIL; '; exception when others then r:=r||'teacher pass refused; '; end;
+  begin perform public.fu_group(v,dp); r:=r||'teacher group FAIL; '; exception when others then r:=r||'teacher group refused; '; end;
+  begin perform public.fu_staff_set(dp,t,true); r:=r||'self staff FAIL; '; exception when others then r:=r||'self staff refused; '; end;
+  begin perform public.fu_loads_set('2/2569',t,array[(c->>'id')::uuid]); r:=r||'self loads FAIL; '; exception when others then r:=r||'.'; end;
+  perform set_config('request.jwt.claims', json_build_object('sub',m,'role','authenticated')::text, true);
+  begin perform public.fu_report(id); r:=r||'colleague reads FAIL; '; exception when others then r:=r||'colleague refused; '; end;
+  perform set_config('request.jwt.claims', json_build_object('sub',hd,'role','authenticated')::text, true);
+  perform public.fu_staff_set(dp,m,true); perform public.fu_loads_set('2/2569',t,array[(c->>'id')::uuid,(c2->>'id')::uuid]);
+  begin perform public.fu_staff_set('กลุ่มอื่น',m,true); r:=r||'other dept staff FAIL; '; exception when others then r:=r||'.'; end;
+  begin perform public.fu_staff_set(dp,oh,true); r:=r||'outsider staff FAIL; '; exception when others then r:=r||'outsider refused; '; end;
+  begin perform public.fu_group_action(v,dp,'time','submit'); r:=r||'submit waiting FAIL; '; exception when others then r:=r||'submit with waiting refused; '; end;
+  perform set_config('request.jwt.claims', json_build_object('sub',m,'role','authenticated')::text, true);
+  r:=r||'staff todo '||(public.acad_todo()->>'fu')||' sees '||jsonb_array_length(public.fu_status(v)->'reports')||'; ';
+  begin perform public.fu_staff_set(dp,t,true); r:=r||'staff adds staff FAIL; '; exception when others then r:=r||'staff cannot add staff; '; end;
+  begin perform public.fu_pass(jsonb_build_array(jsonb_build_object('id',id,'seen','2020-01-01'))); r:=r||'stale pass FAIL; '; exception when others then r:=r||'stale '||sqlstate||'; '; end;
+  r:=r||'passed '||public.fu_pass(jsonb_build_array(jsonb_build_object('id',id,'seen',x->>'updated_at')))||'; ';
+  perform set_config('request.jwt.claims', json_build_object('sub',t,'role','authenticated')::text, true);
+  begin perform public.fu_report_action(id,'recall'); r:=r||'recall passed FAIL; '; exception when others then r:=r||'recall passed refused; '; end;
+  begin perform public.fu_report_action(id,'delete'); r:=r||'delete passed FAIL; '; exception when others then r:=r||'.'; end;
+  perform set_config('request.jwt.claims', json_build_object('sub',hd,'role','authenticated')::text, true);
+  perform public.fu_group_action(v,dp,'time','submit','เรียบร้อย');
+  begin perform public.fu_report_action(id,'return','แก้หน่อย'); r:=r||'return locked FAIL; '; exception when others then r:=r||'locked after submit; '; end;
+  begin perform public.fu_group_action(v,dp,'time','submit'); r:=r||'double submit FAIL; '; exception when others then r:=r||'double submit refused; '; end;
+  begin perform public.fu_course_delete((c->>'id')::uuid); r:=r||'delete used FAIL; '; exception when others then r:=r||'used course kept; '; end;
+  perform set_config('request.jwt.claims', json_build_object('sub',t,'role','authenticated')::text, true);
+  begin perform public.fu_report_save(b||jsonb_build_object('course',c2->>'id')); r:=r||'late save FAIL; '; exception when others then r:=r||'late save refused; '; end;
+  r:=r||'home locked '||(public.fu_home()->'locked')||' loads '||jsonb_array_length(public.fu_home()->'loads')||'; ';
+  perform set_config('request.jwt.claims', json_build_object('sub',oh,'role','authenticated')::text, true);
+  begin perform public.fu_group(v,dp); r:=r||'other head group FAIL; '; exception when others then r:=r||'other head refused; '; end;
+  begin perform public.fu_group_action(v,dp,'time','recall'); r:=r||'other head recall FAIL; '; exception when others then r:=r||'.'; end;
+  perform set_config('request.jwt.claims', json_build_object('sub',e,'role','authenticated')::text, true);
+  r:=r||'exec group reports '||jsonb_array_length(public.fu_group(v,dp)->'reports')||'; '; begin perform public.fu_group_action(v,dp,'time','recall'); r:=r||'exec recall FAIL; '; exception when others then r:=r||'exec refused; '; end;
+  perform set_config('request.jwt.claims', json_build_object('sub',a,'role','authenticated')::text, true);
+  n := public.fu_notify(v); r:=r||'notify '||n||' incl. teacher with a missing subject; ';
+  perform set_config('request.jwt.claims', json_build_object('sub',hd,'role','authenticated')::text, true);
+  perform public.fu_group_action(v,dp,'time','recall'); perform public.fu_report_action(id,'return','แก้หน่อย');
+  reset role;
+  r:=r||'teacher got notify '||(select count(*) from public.acad_notices where user_id=t and tag='fu-open')||' group push '||(select count(*) from public.acad_notices where tag='fu-group')||' url '||(select max(url) from public.acad_notices where tag='fu-group')||'; bad '||(select count(*) from pg_proc p2 join pg_namespace s2 on s2.oid=p2.pronamespace where (p2.proname like 'fu\_%' or p2.proname='acad_todo') and (has_function_privilege('anon',p2.oid,'execute') or (s2.nspname='private' and has_function_privilege('authenticated',p2.oid,'execute')) or not ('search_path=""'=any(p2.proconfig))))||' table grants '||(select count(*) from information_schema.role_table_grants where table_schema='public' and table_name like 'fu\_%' and grantee in ('anon','authenticated'));
+  raise exception 'ROLLED BACK %', r;
+end $$;

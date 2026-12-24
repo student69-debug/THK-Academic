@@ -112,8 +112,9 @@
       if (!ACAD_BUCKETS.includes(bucket)) return old();
       sb.functions.invoke('acad-drive', { body: { action: 'put', bucket, path } }).then(({ data, error }) => { if (error || !data || !data.ok) old(); }, old);
     },
-    lpInbox: null, signTodo: [], evTodo: 0,
-    async loadEv() { try { this.evTodo = (await this.rpc('ev_todo')) || 0; } catch (e) { this.evTodo = 0; } },
+    lpInbox: null, signTodo: [], evTodo: 0, fuTodo: 0, fuBack: 0,
+    // one read for the small counts of several menus (a new menu's count goes into acad_todo, not a request of its own)
+    async loadEv() { let t = {}; try { t = (await this.rpc('acad_todo')) || {}; } catch (e) { /* the bell just shows less */ } this.evTodo = t.ev || 0; this.fuTodo = t.fu || 0; this.fuBack = t.back || 0; },
     async loadSigns() { try { this.signTodo = (await this.rpc('ss_sign_todo')) || []; } catch (e) { this.signTodo = []; } },
     async loadLp() { try { this.lpInbox = await this.rpc('lp_inbox'); } catch (e) { this.lpInbox = null; } },
   };
@@ -156,6 +157,8 @@
     if (lpBack) lines.lpr = 1;
     if (Store.signTodo.length) lines.sign = Store.signTodo.length;
     if (Store.evTodo) lines.ev = Store.evTodo;
+    if (Store.fuTodo) lines.fu = Store.fuTodo;
+    if (Store.fuBack) lines.fub = Store.fuBack;
     return { w, mySubs, toPick, lpWait, lpBack, lines };
   }
   function bellSeen(clear) {
@@ -185,6 +188,8 @@
       + (lpBack ? `<a class="bell-item" href="#/lp">${icon('undo-2', 'i16')}<span>แผนการสอนของคุณถูกส่งกลับให้แก้</span></a>` : '')
       + (Store.signTodo.length ? `<a class="bell-item" href="#/sub/form/${esc(Store.signTodo[0].leave_id)}">${icon('pen-line', 'i16')}<span>รอคุณลงลายมือชื่อแบบจัดสอนแทน / แลกคาบ ${Store.signTodo.length} รายการ</span></a>` : '')
       + (Store.evTodo ? `<a class="bell-item" href="#/ev">${icon('clipboard-list', 'i16')}<span>แบบประเมินการจัดสอบรอคุณตอบ</span></a>` : '')
+      + (Store.fuTodo ? `<a class="bell-item" href="#/fu?tab=status&s=check">${icon('radar', 'i16')}<span>TK Follow Up: รายงานรอคุณตรวจ ${Store.fuTodo} ฉบับ</span></a>` : '')
+      + (Store.fuBack ? `<a class="bell-item" href="#/fu">${icon('undo-2', 'i16')}<span>TK Follow Up: รายงานของคุณถูกส่งกลับให้แก้ ${Store.fuBack} ฉบับ</span></a>` : '')
       + (toPick ? `<a class="bell-item" href="#/sub?tab=day">${icon('user-round-check', 'i16')}<span>คาบที่ยังไม่ได้จัดครูสอนแทนวันนี้ ${toPick} คาบ</span></a>` : '');
     const clearBtn = (shown.length || total) ? '<button type="button" class="btn ghost sm" data-bell-clear>ล้างการแจ้งเตือน</button>' : '';
     box.innerHTML = `<div class="bell-head"><span>รอคุณดำเนินการ</span>${clearBtn}</div>${waitN ? subLines + w.slice(0, 30).map((c) => `<a class="bell-item" href="#/sv/${esc(c.id)}">${icon('triangle-alert', 'i16')}<span>ห้อง ${esc(c.room_code)} พบเรื่องที่ต้องปรับปรุง · ${UI.fmtDate(c.at_date)}</span></a>`).join('') : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}
@@ -326,7 +331,7 @@
     g.hidden = false; document.querySelector('.shell').hidden = true;
     const field = (ic, inner, eye) => `<div class="input-ic">${icon(ic, 'i16')}${inner}${eye ? `<button type="button" class="eye" data-eye aria-label="แสดงรหัสผ่าน">${icon('eye', 'i16')}</button>` : ''}</div>`;
     g.innerHTML = `${themeBtn()}<div class="card" style="max-width:460px;width:100%;margin:auto;padding:28px">
-      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261224r" alt="โลโก้ TK Academic" width="220"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">งานวิชาการ · ใช้บัญชีเดียวกับ Student Life</div></div>
+      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261224s" alt="โลโก้ TK Academic" width="220"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">งานวิชาการ · ใช้บัญชีเดียวกับ Student Life</div></div>
       <div class="seg si-tabs" role="tablist" style="display:flex;margin:16px 0 0"><button type="button" class="${stu ? '' : 'on'}" data-si="staff" role="tab" aria-selected="${!stu}">${icon('user-round', 'i16')}ครู / บุคลากร</button><button type="button" class="${stu ? 'on' : ''}" data-si="stu" role="tab" aria-selected="${stu}">${icon('graduation-cap', 'i16')}นักเรียน</button></div>
       ${msg ? `<div class="notice warn" style="margin-top:12px">${esc(msg)}</div>` : ''}
       <form class="login auth-form" id="si-s" novalidate style="margin:16px auto 0"${stu ? '' : ' hidden'}>
@@ -392,7 +397,7 @@
     const g = $('#gate');
     g.hidden = false; document.querySelector('.shell').hidden = true;
     g.innerHTML = `${themeBtn()}<div class="card" style="max-width:520px;width:100%;margin:auto;padding:24px">
-      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261224r" alt="โลโก้ TK Academic" width="180"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">ข่าวสาร ศูนย์สอบจำลอง และกลุ่ม LINE ห้องเรียนของฉัน</div></div>
+      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261224s" alt="โลโก้ TK Academic" width="180"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">ข่าวสาร ศูนย์สอบจำลอง และกลุ่ม LINE ห้องเรียนของฉัน</div></div>
       <div style="margin-top:16px">${window.Push ? Push.slot('แจ้งเมื่อมีข่าวสารและประกาศใหม่สำหรับระดับชั้นของคุณ') : ''}</div>
       <div id="acs-me" style="margin-top:16px">กำลังโหลด…</div>
       <div class="stu-acts"><button type="button" class="btn secondary" id="si-back">${icon('arrow-left', 'i16')}กลับ</button>
@@ -491,7 +496,7 @@
   // problems from other people: re-read every 60 s while the tab is shown; redraw only the home page / bell, never a form being filled
   setInterval(async () => {
     if (document.hidden || !Store.profile) return;
-    const sig = () => JSON.stringify([Store.recent.map((c) => [c.id, c.status]), Store.notices.map((n) => n.id), Store.subsToday.map((r) => [r.id, r.status, r.sub_user]), Store.lpInbox, Store.signTodo, Store.evTodo, ls.get(bellKey())]), before = sig();
+    const sig = () => JSON.stringify([Store.recent.map((c) => [c.id, c.status]), Store.notices.map((n) => n.id), Store.subsToday.map((r) => [r.id, r.status, r.sub_user]), Store.lpInbox, Store.signTodo, Store.evTodo, Store.fuTodo, Store.fuBack, ls.get(bellKey())]), before = sig();
     try { await Promise.all([Store.loadRecent(), Store.loadNotices(), Store.loadSubs(), Store.loadLp(), Store.loadSigns(), Store.loadEv()]); } catch (e) { return; }
     if (sig() === before) return;
     if (!route.split('?')[0] && !$('#dialog-root').innerHTML) render(); else bell();
