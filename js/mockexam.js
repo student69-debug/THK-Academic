@@ -9,7 +9,7 @@
   let mgr = null;   // am I a manager (TK-Academic admin or in mx_staff)?
   const isMgr = async () => {
     if (mgr === null) {
-      if (Store.isAdmin()) mgr = true;
+      if (Store.isAdmin('mx')) mgr = true;
       else { const { data } = await Store.sb.from('mx_staff').select('user_id').eq('user_id', Store.profile.id); mgr = !!(data && data.length); }
     }
     return mgr;
@@ -199,7 +199,7 @@
     let intro = '', staff = [], list = [];
     try {
       const { data } = await Store.sb.from('mx_settings').select('intro').eq('id', 1).maybeSingle(); intro = (data && data.intro) || '';
-      if (Store.isAdmin()) {
+      if (Store.isAdmin('mx')) {
         staff = (await Store.rpc('sv_staff_list')) || [];
         const r = await Store.sb.from('mx_staff').select('user_id'); list = r.data || [];
       }
@@ -208,7 +208,7 @@
     out('settings', `<div class="card"><div class="card-body"><h4 style="margin:0 0 6px">รายละเอียดโครงการ (นักเรียนเห็นในหน้านักเรียน)</h4>
         <textarea class="input" id="mx-intro" rows="7" maxlength="4000">${esc(intro)}</textarea>
         <div style="margin-top:10px"><button class="btn primary" id="mx-isave" type="button">${icon('save', 'i16')}บันทึก</button></div></div></div>
-      ${Store.isAdmin() ? `<div class="card" style="margin-top:12px"><div class="card-body"><h4 style="margin:0 0 6px">ผู้ดูแลศูนย์สอบจำลอง</h4>
+      ${Store.isAdmin('mx') ? `<div class="card" style="margin-top:12px"><div class="card-body"><h4 style="margin:0 0 6px">ผู้ดูแลศูนย์สอบจำลอง</h4>
         <div class="muted small" style="margin-bottom:8px">ผู้ดูแล TK-Academic ดูแลได้อยู่แล้ว · คนที่เพิ่มที่นี่เพิ่มรอบสอบ บันทึกผล และประกาศผลได้</div>
         <div>${list.map((e) => `<span class="chip">${esc(name.get(e.user_id) || 'บัญชีที่ถูกลบ')}<button type="button" class="icon-btn" data-rm="${esc(e.user_id)}" aria-label="เอาสิทธิ์ออก">${icon('x', 'i16')}</button></span>`).join(' ') || '<span class="muted small">ยังไม่มี</span>'}</div>
         <div class="ed-find"><input class="input" type="search" id="mx-q" placeholder="พิมพ์ชื่อหรืออีเมลเพื่อค้นหา แล้วกด เพิ่ม" aria-label="ค้นหาครูเพื่อเพิ่มเป็นผู้ดูแลศูนย์สอบจำลอง" autocomplete="off">
@@ -219,7 +219,7 @@
       try { await Store.rpc('mx_settings_save', { p_intro: $('#mx-intro').value }); UI.toast('บันทึกแล้ว', 'success'); } catch (err) { UI.toast(err.message, 'error'); }
       btn.disabled = false;
     });
-    if (!Store.isAdmin()) return;
+    if (!Store.isAdmin('mx')) return;
     const set = async (u, on) => { try { await Store.rpc('mx_staff_set', { p_user: u, p_on: on }); UI.toast(on ? 'ให้สิทธิ์แล้ว' : 'เอาสิทธิ์ออกแล้ว', 'success'); settingsPage(); } catch (err) { UI.toast(err.message, 'error'); } };
     const pool = staff.filter((s) => !list.some((e) => e.user_id === s.id));
     $('#mx-q').addEventListener('input', () => {

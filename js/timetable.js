@@ -103,7 +103,7 @@
 
   async function page(q) {
     // owner (16 Dec 2026): ตารางสอนตามครู first and the default tab
-    const tab = q.get('tab') || (q.get('g') ? 'class' : 'teacher'), admin = Store.isAdmin();
+    const tab = q.get('tab') || (q.get('g') ? 'class' : 'teacher'), admin = Store.isAdmin('tt');
     const tabs = `<div class="tabs">${[['teacher', 'ตารางสอนตามครู'], ['class', 'ตารางเรียนตามห้อง']].concat(admin ? [['match', 'จับคู่ชื่อครู']] : [])
       .map(([k, l]) => `<a href="#/tt?tab=${k}" class="${k === tab ? 'on' : ''}">${l}</a>`).join('')}${CL.tab('#/tt?tab=history', tab === 'history')}</div>`;
     if (tab === 'history') return App.setPage('ตารางสอน', `${tabs}<div style="margin-top:12px">${CL.html('tt')}</div>`);

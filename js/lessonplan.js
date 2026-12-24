@@ -46,12 +46,12 @@
   const dueOf = (k) => settings[k + '_due'];
   const me = () => Store.profile.id;
   const isChecker = () => (checkers || []).some((c) => c.user_id === me());
-  const isManager = () => Store.isAdmin() || (managers || []).some((m) => m.user_id === me());   // DB: private.lp_manager()
+  const isManager = () => Store.isAdmin('lp') || (managers || []).some((m) => m.user_id === me());   // DB: private.lp_manager()
   const writer = () => !Store.isExec();
-  const reader = () => Store.isAdmin() || Store.isExec() || isChecker();
+  const reader = () => Store.isAdmin('lp') || Store.isExec() || isChecker();
 
   const tabsBar = (cur) => {
-    const t = [].concat(writer() ? [['mine', 'ของฉัน']] : [], (isChecker() || Store.isAdmin()) ? [['check', 'รอฉันตรวจ']] : [],
+    const t = [].concat(writer() ? [['mine', 'ของฉัน']] : [], (isChecker() || Store.isAdmin('lp')) ? [['check', 'รอฉันตรวจ']] : [],
       reader() ? [['overview', 'ภาพรวม']] : [], isManager() ? [['settings', 'ตั้งค่า']] : []);
     return `<div class="tabs">${t.map(([k, l]) => `<a href="#/lp${k === 'mine' ? '' : '?tab=' + k}" class="${k === cur ? 'on' : ''}">${esc(l)}</a>`).join('')}${CL.tab('#/lp?tab=history', cur === 'history')}</div>`;
   };
@@ -65,9 +65,9 @@
     if (tab === 'history') return out(tab, CL.html('lp'));
     try {
       await loadSettings();
-      if (tab === 'check' && (isChecker() || Store.isAdmin())) return check();
+      if (tab === 'check' && (isChecker() || Store.isAdmin('lp'))) return check();
       if (tab === 'overview' && reader()) return overview(q);
-      if (tab === 'settings' && isManager()) return Store.isAdmin() ? settingsPage() : duePage();
+      if (tab === 'settings' && isManager()) return Store.isAdmin('lp') ? settingsPage() : duePage();
       if (!writer()) { tab = 'overview'; return overview(q); }
       return mine();
     } catch (e) { out(tab, `<div class="card"><div class="card-body">${UI.empty('โหลดไม่สำเร็จ: ' + (e.message || e), 'triangle-alert')}</div></div>`); }
@@ -247,7 +247,7 @@
     const { data, error } = await Store.sb.from('lp_plans').select('*').eq('term', settings.term).eq('status', 'sent').neq('user_id', me()).order('sent_at');
     if (error) throw error;
     const rows = data || [];
-    out('check', `<div class="card"><div class="card-body"><div class="muted small" style="margin-bottom:8px">${dueLine()} · ${Store.isAdmin() ? 'ผู้ดูแลเห็นเอกสารที่รอตรวจทุกกลุ่ม' : 'เอกสารของครูในกลุ่มสาระที่คุณตรวจ'}</div>
+    out('check', `<div class="card"><div class="card-body"><div class="muted small" style="margin-bottom:8px">${dueLine()} · ${Store.isAdmin('lp') ? 'ผู้ดูแลเห็นเอกสารที่รอตรวจทุกกลุ่ม' : 'เอกสารของครูในกลุ่มสาระที่คุณตรวจ'}</div>
       ${rows.length ? `<div class="tbl-wrap"><table class="tbl" id="lp-check"><thead><tr><th>ครู</th><th>เอกสาร</th><th>กลุ่มสาระ</th><th>ส่งเมื่อ</th><th></th></tr></thead><tbody>
       ${rows.map((p) => `<tr><td><b>${esc(p.name || '')}</b></td><td>${KIND[p.kind] || ''}<div class="muted small">${(p.files || []).length} ไฟล์</div></td><td>${esc(p.dept || 'ยังไม่ระบุ')}</td>
         <td>${fmtDate(p.sent_at, true)}${late(p, dueOf(p.kind)) ? ' <span class="badge b-danger">ส่งช้า</span>' : ''}</td><td><button class="btn primary sm" data-open="${esc(p.id)}">${icon('clipboard-check', 'i16')}ตรวจ</button></td></tr>`).join('')}</tbody></table></div>`
@@ -330,7 +330,7 @@
   async function viewDialog(id) {
     const { data: p, error } = await Store.sb.from('lp_plans').select('*').eq('id', id).maybeSingle();
     if (error || !p) return UI.toast('เปิดเอกสารนี้ไม่ได้', 'error');
-    const reopen = Store.isAdmin() && p.status === 'passed';
+    const reopen = Store.isAdmin('lp') && p.status === 'passed';
     const d = reviewDialog(p, { title: `${KIND[p.kind] || ''} · ${p.name || ''}`, cancelLabel: 'ปิด',
       body: `${metaHtml(p, true)}<div class="lp-rv-list">${fileList(p, false)}</div>${p.note ? `<div class="small" style="margin-top:8px"><b>หมายเหตุจากครู:</b> ${esc(p.note)}</div>` : ''}
         ${p.info ? LPF.infoView(p.info) : ''}

@@ -59,12 +59,12 @@
   const me = () => Store.profile.id;
   const isJudge = () => judges.some((j) => j.user_id === me());
   const writer = () => !Store.isExec();
-  const reader = () => Store.isAdmin() || Store.isExec() || isJudge();
+  const reader = () => Store.isAdmin('rs') || Store.isExec() || isJudge();
   const termOf = (q) => terms.find((t) => t.term === q.get('term')) || terms.find((t) => t.open) || terms[0];
 
   const tabsBar = (cur, term) => {
-    const t = [].concat(writer() ? [['mine', 'ส่งงานวิจัย']] : [], [['cover', 'ลิงก์สร้างหน้าปก']], (isJudge() || Store.isAdmin()) ? [['check', 'ตรวจให้คะแนน']] : [],
-      reader() ? [['summary', 'สรุปผล']] : [], Store.isAdmin() ? [['settings', 'ตั้งค่า']] : []);
+    const t = [].concat(writer() ? [['mine', 'ส่งงานวิจัย']] : [], [['cover', 'ลิงก์สร้างหน้าปก']], (isJudge() || Store.isAdmin('rs')) ? [['check', 'ตรวจให้คะแนน']] : [],
+      reader() ? [['summary', 'สรุปผล']] : [], Store.isAdmin('rs') ? [['settings', 'ตั้งค่า']] : []);
     const qs = (k) => '#/rs?' + new URLSearchParams({ ...(k === 'mine' ? {} : { tab: k }), ...(term ? { term: term.term } : {}) }).toString();
     return `<div class="tabs">${t.map(([k, l]) => `<a href="${esc(qs(k))}" class="${k === cur ? 'on' : ''}">${esc(l)}</a>`).join('')}${CL.tab('#/rs?tab=history', cur === 'history')}</div>`;
   };
@@ -85,10 +85,10 @@
     try {
       await load();
       const term = termOf(q);
-      if (tab === 'settings' && Store.isAdmin()) return settingsPage(term);
+      if (tab === 'settings' && Store.isAdmin('rs')) return settingsPage(term);
       if (!term) return out(tab, null, `<div class="card"><div class="card-body">${UI.empty('ยังไม่มีภาคเรียน · ผู้ดูแลเพิ่มได้ที่แท็บ ตั้งค่า', 'calendar')}</div></div>`);
       if (tab === 'cover') return out('cover', term, coverHtml(term));
-      if (tab === 'check' && (isJudge() || Store.isAdmin())) return check(term);
+      if (tab === 'check' && (isJudge() || Store.isAdmin('rs'))) return check(term);
       if (tab === 'summary' && reader()) return summary(term, q);
       if (!writer()) return summary(term, q);
       return mine(term);
@@ -196,7 +196,7 @@
     rows.sort((a, b) => (a.mine != null) - (b.mine != null));
     const left = rows.filter((r) => r.mine == null).length;
     out('check', term, `<div class="card"><div class="card-body">
-      <div class="muted small" style="margin-bottom:8px">${Store.isAdmin() ? 'ผู้ดูแลเห็นงานทุกกลุ่มสาระ' : 'งานวิจัยของครูในกลุ่มสาระที่คุณเป็นกรรมการ'} · รอตรวจ ${left} เรื่อง · คุณตรวจแล้ว ${rows.length - left} เรื่อง · กรรมการ 1 คนตรวจแล้วถือว่าเสร็จ · คะแนนเต็ม ${maxOf(term.rubric)}
+      <div class="muted small" style="margin-bottom:8px">${Store.isAdmin('rs') ? 'ผู้ดูแลเห็นงานทุกกลุ่มสาระ' : 'งานวิจัยของครูในกลุ่มสาระที่คุณเป็นกรรมการ'} · รอตรวจ ${left} เรื่อง · คุณตรวจแล้ว ${rows.length - left} เรื่อง · กรรมการ 1 คนตรวจแล้วถือว่าเสร็จ · คะแนนเต็ม ${maxOf(term.rubric)}
         ${term.published_at ? ' · <b>ประกาศผลแล้ว แก้คะแนนไม่ได้</b>' : ''}</div>
       ${(term.rubric || []).length ? '' : `<div class="notice warn">${icon('triangle-alert', 'i16')}<div>ผู้ดูแลยังไม่ได้ตั้งข้อประเมินของภาคเรียนนี้</div></div>`}
       ${rows.length ? `<div class="rs-list" id="rs-check">${rows.map((r) => `<div class="rs-item">
@@ -228,7 +228,7 @@
     const th = (x) => d.toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', ...x });
     const dots = '<span class="rs-dots"></span>';
     return `<div class="svq rsq"><div class="rsq-qr">${qr || ''}<div>สแกนเปิดงานวิจัย</div></div>
-      <div class="hd"><img src="img/school.png?v=20261224a" alt=""></div>
+      <div class="hd"><img src="img/school.png?v=20261224b" alt=""></div>
       <h2 style="text-align:center;margin-top:6px">แบบประเมินคุณภาพงานวิจัยในชั้นเรียน</h2>
       <p style="text-indent:2em;margin:4px 0">แบบประเมินฉบับนี้มีวัตถุประสงค์เพื่อประเมินความสมบูรณ์/ความถูกต้องของรายงานการวิจัยในชั้นเรียน</p>
       <p style="margin:2px 0"><b>ชื่อผู้วิจัย</b> ${esc(w.name || '')} &nbsp; <b>ปีการศึกษา</b> ${esc(String(term.term).split('/')[1] || '')} (ภาคเรียนที่ ${esc(term.term)})</p>
@@ -281,7 +281,7 @@
   /* ---------- สรุปผล ---------- */
   async function summary(term, q) {
     const all = (await Store.rpc('rs_overview', { p_term: term.term })) || [];
-    const seesAll = Store.isAdmin() || Store.isExec();
+    const seesAll = Store.isAdmin('rs') || Store.isExec();
     const jds = [...new Map(all.filter((r) => r.judge_id).map((r) => [r.judge_id, r.judge || ''])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'th'));
     const jd = seesAll ? (jds.some(([id]) => id === q.get('judge')) ? q.get('judge') : '') : me();   // a judge = only the teachers they scored
     const jn = jd ? (jds.find(([id]) => id === jd) || [])[1] || Store.profile.name || '' : '';
@@ -334,7 +334,7 @@
   function sheet(term, rows, byDept, dp, jn) {
     const list = rows.filter((r) => r.status === 'sent' && (!dp || (r.dept || NODEPT) === dp)), max = maxOf(term.rubric);
     const ln = '<div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div>';
-    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261224a" alt=""><div><h2>สรุปผลการประเมินงานวิจัยในชั้นเรียน ภาคเรียนที่ ${esc(term.term)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม${dp ? ' · กลุ่มสาระ' + esc(dp) : ''}${jn ? ' · ผู้ตรวจ ' + esc(jn) : ''}</div></div></div>
+    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261224b" alt=""><div><h2>สรุปผลการประเมินงานวิจัยในชั้นเรียน ภาคเรียนที่ ${esc(term.term)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม${dp ? ' · กลุ่มสาระ' + esc(dp) : ''}${jn ? ' · ผู้ตรวจ ' + esc(jn) : ''}</div></div></div>
       <b>1. สรุปตามกลุ่มสาระ</b><table><thead><tr><th>กลุ่มสาระ</th><th style="width:12%">ครู</th><th style="width:12%">ส่งแล้ว</th><th style="width:12%">ตรวจแล้ว</th><th style="width:16%">คะแนนเฉลี่ย</th></tr></thead><tbody>
       ${byDept.filter((g) => !dp || g.name === dp).map((g) => `<tr><td>${esc(g.name)}</td><td>${g.all}</td><td>${g.sent}</td><td>${g.scored}</td><td>${fmt(g.avg)}</td></tr>`).join('')}</tbody></table>
       <b>2. ผลการประเมินรายบุคคล (คะแนนเต็ม ${max})</b><table><thead><tr><th style="width:6%">ที่</th><th style="width:24%">ชื่อ-นามสกุล</th><th>ชื่อเรื่อง</th><th style="width:14%">วิทยฐานะ</th><th style="width:9%">คะแนน</th><th style="width:13%">ระดับคุณภาพ</th></tr></thead><tbody>

@@ -239,7 +239,7 @@ t('แผนการสอน: menu, route and bell lines are wired in app.js',
   assert.ok(app.includes("a('lp', 'file-text', 'แผนการสอน')") && app.includes("if (path === 'lp') return LP.page(q);"));
   assert.ok(app.includes("rpc('lp_inbox')") && app.includes('lines.lp = lpWait') && app.includes('Store.loadLp(), Store.loadSigns()]'));
   const lp = fs.readFileSync(new URL('../js/lessonplan.js', import.meta.url), 'utf8');
-  assert.ok(lp.includes("isManager() ? [['settings'") && lp.includes("Store.isAdmin() ? settingsPage() : duePage()") && lp.includes("rpc('lp_due_save'") && lp.includes("rpc('lp_manager_set'"), 'ผู้กำหนดเวลาส่ง: due dates only');
+  assert.ok(lp.includes("isManager() ? [['settings'") && lp.includes("Store.isAdmin('lp') ? settingsPage() : duePage()") && lp.includes("rpc('lp_due_save'") && lp.includes("rpc('lp_manager_set'"), 'ผู้กำหนดเวลาส่ง: due dates only');
 });
 vm.runInContext(fs.readFileSync(new URL('../js/research.js', import.meta.url), 'utf8'), ctx);
 t('วิจัยในชั้นเรียน: item scores within the max, total, average of judges, groups, report escaped, wired in', () => {
@@ -315,6 +315,19 @@ t('ข่าวสาร / ปฏิทิน: Monday-first month grid, multi-da
   assert.ok(fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8').includes("'acad-news'"), 'acad-news goes through acad-drive');
 });
 vm.runInContext(fs.readFileSync(new URL('../js/changelog.js', import.meta.url), 'utf8'), ctx);
+t('ผู้ดูแลแต่ละเมนู: each page asks for its own menu, the database too, only main admins set it', () => {
+  const rd = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+  for (const [f, m] of Object.entries({ lessonplan: 'lp', mockexam: 'mx', news: 'news', online: 'ol', research: 'rs', substitute: 'sub', supervise: 'sv', timetable: 'tt' })) {
+    const calls = rd(`js/${f}.js`).match(/\bS(?:tore)?\.isAdmin\([^)]*\)/g) || [];
+    assert.ok(calls.length && calls.every((c) => c.endsWith(`.isAdmin('${m}')`)), f + ' ' + calls);
+  }
+  const app = rd('js/app.js'), fn = /isAdmin\(menu\) \{ (return .*?;) \}/.exec(app)[1], isAdmin = new Function('menu', fn);
+  assert.equal(isAdmin.call({ profile: { acad: false, menus: ['rs'] } }, 'rs'), true); assert.equal(isAdmin.call({ profile: { acad: false, menus: ['rs'] } }, 'tt'), false);
+  assert.equal(isAdmin.call({ profile: { acad: false, menus: ['rs'] } }), false); assert.equal(isAdmin.call({ profile: { acad: true } }, 'tt'), true); assert.equal(isAdmin.call({ profile: null }, 'rs'), false);
+  assert.ok(app.includes("if (path === 'admins') return Store.isAdmin() ? admins(q)"), 'main admins only');
+  const sql = rd('db/migrations/20261224020000_acad_menu_admins.sql');
+  assert.ok(/acad_menu_admin_set[\s\S]*?not coalesce\(private\.acad_admin\(\), false\)/.test(sql) && sql.includes('enable row level security') && sql.includes('zz_readonly_guard'));
+});
 t('ประวัติการเปลี่ยนแปลง: every menu has entries and a history tab; newest date first; text escaped', () => {
   const CL = ctx.window.CL || ctx.CL;
   for (const k of ['home', 'sv', 'lp', 'rs', 'tt', 'sub', 'ol', 'news', 'cal', 'admins']) assert.ok((CL.LOG[k] || []).length && CL.LOG[k].every(([d, x]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && x), k);

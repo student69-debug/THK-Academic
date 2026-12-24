@@ -529,7 +529,7 @@
 
   /* ---------- settings ---------- */
   async function settings() {
-    const ppl = await loadPeople(true), admin = Store.isAdmin();
+    const ppl = await loadPeople(true), admin = Store.isAdmin('sub');
     const [{ data: st }, { data: hs }, staff] = await Promise.all([Store.sb.from('ss_settings').select('*').eq('id', 1).maybeSingle(), Store.sb.from('ss_heads').select('dept,user_id'),
       admin ? Store.rpc('sv_staff_list') : Promise.resolve([])]);
     const nameOf = new Map((staff || []).map((u) => [u.id, u.name || u.email])); ppl.forEach((p) => nameOf.set(p.id, p.name));
@@ -558,7 +558,7 @@
       <div class="tbl-wrap"><table class="tbl" id="st-t"><thead><tr><th>ชื่อ</th><th>กลุ่มสาระ</th><th>ผู้จัดสอนแทน</th></tr></thead><tbody>
       ${ppl.map((p) => `<tr data-s="${esc(String(p.name || '').toLowerCase())}"><td>${esc(p.name)}${p.tt === false ? ' <span class="badge b-warning">ยังไม่มีตารางสอน</span>' : ''}</td>
         <td><select class="input" data-dept="${esc(p.id)}" aria-label="กลุ่มสาระของ ${esc(p.name)}"><option value="">— ไม่ระบุ —</option>${DEPTS.map((x) => `<option ${x === p.dept ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></td>
-        <td>${p.acad ? '<span class="badge b-info">ผู้ดูแลเว็บ</span>' : `<label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" data-role="${esc(p.id)}" ${p.arranger ? 'checked' : ''} ${admin ? '' : 'disabled'}> ผู้จัดสอนแทน</label>`}</td></tr>`).join('')}</tbody></table></div></div></div>`);
+        <td>${p.acad ? '<span class="badge b-info">ผู้ดูแล</span>' : `<label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" data-role="${esc(p.id)}" ${p.arranger ? 'checked' : ''} ${admin ? '' : 'disabled'}> ผู้จัดสอนแทน</label>`}</td></tr>`).join('')}</tbody></table></div></div></div>`);
     const plf = $('#pl-f');
     if (plf) {
       const p0 = (periods || [])[0];
@@ -605,7 +605,7 @@
   }
 
   /* ---------- printed documents (drawn from the rows each time) ---------- */
-  const head = (title) => `<div class="hd"><img src="img/school.png?v=20261224a" alt=""><div><h2>${esc(title)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
+  const head = (title) => `<div class="hd"><img src="img/school.png?v=20261224b" alt=""><div><h2>${esc(title)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
   const signs = (a, b) => `<div class="signs"><div><div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div><div>${esc(a)}</div></div>
     <div><div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div><div>${esc(b)}</div></div></div>`;
   const range = (f, t) => (f === t ? fmtDate(f) : `${fmtDate(f)} ถึง ${fmtDate(t)}`);

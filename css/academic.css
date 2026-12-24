@@ -594,3 +594,11 @@ html.dark .lpf-c,html.dark .lpf-i,html.dark .lpf-sum{background:var(--surf2,#232
 .rsq-sign{margin:16px 0 0 45%;text-align:center}
 .rs-dots{display:block;border-bottom:1px dotted #000;height:1.4em}
 @media (max-width:760px){.sv-preview .svq.rsq{width:190mm;max-width:none}}
+
+/* ผู้ดูแลแต่ละเมนู (24 Dec 2026) */
+.ma-link{display:flex;justify-content:flex-end;margin-bottom:4px}
+.ma-chip{height:auto;min-height:32px;white-space:normal;overflow-wrap:anywhere;display:inline-flex;align-items:center;gap:2px;margin:2px 0;max-width:100%}
+.ma-on{border-color:var(--navy-700);box-shadow:0 0 0 2px var(--navy-300)}
+#ma .rs-act{flex:0 1 260px}
+#ma .rs-act .input{width:100%;min-height:44px}
+@media print{.ma-link{display:none}}

@@ -4,7 +4,7 @@
   const { esc, icon } = UI;
   let rooms = null;
   const key = (x) => x.g + '/' + x.r;
-  const canEdit = (x) => !Store.isExec() && (Store.isAdmin() || Store.myHomes.includes(key(x)));
+  const canEdit = (x) => !Store.isExec() && (Store.isAdmin('ol') || Store.myHomes.includes(key(x)));
   const okUrl = (u) => /^https:\/\/line\.me\/[A-Za-z0-9/_.~?=&%+-]+$/.test(u) && u.length <= 300;   // same rule as the database
 
   // computers: open the LINE PC app straight away (line://…); phones keep https (the LINE app takes it). Copy always gives https.

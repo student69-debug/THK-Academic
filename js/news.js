@@ -48,7 +48,7 @@
 
   /* ---------- data ---------- */
   const norm = (x) => String(x || '').replace(/^(นางสาว|นาง|นาย|น\.ส\.|ดร\.)\s*/, '').replace(/\s+/g, '').toLowerCase();
-  const canPost = () => Store.isAdmin() || (editors || []).some((e) => e.user_id === Store.profile.id);   // DB: private.acad_editor()
+  const canPost = () => Store.isAdmin('news') || (editors || []).some((e) => e.user_id === Store.profile.id);   // DB: private.acad_editor()
   async function loadEditors() {
     if (editors) return editors;
     const { data, error } = await Store.sb.from('acad_editors').select('user_id');
@@ -103,12 +103,12 @@
 
   /* ---------- ข่าวสารและประกาศ ---------- */
   let newsList = [];
-  const newsTabs = (cur) => `<div class="tabs"><a href="#/news" class="${cur === 'list' ? 'on' : ''}">ข่าวทั้งหมด</a>${Store.isAdmin() ? `<a href="#/news?tab=settings" class="${cur === 'settings' ? 'on' : ''}">ผู้ลงข่าว / สมาชิกวิชาการ</a>` : ''}${CL.tab('#/news?tab=history', cur === 'history')}</div>`;
+  const newsTabs = (cur) => `<div class="tabs"><a href="#/news" class="${cur === 'list' ? 'on' : ''}">ข่าวทั้งหมด</a>${Store.isAdmin('news') ? `<a href="#/news?tab=settings" class="${cur === 'settings' ? 'on' : ''}">ผู้ลงข่าว / สมาชิกวิชาการ</a>` : ''}${CL.tab('#/news?tab=history', cur === 'history')}</div>`;
   const newsOut = (cur, html) => App.setPage('ข่าวสารและประกาศ', `${newsTabs(cur)}<div style="margin-top:12px">${html}</div>`);
   async function newsPage(q) {
     const tab = q.get('tab') || 'list';
     if (tab === 'history') return newsOut('history', CL.html('news'));
-    if (tab === 'settings') return Store.isAdmin() ? editorsPage() : newsOut('settings', UI.empty('เฉพาะผู้ดูแล TK-Academic', 'lock'));
+    if (tab === 'settings') return Store.isAdmin('news') ? editorsPage() : newsOut('settings', UI.empty('เฉพาะผู้ดูแล TK-Academic', 'lock'));
     newsOut('list', '<div class="card"><div class="card-body">กำลังโหลด…</div></div>');
     try { await loadEditors(); newsList = await loadNews(); }
     catch (e) { return newsOut('list', `<div class="card"><div class="card-body">${missing(e) ? NOT_READY_() : UI.empty('โหลดไม่สำเร็จ: ' + (e.message || ''), 'triangle-alert')}</div></div>`); }

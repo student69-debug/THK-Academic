@@ -18,7 +18,8 @@
   const Store = window.Store = {
     sb, ls, profile: null, leader: false, arranger: false, subsToday: [], settings: null, rooms: [], myHomes: [], recent: [], notices: [],
     user() { return this.profile; },
-    isAdmin() { return !!this.profile && this.profile.acad; }, // TK-Academic's own admins only (DB: private.acad_admin), never Student Life role admin
+    // isAdmin() = main admin of TK-Academic (DB: private.acad_admin, never Student Life role admin); isAdmin('rs') = also that menu's own admins (private.acad_menu)
+    isAdmin(menu) { return !!this.profile && (this.profile.acad || (!!menu && (this.profile.menus || []).includes(menu))); },
     isExec() { return !!this.profile && this.profile.role === 'executive'; },
     seesAll() { return this.leader || this.isExec(); },
     canWrite() { return !this.isExec() || this.leader; },
@@ -128,7 +129,7 @@
       + `<div class="nav-label">นิเทศภายในสถานศึกษา</div>${Store.canWrite() ? a('sv/new', 'clipboard-check', 'นิเทศบรรยากาศห้องเรียน') : ''}${a('sv/results', 'chart-column', 'ผลการนิเทศ')}`
       + `<div class="nav-label">งานวิชาการ</div>${a('lp', 'file-text', 'แผนการสอน')}${a('rs', 'microscope', 'วิจัยในชั้นเรียน')}${a('ol', 'message-circle', 'TK Online Classroom')}${a('mx', 'graduation-cap', 'ศูนย์สอบจำลอง')}`
       + `<div class="nav-label">ตารางสอน</div>${a('tt', 'calendar-days', 'ตารางสอน')}${a('sub', 'user-round-check', 'จัดสอนแทน')}`   // owner, 17 Dec 2026: no separate สอนแทนของฉัน item (#/sub opens that tab)
-      + (Store.isAdmin() ? `<div class="nav-label">ระบบ</div>${a('sv/settings', 'settings', 'ตั้งค่านิเทศ')}${a('admins', 'shield-check', 'ผู้ดูแลเว็บ')}` : '');
+      + (Store.isAdmin('sv') ? `<div class="nav-label">ระบบ</div>${a('sv/settings', 'settings', 'ตั้งค่านิเทศ')}${Store.isAdmin() ? a('admins', 'shield-check', 'ผู้ดูแลเว็บ') : ''}` : '');
     // phone / tablet bottom bar (Student Life's tab bar): home · supervision · round menu button · bell · my substitute periods
     const sv = Store.canWrite() ? 'sv/new' : 'sv/results';
     const t = (href, ic, label, on) => `<a href="#/${href}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}>${icon(ic)}<span>${esc(label)}</span></a>`;
@@ -187,9 +188,13 @@
       ${shown.length ? `<div class="bell-head">ที่ได้รับล่าสุด</div>${shown.map((n) => `<a class="bell-item" href="${NOTICE_URL.test(n.url || '') ? esc(n.url) : '#/'}">${icon('bell', 'i16')}<span>${esc(n.title)} · ${esc(n.body || '')}<span class="muted small"> · ${UI.fmtDate(n.at, true)}</span></span></a>`).join('')}` : ''}`;
     UI.refreshIcons();
   }
+  // menus that can have their own admins (acad_menu_admins); ปฏิทิน shares ข่าวสาร's
+  const MENUS = [['news', 'ข่าวสารและประกาศ / ปฏิทิน'], ['sv', 'นิเทศบรรยากาศห้องเรียน'], ['lp', 'แผนการสอน'], ['rs', 'วิจัยในชั้นเรียน'], ['ol', 'TK Online Classroom'], ['mx', 'ศูนย์สอบจำลอง'], ['tt', 'ตารางสอน'], ['sub', 'จัดสอนแทน']];
+  const menuOf = (r) => { const k = String(r || '').split(/[\/?]/)[0]; return k === 'cal' ? 'news' : MENUS.some(([m]) => m === k) ? k : ''; };
   function setPage(title, html) {
     $('#page-title').textContent = title;
-    $('#content').innerHTML = html;
+    const mk = Store.isAdmin() && menuOf(route);   // main admins: who looks after this menu
+    $('#content').innerHTML = (mk ? `<div class="ma-link"><a class="btn ghost" href="#/admins?tab=menus&m=${mk}">${icon('user-cog', 'i16')}ผู้ดูแลเมนูนี้</a></div>` : '') + html;
     nav(); bell(); UI.refreshIcons(); UI.hydratePhotos($('#content')); UI.paginate($('#content')); if (window.Push) Push.fillAll($('#content')); if (window.CL) CL.fill();
     document.querySelector('.shell').classList.remove('nav-open');
     const on = $('#content .tabs a.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });   // phones: the chosen tab stays in sight
@@ -199,8 +204,33 @@
   const lock = (title, text) => setPage(title, `<div class="card"><div class="card-body">${UI.empty(text, 'lock')}</div></div>`);
 
   // THK-Academic's own admins (DB: acad_admin_list / acad_admin_set); Student Life admins are NOT admins here unless ticked
+  // ผู้ดูแลแต่ละเมนู (owner, 24 Dec 2026): admin rights of ONE menu; only main admins set it (DB: acad_menu_admin_set)
+  async function menuAdmins(q, bar) {
+    const out = (h) => setPage('ผู้ดูแลเว็บ', `${bar}<div class="card" style="margin-top:12px"><div class="card-body">${h}</div></div>`);
+    out('กำลังโหลด…');
+    let list, rows;
+    try {
+      const [l, r] = await Promise.all([Store.rpc('acad_admin_list'), sb.from('acad_menu_admins').select('menu,user_id')]);
+      if (r.error) throw r.error; list = l || []; rows = r.data || [];
+    } catch (e) { return out(UI.empty('โหลดไม่สำเร็จ: ' + (e.message || ''), 'triangle-alert')); }
+    const nm = new Map(list.map((u) => [u.id, u.name || u.email])), cur = q.get('m');
+    out(`<div class="notice info">${icon('info', 'i16')}<div>ผู้ดูแลเมนูตั้งค่าและจัดการได้เฉพาะเมนูที่ได้รับ ไม่เห็นหน้าผู้ดูแลเว็บ และตั้งผู้ดูแลคนอื่นไม่ได้ · ผู้ดูแลเว็บทำได้ทุกเมนูอยู่แล้ว · 1 เมนูมีได้หลายคน และ 1 คนดูแลได้หลายเมนู</div></div>
+      <div class="rs-list" id="ma" style="margin-top:12px">${MENUS.map(([k, label]) => { const us = rows.filter((x) => x.menu === k);
+        return `<div class="rs-item${k === cur ? ' ma-on' : ''}" id="ma-${k}"><div class="rs-main"><b>${esc(label)}</b><div style="margin-top:6px">${us.map((x) => `<span class="chip ma-chip">${esc(nm.get(x.user_id) || 'บัญชีที่ไม่ได้ใช้งานแล้ว')}<button type="button" class="icon-btn" data-rm="${esc(x.user_id)}" data-m="${k}" aria-label="เอา ${esc(nm.get(x.user_id) || '')} ออกจากเมนู${esc(label)}">${icon('x', 'i16')}</button></span>`).join(' ') || '<span class="muted small">ยังไม่มี · ผู้ดูแลเว็บดูแลอยู่</span>'}</div></div>
+          <div class="rs-act"><select class="input" data-add="${k}" aria-label="เพิ่มผู้ดูแลเมนู${esc(label)}"><option value="">+ เพิ่มผู้ดูแล</option>${list.filter((u) => u.role !== 'executive' && !u.acad && !us.some((x) => x.user_id === u.id)).map((u) => `<option value="${esc(u.id)}">${esc(u.name || u.email)}</option>`).join('')}</select></div></div>`; }).join('')}</div>`);
+    const at = cur && document.getElementById('ma-' + cur); if (at) at.scrollIntoView({ block: 'center' });
+    const set = async (m, u, on) => {
+      const label = MENUS.find(([k]) => k === m)[1], who = nm.get(u) || 'บัญชีนี้';
+      if (!(await UI.confirm(on ? `ให้ ${who} เป็นผู้ดูแลเมนู${label}?` : `เอา ${who} ออกจากผู้ดูแลเมนู${label}?`, { title: 'ผู้ดูแลแต่ละเมนู', tone: on ? 'warn' : 'danger', ok: on ? 'ให้สิทธิ์' : 'เอาออก' }))) return false;
+      try { await Store.rpc('acad_menu_admin_set', { p_menu: m, p_user: u, p_on: on }); UI.toast(on ? 'ให้สิทธิ์แล้ว' : 'เอาสิทธิ์ออกแล้ว', 'success'); menuAdmins(q, bar); return true; }
+      catch (err) { UI.toast(err.message, 'error'); return false; }
+    };
+    $('#ma').addEventListener('change', async (e) => { const s = e.target.closest('[data-add]'); if (s && s.value && !(await set(s.dataset.add, s.value, true))) s.value = ''; });
+    $('#ma').addEventListener('click', (e) => { const b = e.target.closest('[data-rm]'); if (b) set(b.dataset.m, b.dataset.rm, false); });
+  }
   async function admins(q) {
-    const hb = (on) => CL.bar(['#/admins', 'ผู้ดูแลเว็บ'], '#/admins?tab=history', on);
+    const tab = q.get('tab'), hb = () => `<div class="tabs"><a href="#/admins" class="${tab ? '' : 'on'}">ผู้ดูแลเว็บ (ทุกเมนู)</a><a href="#/admins?tab=menus" class="${tab === 'menus' ? 'on' : ''}">ผู้ดูแลแต่ละเมนู</a>${CL.tab('#/admins?tab=history', tab === 'history')}</div>`;
+    if (tab === 'menus') return menuAdmins(q, hb());
     if (q.get('tab') === 'history') return setPage('ผู้ดูแลเว็บ', `${hb(true)}<div style="margin-top:12px">${CL.html('admins')}</div>`);
     setPage('ผู้ดูแลเว็บ', `<div class="card"><div class="card-body">กำลังโหลด…</div></div>`);
     let list;
@@ -258,7 +288,7 @@
     try {
       if (path === 'sv/new') return Store.canWrite() ? SV.form() : lock('นิเทศบรรยากาศห้องเรียน', 'ผู้บริหารดูผลได้อย่างเดียว (ผู้ดูแลให้สิทธิ์ "ผู้บริหาร (นิเทศ)" ได้)');
       if (path === 'sv/results') return SV.results(q);
-      if (path === 'sv/settings') return Store.isAdmin() ? SV.settings(q) : lock('ตั้งค่านิเทศ', 'เฉพาะผู้ดูแล TK-Academic');
+      if (path === 'sv/settings') return Store.isAdmin('sv') ? SV.settings(q) : lock('ตั้งค่านิเทศ', 'เฉพาะผู้ดูแล TK-Academic');
       if (path.startsWith('sv/')) return SV.detail(path.slice(3));
       if (path === 'lp') return LP.page(q);
       if (path === 'rs') return RS.page(q);
@@ -291,7 +321,7 @@
     g.hidden = false; document.querySelector('.shell').hidden = true;
     const field = (ic, inner, eye) => `<div class="input-ic">${icon(ic, 'i16')}${inner}${eye ? `<button type="button" class="eye" data-eye aria-label="แสดงรหัสผ่าน">${icon('eye', 'i16')}</button>` : ''}</div>`;
     g.innerHTML = `${themeBtn()}<div class="card" style="max-width:460px;width:100%;margin:auto;padding:28px">
-      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261224a" alt="โลโก้ TK Academic" width="220"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">งานวิชาการ · ใช้บัญชีเดียวกับ Student Life</div></div>
+      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261224b" alt="โลโก้ TK Academic" width="220"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">งานวิชาการ · ใช้บัญชีเดียวกับ Student Life</div></div>
       <div class="seg si-tabs" role="tablist" style="display:flex;margin:16px 0 0"><button type="button" class="${stu ? '' : 'on'}" data-si="staff" role="tab" aria-selected="${!stu}">${icon('user-round', 'i16')}ครู / บุคลากร</button><button type="button" class="${stu ? 'on' : ''}" data-si="stu" role="tab" aria-selected="${stu}">${icon('graduation-cap', 'i16')}นักเรียน</button></div>
       ${msg ? `<div class="notice warn" style="margin-top:12px">${esc(msg)}</div>` : ''}
       <form class="login auth-form" id="si-s" novalidate style="margin:16px auto 0"${stu ? '' : ' hidden'}>
@@ -357,7 +387,7 @@
     const g = $('#gate');
     g.hidden = false; document.querySelector('.shell').hidden = true;
     g.innerHTML = `${themeBtn()}<div class="card" style="max-width:520px;width:100%;margin:auto;padding:24px">
-      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261224a" alt="โลโก้ TK Academic" width="180"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">ข่าวสาร ศูนย์สอบจำลอง และกลุ่ม LINE ห้องเรียนของฉัน</div></div>
+      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261224b" alt="โลโก้ TK Academic" width="180"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">ข่าวสาร ศูนย์สอบจำลอง และกลุ่ม LINE ห้องเรียนของฉัน</div></div>
       <div style="margin-top:16px">${window.Push ? Push.slot('แจ้งเมื่อมีข่าวสารและประกาศใหม่สำหรับระดับชั้นของคุณ') : ''}</div>
       <div id="acs-me" style="margin-top:16px">กำลังโหลด…</div>
       <div class="stu-acts"><button type="button" class="btn secondary" id="si-back">${icon('arrow-left', 'i16')}กลับ</button>
@@ -385,7 +415,7 @@
       const { data: { session } } = await sb.auth.getSession();
       if (!session) return signInScreen();
       const uid = session.user.id;
-      const [{ data: p, error }, { data: rr }, { data: st }, { data: rooms }, { data: tr }, { data: sr }, { data: sp }, { data: ap }] = await Promise.all([
+      const [{ data: p, error }, { data: rr }, { data: st }, { data: rooms }, { data: tr }, { data: sr }, { data: sp }, { data: ap }, { data: ma }] = await Promise.all([
         sb.from('profiles').select('id,name,email,role,app_access').eq('id', uid).maybeSingle(),
         sb.from('sv_roles').select('role').eq('user_id', uid),
         sb.from('sv_settings').select('*').eq('id', 1).maybeSingle(),
@@ -393,15 +423,16 @@
         sb.from('teacher_rooms').select('grade,room').eq('user_id', uid),
         sb.from('ss_roles').select('user_id').eq('user_id', uid),
         sb.from('ss_people').select('dept').eq('user_id', uid).maybeSingle(),
-        sb.from('acad_profiles').select('position').eq('user_id', uid).maybeSingle()]);
+        sb.from('acad_profiles').select('position').eq('user_id', uid).maybeSingle(),
+        sb.from('acad_menu_admins').select('menu').eq('user_id', uid)]);
       if (error) throw error;
       if (p && p.role === 'parent') return studentScreen(p);
       if (p && p.role === 'intern') return signInScreen('บัญชีนักศึกษาฝึกประสบการณ์ใช้ได้เฉพาะเว็บ TK HR (student69-debug.github.io/TK-HR)');
       if (!p || ['pending', 'security', 'none'].includes(p.role)) return signInScreen(p && p.role === 'pending' ? 'บัญชีนี้รอผู้ดูแลอนุมัติใน Student Life' : 'ใช้ได้เฉพาะครู / บุคลากรที่อนุมัติแล้ว');
-      Store.profile = { ...p, name: p.name || p.email, acad: !!(p.app_access && p.app_access.acad_admin === true),
+      Store.profile = { ...p, name: p.name || p.email, acad: !!(p.app_access && p.app_access.acad_admin === true), menus: (ma || []).map((x) => x.menu),
         dept: (sp && sp.dept) || '', position: (ap && ap.position) || '' };
-      Store.leader = Store.profile.acad || (rr || []).length > 0;
-      Store.arranger = Store.profile.acad || (sr || []).length > 0;
+      Store.leader = Store.isAdmin('sv') || (rr || []).length > 0;
+      Store.arranger = Store.isAdmin('sub') || (sr || []).length > 0;
       Store.settings = st; Store.rooms = rooms || [];
       Store.myHomes = (tr || []).map((t) => `${t.grade}/${t.room}`);
       await Promise.all([Store.loadRecent(), Store.loadNotices(), Store.loadSubs(), Store.loadLp(), Store.loadSigns()]);

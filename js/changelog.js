@@ -13,6 +13,7 @@
       ['2026-12-16', 'เปิดเมนูศูนย์สอบจำลอง: ผู้ดูแลเพิ่มรอบสอบ (วิชา วันเวลา ที่นั่ง ระดับชั้น) ดูรายชื่อผู้สมัคร บันทึกมาสอบ / คะแนน ประกาศผล และส่งออก Excel · นักเรียนสมัคร ยืนยันสิทธิ์ ยกเลิก ดูคะแนน และพิมพ์เกียรติบัตรได้ที่หน้านักเรียน'],
     ],
     home: [
+      ['2026-12-24', 'แต่ละเมนูมีผู้ดูแลของตัวเองได้ (ผู้ดูแลเว็บตั้งที่ ผู้ดูแลเว็บ → ผู้ดูแลแต่ละเมนู หรือปุ่ม ผู้ดูแลเมนูนี้)'],
       ['2026-12-17', 'ปุ่ม "หน้าแรก" ที่แถบล่าง (มือถือ / แท็บเล็ต) พากลับไปหน้าเลือกฝ่ายของ TK Life · คอมพิวเตอร์: เมนูด้านซ้ายมี "กลับไปหน้าเลือกฝ่าย" เหนือหน้าแรก (หน้าแรกของ TK-Academic อยู่ในเมนู)'],
       ['2026-12-17', 'บัญชีนักศึกษาฝึกประสบการณ์ (ฝึกสอน) เข้าเว็บนี้ไม่ได้ ใช้ได้เฉพาะเว็บ TK HR'],
       ['2026-12-17', 'ช่องค้นหาเหนือตาราง (ผู้ดูแลเว็บ สมาชิกวิชาการ จัดสอนแทน นิเทศ ตารางสอน) นับแถวและแบ่งหน้าเฉพาะแถวที่ค้นเจอ · บันทึกสมาชิกวิชาการ / ยืนยันชื่อตารางสอนหลายชื่อทำในครั้งเดียว (สำเร็จทั้งหมดหรือไม่บันทึกเลย) · ข้อความเตือนมีไอคอนเตือนสีส้ม'],
@@ -170,6 +171,7 @@
       ['2026-12-12', 'นักเรียนเข้า THK-Academic ได้ (แท็บ "นักเรียน" รหัสนักเรียน + เลขประจำตัวประชาชน ชุดเดียวกับ Student Life) เห็นเฉพาะลิงก์กลุ่ม LINE ห้องของตัวเอง'],
     ],
     admins: [
+      ['2026-12-24', 'แท็บใหม่ "ผู้ดูแลแต่ละเมนู": ตั้งครูให้ดูแลเฉพาะเมนู เช่น ตารางสอนคนหนึ่ง วิจัยอีกคนหนึ่ง'],
       ['2026-12-16', 'มี super admin: สิทธิ์เท่าผู้ดูแลทั่วไป แต่ผู้ดูแลคนอื่นเอาสิทธิ์ออกไม่ได้ (ช่องติ๊กของบัญชีนั้นกดไม่ได้)'],
       ['2026-12-15', 'โหลดรายชื่อไม่สำเร็จ มีปุ่มลองอีกครั้ง (เดิมค้างที่กำลังโหลด…)'],
       ['2026-12-08', 'เปิดเมนูผู้ดูแลเว็บ: ให้ / เอาสิทธิ์ผู้ดูแล THK-Academic'],
@@ -190,13 +192,13 @@
     const feat = days.length ? `<div class="card-body cl-list">${days.map(([d, ts]) => `<section><h3>${fmtDate(d)}</h3><ul>${ts.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></section>`).join('')}</div>`
       : `<div class="card-body">${UI.empty('ยังไม่มีประวัติ', 'history')}</div>`;
     // who did what (acad_history): THK-Academic admins + executives only — the database decides, this only hides the card
-    const audit = canAudit() ? `<div class="card" id="cl-audit" data-menu="${esc(key)}" style="margin-bottom:16px"><div class="card-head"><h3>ประวัติการเปลี่ยนแปลง · ${esc(key === 'home' ? 'ทุกเมนู' : MENU[key] || key)}</h3>
+    const audit = canAudit(key) ? `<div class="card" id="cl-audit" data-menu="${esc(key)}" style="margin-bottom:16px"><div class="card-head"><h3>ประวัติการเปลี่ยนแปลง · ${esc(key === 'home' ? 'ทุกเมนู' : MENU[key] || key)}</h3>
         <input class="input cl-q" type="search" placeholder="ค้นหาชื่อ / การกระทำ / รายละเอียด" aria-label="ค้นหาประวัติ"></div><div class="cl-audit-body card-body">กำลังโหลด…</div></div>` : '';
     return `${audit}<div class="card"><div class="card-head"><h3>${icon('sparkles')} ฟีเจอร์ใหม่${key === 'home' ? 'ของเว็บ' : 'ของเมนูนี้'}</h3></div>${feat}</div>`;
   }
 
   const MENU = { sv: 'นิเทศบรรยากาศห้องเรียน', lp: 'แผนการสอน', rs: 'วิจัยในชั้นเรียน', tt: 'ตารางสอน', sub: 'จัดสอนแทน', ol: 'TK Online Classroom', mx: 'ศูนย์สอบจำลอง', news: 'ข่าวสารและประกาศ', cal: 'ปฏิทิน', admins: 'ผู้ดูแลเว็บ' };
-  const canAudit = () => window.Store && (Store.isAdmin() || Store.isExec());
+  const canAudit = (key) => window.Store && (Store.isAdmin(key === 'cal' ? 'news' : key) || Store.isExec());
   const when = (ts) => { const d = new Date(Date.parse(ts) + 7 * 36e5).toISOString(); return `${fmtDate(d.slice(0, 10))} · ${d.slice(11, 16)} น.`; };
   // table of acad_history rows (newest first); key 'home' = every menu with a เมนู column
   function auditTable(rows, key) {

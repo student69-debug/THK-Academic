@@ -86,7 +86,7 @@
     const open = t >= st.open_from && t <= st.open_to;
     const active = S.rooms.filter((r) => r.active);
     App.setPage('นิเทศบรรยากาศห้องเรียน', `${CL.bar(['#/sv/new', 'บันทึกนิเทศ'], '#/sv/results?tab=history', false)}<form class="card" id="sv-form" novalidate style="margin-top:12px"><div class="card-body">
-      ${open ? '' : `<div class="notice warn" style="margin-bottom:12px">${icon('calendar-x', 'i16')}<div>ยังไม่เปิด / ปิดการนิเทศแล้ว (${fmtDate(st.open_from)} – ${fmtDate(st.open_to)})${S.isAdmin() ? ' · ผู้ดูแลบันทึกนอกช่วงได้' : ' · บันทึกไม่ได้'}</div></div>`}
+      ${open ? '' : `<div class="notice warn" style="margin-bottom:12px">${icon('calendar-x', 'i16')}<div>ยังไม่เปิด / ปิดการนิเทศแล้ว (${fmtDate(st.open_from)} – ${fmtDate(st.open_to)})${S.isAdmin('sv') ? ' · ผู้ดูแลบันทึกนอกช่วงได้' : ' · บันทึกไม่ได้'}</div></div>`}
       <div class="form-grid">
         <div class="field full"><label>ห้องที่นิเทศ <span class="req">*</span></label><input class="input" id="sv-room" list="sv-rooms" autocomplete="off" placeholder="พิมพ์เลขห้อง หรือ ม.1/1" required>
           <datalist id="sv-rooms">${active.map((r) => `<option value="${esc(roomLabel(r))}"></option>`).join('')}</datalist><div class="sv-hint" id="sv-hint"></div></div>
@@ -199,7 +199,7 @@
     const btns = [`<button class="btn primary" data-a="report">${icon('file-text', 'i16')}ใบรายงาน / พิมพ์ / PDF</button>`];
     if (canFix(c)) btns.push(`<button class="btn green" data-a="fix">${icon('circle-check', 'i16')}แก้ไขแล้ว</button>`);
     if (mineLeft.length && c.by_user === Store.profile.id) btns.push(`<button class="btn amber" data-a="retry">${icon('refresh-cw', 'i16')}ลองส่งรูปใหม่ (${mineLeft.length})</button>`);
-    if (Store.isAdmin() && c.status !== 'cancelled') btns.push(`<button class="btn ghost" data-a="cancel">${icon('ban', 'i16')}ยกเลิกใบนี้</button>`);
+    if (Store.isAdmin('sv') && c.status !== 'cancelled') btns.push(`<button class="btn ghost" data-a="cancel">${icon('ban', 'i16')}ยกเลิกใบนี้</button>`);
     const ACT = { save: 'บันทึกผลการนิเทศ', fix: 'แก้ไขแล้ว', cancel: 'ยกเลิก' };
     App.setPage('ผลการนิเทศห้อง ' + c.room_code, `${CL.bar(['#/sv/' + c.id, 'ใบนิเทศห้อง ' + c.room_code], '#/sv/results?tab=history', false)}<div class="page-head acts-only" style="margin-top:12px"><div class="actions sv-actions" style="flex-wrap:wrap">${btns.join('')}</div></div>
       ${mineLeft.length ? `<div class="notice warn">${icon('image-off', 'i16')}<div>รูปยังส่งไม่ครบ ${mineLeft.length} รูป · กด "ลองส่งรูปใหม่" (ต้องเปิดหน้านี้ค้างไว้ ถ้าปิดหน้าไปรูปที่ค้างจะหาย)</div></div>` : ''}
@@ -265,7 +265,7 @@
   /* ---------- A4 report (one page, drawn from the saved text) ---------- */
   function sheet(c) {
     const st = (it) => (it.ok ? '✓ ปกติ' : '⚠ พบปัญหา');
-    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261224a" alt=""><div><h2>แบบนิเทศบรรยากาศภายในห้องเรียนเพื่อส่งเสริมการเรียนรู้ของนักเรียน</h2>
+    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261224b" alt=""><div><h2>แบบนิเทศบรรยากาศภายในห้องเรียนเพื่อส่งเสริมการเรียนรู้ของนักเรียน</h2>
       <div>ภาคเรียนที่ ${esc(c.term)} · โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>
       <table><tr><td>ห้อง <b>${esc(c.room_code)}</b>${c.room_name ? ' ' + esc(c.room_name) : ''}${c.building ? ' · ' + esc(c.building) : ''} · ${esc(homesText(c.homes))}</td>
         <td style="width:38%">วันที่ ${fmtDate(c.at_date)}${c.at_time ? ' เวลา ' + esc(c.at_time.slice(0, 5)) + ' น.' : ''}</td></tr>
