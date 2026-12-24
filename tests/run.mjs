@@ -638,6 +638,11 @@ t('แผนการสอน: check / view window = PDF left inside the window
   assert.ok(/\$\{esc\(f\.name\)\}/.test(lp.slice(lp.indexOf('const viewerHtml'), lp.indexOf('function reviewDialog'))), 'file names escaped');
   assert.ok(/\.lp-rv-left\{display:none\}/.test(css) && /@media \(min-width:1000px\)\{\s*\.dialog\.lp-rv-dlg/.test(css), 'left side only on computers');
 });
+t('วิจัยในชั้นเรียน: scoring window = the same two-pane window, files from the research bucket', () => {
+  const rs = fs.readFileSync(new URL('../js/research.js', import.meta.url), 'utf8'), lp = fs.readFileSync(new URL('../js/lessonplan.js', import.meta.url), 'utf8');
+  assert.ok(/LP\.reviewDialog\(\{ files: w\.file \? \[w\.file\] : \[\] \}, \{ bucket: BUCKET, label: 'งานวิจัย', wideRight: true/.test(rs) && !/openLinks\(d\.form\)/.test(rs), 'shared window; links bound once');
+  assert.ok(/window\.LP = \{ page, reviewDialog,/.test(lp) && /const bucket = o\.bucket \|\| BUCKET/.test(lp) && /signedUrls\(bucket, \[f\.path\]\)/.test(lp) && /signLinks\(d\.form, bucket\)/.test(lp), 'the window reads the bucket it is given');
+});
 t('แผนการสอน: แบบบันทึกผลการตรวจสอบ 21 ข้อ = the same keys as the database, 17 to pass, escaped', () => {
   vm.runInContext(fs.readFileSync(new URL('../js/lpform.js', import.meta.url), 'utf8'), ctx);
   const L = ctx.LPF, m = fs.readFileSync(new URL('../db/migrations/20261222100000_lp_review_form.sql', import.meta.url), 'utf8');

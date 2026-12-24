@@ -228,7 +228,7 @@
     const th = (x) => d.toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', ...x });
     const dots = '<span class="rs-dots"></span>';
     return `<div class="svq rsq"><div class="rsq-qr">${qr || ''}<div>สแกนเปิดงานวิจัย</div></div>
-      <div class="hd"><img src="img/school.png?v=20261224c" alt=""></div>
+      <div class="hd"><img src="img/school.png?v=20261224d" alt=""></div>
       <h2 style="text-align:center;margin-top:6px">แบบประเมินคุณภาพงานวิจัยในชั้นเรียน</h2>
       <p style="text-indent:2em;margin:4px 0">แบบประเมินฉบับนี้มีวัตถุประสงค์เพื่อประเมินความสมบูรณ์/ความถูกต้องของรายงานการวิจัยในชั้นเรียน</p>
       <p style="margin:2px 0"><b>ชื่อผู้วิจัย</b> ${esc(w.name || '')} &nbsp; <b>ปีการศึกษา</b> ${esc(String(term.term).split('/')[1] || '')} (ภาคเรียนที่ ${esc(term.term)})</p>
@@ -255,8 +255,8 @@
   async function scoreDialog(term, w) {
     const { data: old } = await Store.sb.from('rs_scores').select('items,note').eq('work_id', w.id).eq('judge_id', me()).maybeSingle();
     const items = (old && old.items) || {}, ro = !!term.published_at;
-    const d = UI.dialog({ title: `ให้คะแนน · ${w.name || ''}`, size: 'lg', submitLabel: 'บันทึกคะแนน', cancelLabel: ro ? 'ปิด' : 'ยกเลิก',
-      body: `<div class="small"><b>${esc(w.title || '')}</b> · ${esc(w.dept || '')} · ${esc(w.rank || '')}</div><div class="small" style="margin:4px 0 10px">${fileLink(w.file)}</div>
+    const d = LP.reviewDialog({ files: w.file ? [w.file] : [] }, { bucket: BUCKET, label: 'งานวิจัย', wideRight: true, title: `ให้คะแนนงานวิจัย · ${w.name || ''}`, submitLabel: 'บันทึกคะแนน', cancelLabel: ro ? 'ปิด' : 'ยกเลิก',
+      body: `<div><b>${esc(w.name || '')}</b><div class="muted small">ภาคเรียน ${esc(term.term)} · ${esc(w.dept || NODEPT)} · ${esc(w.rank || '')}</div><div>${esc(w.title || '')}</div></div><div class="lp-rv-list small">${fileLink(w.file)}</div>
         <div class="rs-qs">${term.rubric.map((r, i) => `<div class="rs-q"><div class="rs-ql">${i + 1}. ${esc(r.label)} <span class="muted small">(เต็ม ${fmt(r.max)})</span></div>
           ${chips(r.max) ? `<div class="rs-pts" role="radiogroup" aria-label="คะแนนข้อ ${i + 1}">${Array.from({ length: Number(r.max) }, (_, k) => Number(r.max) - k).map((c) =>
             `<label><input type="radio" name="i_${esc(r.id)}" value="${c}" ${Number(items[r.id]) === c ? 'checked' : ''} ${ro ? 'disabled' : 'required'}><span>${c}</span></label>`).join('')}</div>`
@@ -268,8 +268,7 @@
         const errs = scoreErrors(term.rubric, it); if (errs.length) throw new Error(errs[0]);
         await Store.rpc('rs_score_save', { p_work: w.id, p_items: Object.fromEntries(Object.entries(it).map(([k, x]) => [k, Number(x)])), p_note: v.note || '' });
         UI.toast('บันทึกคะแนนแล้ว', 'success'); check(term);
-      } }) });
-    openLinks(d.form);
+      } }) });   // the window opens its own file links
     const total = () => {
       const it = Object.fromEntries(term.rubric.map((r) => [r.id, d.form['i_' + r.id].value])), n = sumItems(term.rubric, it), done = term.rubric.filter((r) => it[r.id] !== '').length;
       $('#rs-total', d.form).textContent = `${n} / ${maxOf(term.rubric)}`;
@@ -334,7 +333,7 @@
   function sheet(term, rows, byDept, dp, jn) {
     const list = rows.filter((r) => r.status === 'sent' && (!dp || (r.dept || NODEPT) === dp)), max = maxOf(term.rubric);
     const ln = '<div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div>';
-    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261224c" alt=""><div><h2>สรุปผลการประเมินงานวิจัยในชั้นเรียน ภาคเรียนที่ ${esc(term.term)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม${dp ? ' · กลุ่มสาระ' + esc(dp) : ''}${jn ? ' · ผู้ตรวจ ' + esc(jn) : ''}</div></div></div>
+    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261224d" alt=""><div><h2>สรุปผลการประเมินงานวิจัยในชั้นเรียน ภาคเรียนที่ ${esc(term.term)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม${dp ? ' · กลุ่มสาระ' + esc(dp) : ''}${jn ? ' · ผู้ตรวจ ' + esc(jn) : ''}</div></div></div>
       <b>1. สรุปตามกลุ่มสาระ</b><table><thead><tr><th>กลุ่มสาระ</th><th style="width:12%">ครู</th><th style="width:12%">ส่งแล้ว</th><th style="width:12%">ตรวจแล้ว</th><th style="width:16%">คะแนนเฉลี่ย</th></tr></thead><tbody>
       ${byDept.filter((g) => !dp || g.name === dp).map((g) => `<tr><td>${esc(g.name)}</td><td>${g.all}</td><td>${g.sent}</td><td>${g.scored}</td><td>${fmt(g.avg)}</td></tr>`).join('')}</tbody></table>
       <b>2. ผลการประเมินรายบุคคล (คะแนนเต็ม ${max})</b><table><thead><tr><th style="width:6%">ที่</th><th style="width:24%">ชื่อ-นามสกุล</th><th>ชื่อเรื่อง</th><th style="width:14%">วิทยฐานะ</th><th style="width:9%">คะแนน</th><th style="width:13%">ระดับคุณภาพ</th></tr></thead><tbody>

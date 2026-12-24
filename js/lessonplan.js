@@ -79,7 +79,7 @@
       ${del ? `<button type="button" class="icon-btn" data-del="${esc(f.path)}" aria-label="ลบไฟล์ ${esc(f.name)}">${icon('trash-2', 'i16')}</button>` : ''}</li>`).join('')}</ul>`
     : '<div class="muted small">ยังไม่มีไฟล์</div>';
   // PDFs come from Google Drive only when clicked (no download of every file when the list is drawn)
-  function signLinks(root) {
+  function signLinks(root, bucket = BUCKET) {
     root.querySelectorAll('a[data-f]').forEach((a) => {
       a.href = '#'; a.removeAttribute('target');
       a.addEventListener('click', async (e) => {
@@ -87,7 +87,7 @@
         const w = window.open('', '_blank'); // opened inside the click, so pop-up blockers allow it
         if (w) { w.opener = null; w.document.write('<p style="font-family:sans-serif">กำลังเปิดไฟล์…</p>'); }
         try {
-          const u = (await Store.signedUrls(BUCKET, [a.dataset.f])).get(a.dataset.f);
+          const u = (await Store.signedUrls(bucket, [a.dataset.f])).get(a.dataset.f);
           if (!u) throw new Error('เปิดไฟล์ไม่สำเร็จ');
           if (w) w.location.href = u; else { const t = document.createElement('a'); t.href = u; t.download = a.textContent; t.click(); }
         } catch (err) { if (w) w.close(); UI.toast(err.message, 'error'); }
@@ -101,16 +101,18 @@
      Computers (WIDE) read the PDF inside the window with the browser's own viewer; narrower screens keep the file list
      (each file opens in the phone's viewer) because a phone is too narrow and iPhone shows only page 1 of a PDF in a frame. */
   const WIDE = '(min-width: 1000px)';
-  const viewerHtml = (p) => {
+  const viewerHtml = (p, label = KIND[p.kind] || '') => {
     const fs = p.files || [];
     if (!fs.length) return '<section class="lp-rv-left"><div class="lp-rv-wait muted">ยังไม่มีไฟล์</div></section>';
-    return `<section class="lp-rv-left" aria-label="ไฟล์${esc(KIND[p.kind] || '')}">
+    return `<section class="lp-rv-left" aria-label="ไฟล์${esc(label)}">
       <div class="lp-rv-bar">${fs.length > 1 ? `<div class="lp-rv-tabs">${fs.map((f, i) => `<button type="button" class="chip" data-pv="${i}" aria-pressed="false" title="${esc(f.name)}">${icon('file-text', 'i16')}<span>${esc(f.name)}</span></button>`).join('')}</div>`
         : `<div class="lp-rv-name">${icon('file-text', 'i16')}<span>${esc(fs[0].name)}</span></div>`}
         <a class="btn ghost sm lp-rv-out" data-f="${esc(fs[0].path)}" title="เปิดไฟล์นี้ในแท็บใหม่">${icon('external-link', 'i16')}เปิดในแท็บใหม่</a></div>
-      <div class="lp-rv-frame"><div class="lp-rv-wait muted">กำลังเปิดไฟล์…</div><iframe title="ไฟล์${esc(KIND[p.kind] || '')}" hidden></iframe></div></section>`;
+      <div class="lp-rv-frame"><div class="lp-rv-wait muted">กำลังเปิดไฟล์…</div><iframe title="ไฟล์${esc(label)}" hidden></iframe></div></section>`;
   };
+  // also used by วิจัยในชั้นเรียน (js/research.js) with its own bucket + label
   function reviewDialog(p, o) {
+    const bucket = o.bucket || BUCKET;
     const mq = window.matchMedia(WIDE);
     let d, cur = -1, ask = 0;
     const show = async (i) => {
@@ -122,7 +124,7 @@
       fr.hidden = true; wait.hidden = false; wait.textContent = 'กำลังเปิดไฟล์…';
       const n = ++ask;
       try {
-        const u = (await Store.signedUrls(BUCKET, [f.path])).get(f.path);
+        const u = (await Store.signedUrls(bucket, [f.path])).get(f.path);
         if (n !== ask || !d.form.isConnected) return;   // another file was chosen / the window closed meanwhile
         if (!u) throw new Error('เปิดไฟล์ไม่สำเร็จ');
         fr.src = u; fr.hidden = false; wait.hidden = true;
@@ -130,8 +132,8 @@
     };
     const wide = () => { if (mq.matches && cur < 0 && (p.files || []).length) show(0); };
     d = UI.dialog({ ...o, size: 'lp-rv-dlg', onClose: () => mq.removeEventListener('change', wide),
-      body: `<div class="lp-rv${o.wideRight ? ' lp-rv-form' : ''}">${viewerHtml(p)}<section class="lp-rv-right">${o.body}</section></div>` });
-    signLinks(d.form);
+      body: `<div class="lp-rv${o.wideRight ? ' lp-rv-form' : ''}">${viewerHtml(p, o.label)}<section class="lp-rv-right">${o.body}</section></div>` });
+    signLinks(d.form, bucket);
     d.form.querySelector('.lp-rv-left').addEventListener('click', (e) => { const b = e.target.closest('[data-pv]'); if (b) show(Number(b.dataset.pv)); });
     mq.addEventListener('change', wide);
     wide();
@@ -407,5 +409,5 @@
     });
   }
 
-  window.LP = { page, _test: { fileErrors, canSend, canEdit, canStartPost, late, fileList, terms } };
+  window.LP = { page, reviewDialog, _test: { fileErrors, canSend, canEdit, canStartPost, late, fileList, terms } };
 })();
