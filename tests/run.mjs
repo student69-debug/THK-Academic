@@ -653,6 +653,10 @@ t('วิจัยในชั้นเรียน: the total shows once scored
   assert.ok(open.includes("'avg'") && !/'items'|'notes'|judge/.test(open) && pub.includes("'items'") && pub.includes("'notes'"));
   assert.ok(fs.readFileSync(new URL('../js/research.js', import.meta.url), 'utf8').includes('id="rs-total-mine"'));
 });
+t('วิจัยในชั้นเรียน: one notice to the owner on the first score, without score or judge name', () => {
+  const m = fs.readFileSync(new URL('../db/migrations/20261224070000_rs_scored_notice.sql', import.meta.url), 'utf8'), p = /if v_first then([\s\S]*?)end if;/.exec(m)[1];
+  assert.ok(p.includes('array[w.user_id]') && p.includes('#/rs?tab=mine') && !/v_total|v_me/.test(p));
+});
 t('วิจัยในชั้นเรียน: the evaluation form prints on one page', () => {
   const css = fs.readFileSync(new URL('../css/academic.css', import.meta.url), 'utf8'), f = ctx.RS._test.formSheet;
   assert.ok(!/\.rsq[^{]*\{[^}]*break-before/.test(css));
