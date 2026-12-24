@@ -1,0 +1,1 @@
+update public.help_faq set keywords = keywords || array['พิมพ์ค้นหา','ค้นหาครู','เลือกครู','รายชื่อยาว','หาชื่อครู','ชื่อครูไม่เจอ'] where question = 'ค้นหาชื่อครูตอนเลือกครูใน TK-Academic ทำยังไง' and not ('รายชื่อยาว' = any(keywords));
