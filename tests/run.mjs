@@ -266,6 +266,13 @@ t('วิจัยในชั้นเรียน: item scores within the max,
   assert(!coverHtml({ cover_url: 'javascript:alert(1)' }).includes('href='));
   assert(fileLink({ path: 'files/research/report-form-2569.docx', name: 'a.docx' }).includes('download=') && fs.existsSync(new URL('../files/research/report-form-2569.docx', import.meta.url)) && fs.existsSync(new URL('../files/research/report-form-2569.pdf', import.meta.url)));
   assert(fileLink({ path: 'forms/x.pdf', name: 'x' }).includes('data-f='));
+  const { byJudge } = (ctx.window.RS || ctx.RS)._test, jr = [{ n: 1, judge_id: 'a' }, { n: 2, judge_id: 'b' }, { n: 3, judge_id: null }];
+  assert.equal(byJudge(jr, 'a').length, 1); assert.equal(byJudge(jr, '').length, 3);
+  const js = sheet({ term: '2/2569', rubric: [] }, [], [], '', '<b>j</b>'); assert.ok(js.includes('ผู้ตรวจ') && !js.includes('<b>j'));
+  const one = fs.readFileSync(new URL('../db/migrations/20261224010000_rs_one_judge.sql', import.meta.url), 'utf8');
+  assert.ok(one.includes('unique index rs_scores_one_judge on public.rs_scores (work_id)') && one.includes("'PT409'"), 'one judge per work, in the database');
+  const bt = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), at = bt.indexOf('research-read?f=');
+  assert.ok(at > 0 && at < bt.indexOf('if (!session) return signInScreen();'), 'the QR opens before sign-in');
   assert.equal(level(90, 100).n, 5); assert.equal(level(89.99, 100).n, 4); assert.equal(level(70, 100).n, 3); assert.equal(level(50, 100).n, 2); assert.equal(level(49.9, 100).text, '1 (กำลังพัฒนา)'); assert.equal(level(null, 100), null);
   const r5 = [{ id: 'q1', label: '<b>ข้อ</b>', max: 5 }, { id: 'q2', label: 'ข้อสอง', max: 5 }];
   const fh = formSheet({ term: '2/2569', rubric: r5 }, { id: 'w1', name: '<i>n</i>', title: 'เรื่อง' }, { items: { q1: 5, q2: 4 }, total: 9, note: '<s>x</s>', at: '2026-12-23T03:00:00Z', judge_name: 'กรรมการ' }, '<svg id="qr"></svg>');

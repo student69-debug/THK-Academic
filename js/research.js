@@ -1,6 +1,6 @@
 /* TK-Academic: วิจัยในชั้นเรียน (owner, 23 Dec 2026). One research per teacher per term (rs_works, PDF in bucket research);
    judges of the teacher's กลุ่มสาระ (rs_judges, set by admins) score it item by item from the term's rubric (rs_terms.rubric);
-   result = average of the judges who saved; teachers see it after the admin publishes. Rights + totals are decided in the database. */
+   ONE judge per work (24 Dec 2026): the first who saves closes it for the others; summary per judge = only the teachers they scored; teachers see it after the admin publishes. Rights + totals are decided in the database. */
 (function () {
   const { esc, icon, fmtDate } = UI;
   const $ = (s, r = document) => r.querySelector(s);
@@ -35,6 +35,7 @@
     });
     return [...m.values()].map((g) => ({ ...g, avg: avg(g.avgs) }));
   }
+  const byJudge = (rows, id) => (id ? rows.filter((r) => r.judge_id === id) : rows);
   const fmt = (n) => (n == null ? '—' : String(Number(n)));
   // ระดับคุณภาพ from the school's form (percent of the full score)
   const LEVELS = [[90, 5, 'ยอดเยี่ยม'], [80, 4, 'ดีมาก'], [70, 3, 'ดี'], [50, 2, 'ปานกลาง'], [-1, 1, 'กำลังพัฒนา']];
@@ -42,6 +43,7 @@
   const lvText = (score, max) => (level(score, max) || {}).text || '—';
   const chips = (max) => Number.isInteger(Number(max)) && max >= 1 && max <= 5;   // 5-4-3-2-1 ticks like the paper form
   const workLink = (id) => location.origin + location.pathname + '#/rs?f=' + encodeURIComponent(id);
+  const readUrl = (id) => `${SA_CONFIG.supabaseUrl}/functions/v1/research-read?f=${encodeURIComponent(id)}`;   // no sign-in: the random work id is the key
   async function qrSvg(text) {
     if (!window.qrcode) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'; s.onload = ok; s.onerror = () => no(new Error('โหลดตัวสร้าง QR ไม่ได้')); document.head.appendChild(s); });
     const qr = window.qrcode(0, 'M'); qr.addData(text); qr.make(); return qr.createSvgTag({ cellSize: 3, margin: 0, scalable: true });
@@ -77,13 +79,8 @@
     let tab = q.get('tab') || (writer() ? 'mine' : 'summary');
     if (tab === 'history') return out(tab, null, CL.html('rs'));
     out(tab, null, '<div class="card"><div class="card-body">กำลังโหลด…</div></div>');
-    if (q.get('f')) {   // QR on the printed form → the research PDF (RLS decides who may open it)
-      try {
-        const { data: w } = await Store.sb.from('rs_works').select('file').eq('id', q.get('f')).maybeSingle();
-        const u = w && w.file && (await Store.signedUrls(BUCKET, [w.file.path])).get(w.file.path);
-        if (!u) throw new Error('ไม่พบงานวิจัย หรือคุณไม่มีสิทธิ์เปิดไฟล์นี้');
-        location.href = u; return;
-      } catch (e) { return fail(tab, e); }
+    if (q.get('f')) {   // QR on the printed form → the research PDF (app.js boot does the same before sign-in)
+      location.replace(readUrl(q.get('f'))); return;
     }
     try {
       await load();
@@ -138,7 +135,7 @@
     if (error) throw error;
     const myDept = (w && w.dept) || (people.data && people.data.dept) || '';
     const scored = !!(res && res.scored), ed = term.open && !scored;
-    const resultHtml = res && res.published ? `<div class="notice success">${icon('award', 'i16')}<div><b>ผลคะแนน: ${fmt(res.avg)} / ${maxOf(term.rubric)} · ระดับคุณภาพ ${esc(lvText(res.avg, maxOf(term.rubric)))}</b> (เฉลี่ยจากกรรมการ ${res.judges} คน)
+    const resultHtml = res && res.published ? `<div class="notice success">${icon('award', 'i16')}<div><b>ผลคะแนน: ${fmt(res.avg)} / ${maxOf(term.rubric)} · ระดับคุณภาพ ${esc(lvText(res.avg, maxOf(term.rubric)))}</b>
         <div class="tbl-wrap" style="margin-top:6px"><table class="tbl" data-no-page><thead><tr><th>ข้อ</th><th>รายการประเมิน</th><th>คะแนนเต็ม</th><th>ได้</th></tr></thead><tbody>
         ${(term.rubric || []).map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.label)}</td><td>${fmt(r.max)}</td><td>${fmt((res.items || {})[r.id])}</td></tr>`).join('')}</tbody></table></div>
         ${(res.notes || []).length ? `<div class="small"><b>ข้อเสนอแนะ:</b><ul>${res.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}</div></div>` : '';
@@ -195,15 +192,16 @@
 
   /* ---------- ตรวจให้คะแนน ---------- */
   async function check(term) {
-    const rows = ((await Store.rpc('rs_overview', { p_term: term.term })) || []).filter((r) => r.status === 'sent' && r.user_id !== me());
+    const rows = ((await Store.rpc('rs_overview', { p_term: term.term })) || []).filter((r) => r.status === 'sent' && r.user_id !== me() && (r.mine != null || !r.judges));   // scored by someone else = finished
+    rows.sort((a, b) => (a.mine != null) - (b.mine != null));
     const left = rows.filter((r) => r.mine == null).length;
     out('check', term, `<div class="card"><div class="card-body">
-      <div class="muted small" style="margin-bottom:8px">${Store.isAdmin() ? 'ผู้ดูแลเห็นงานทุกกลุ่มสาระ' : 'งานวิจัยของครูในกลุ่มสาระที่คุณเป็นกรรมการ'} · ยังไม่ให้คะแนน ${left} เรื่อง · คะแนนเต็ม ${maxOf(term.rubric)}
+      <div class="muted small" style="margin-bottom:8px">${Store.isAdmin() ? 'ผู้ดูแลเห็นงานทุกกลุ่มสาระ' : 'งานวิจัยของครูในกลุ่มสาระที่คุณเป็นกรรมการ'} · รอตรวจ ${left} เรื่อง · คุณตรวจแล้ว ${rows.length - left} เรื่อง · กรรมการ 1 คนตรวจแล้วถือว่าเสร็จ · คะแนนเต็ม ${maxOf(term.rubric)}
         ${term.published_at ? ' · <b>ประกาศผลแล้ว แก้คะแนนไม่ได้</b>' : ''}</div>
       ${(term.rubric || []).length ? '' : `<div class="notice warn">${icon('triangle-alert', 'i16')}<div>ผู้ดูแลยังไม่ได้ตั้งข้อประเมินของภาคเรียนนี้</div></div>`}
       ${rows.length ? `<div class="rs-list" id="rs-check">${rows.map((r) => `<div class="rs-item">
         <div class="rs-main"><b>${esc(r.title || '')}</b><div class="small">${esc(r.name || '')} · ${esc(r.rank || '')} · ${esc(r.dept || NODEPT)}</div><div class="small">${fileLink(r.file)}</div></div>
-        <div class="rs-act">${r.mine == null ? '<span class="badge b-warning">ยังไม่ให้คะแนน</span>' : `<span class="badge b-success">ให้แล้ว ${fmt(r.mine)} · ระดับ ${esc(lvText(r.mine, maxOf(term.rubric)))}</span>
+        <div class="rs-act">${r.mine == null ? '<span class="badge b-warning">ยังไม่ให้คะแนน</span>' : `<span class="badge b-success">ตรวจเสร็จแล้ว ${fmt(r.mine)} · ระดับ ${esc(lvText(r.mine, maxOf(term.rubric)))}</span>
           <button class="btn blue" data-pform="${esc(r.id)}">${icon('printer', 'i16')}พิมพ์แบบประเมิน</button>`}
           <button class="btn ${r.mine == null ? 'primary' : 'secondary'}" data-score="${esc(r.id)}" ${(term.rubric || []).length ? '' : 'disabled'}>${icon('clipboard-check', 'i16')}${r.mine == null ? 'ให้คะแนน' : 'ดู / แก้คะแนน'}</button></div></div>`).join('')}</div>`
         : UI.empty('ยังไม่มีงานวิจัยส่งเข้ามา', 'inbox')}</div></div>`);
@@ -230,7 +228,7 @@
     const th = (x) => d.toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', ...x });
     const dots = '<span class="rs-dots"></span>';
     return `<div class="svq rsq"><div class="rsq-qr">${qr || ''}<div>สแกนเปิดงานวิจัย</div></div>
-      <div class="hd"><img src="img/school.png?v=20261223d" alt=""></div>
+      <div class="hd"><img src="img/school.png?v=20261224a" alt=""></div>
       <h2 style="text-align:center;margin-top:6px">แบบประเมินคุณภาพงานวิจัยในชั้นเรียน</h2>
       <p style="text-indent:2em;margin:4px 0">แบบประเมินฉบับนี้มีวัตถุประสงค์เพื่อประเมินความสมบูรณ์/ความถูกต้องของรายงานการวิจัยในชั้นเรียน</p>
       <p style="margin:2px 0"><b>ชื่อผู้วิจัย</b> ${esc(w.name || '')} &nbsp; <b>ปีการศึกษา</b> ${esc(String(term.term).split('/')[1] || '')} (ภาคเรียนที่ ${esc(term.term)})</p>
@@ -282,7 +280,12 @@
 
   /* ---------- สรุปผล ---------- */
   async function summary(term, q) {
-    const rows = (await Store.rpc('rs_overview', { p_term: term.term })) || [];
+    const all = (await Store.rpc('rs_overview', { p_term: term.term })) || [];
+    const seesAll = Store.isAdmin() || Store.isExec();
+    const jds = [...new Map(all.filter((r) => r.judge_id).map((r) => [r.judge_id, r.judge || ''])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'th'));
+    const jd = seesAll ? (jds.some(([id]) => id === q.get('judge')) ? q.get('judge') : '') : me();   // a judge = only the teachers they scored
+    const jn = jd ? (jds.find(([id]) => id === jd) || [])[1] || Store.profile.name || '' : '';
+    const rows = byJudge(all, jd);
     const dp = q.get('dept') || '';
     const shown = rows.filter((r) => !dp || (r.dept || NODEPT) === dp);
     const byDept = groupBy(rows, (r) => r.dept), byRank = groupBy(rows.filter((r) => r.status === 'sent'), (r) => r.rank || 'ไม่ระบุ');
@@ -291,29 +294,32 @@
     const grpTable = (title, list, col) => `<div class="card" style="margin-top:12px"><div class="card-body"><h4 style="margin:0 0 8px">${title}</h4>
       <div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>${col}</th><th>ครู</th><th>ส่งแล้ว</th><th>ตรวจแล้ว</th><th>คะแนนเฉลี่ย</th></tr></thead><tbody>
       ${list.map((g) => `<tr><td>${esc(g.name)}</td><td>${g.all}</td><td>${g.sent}</td><td>${g.scored}</td><td>${fmt(g.avg)}</td></tr>`).join('') || `<tr><td colspan="5">${UI.empty('ไม่มีข้อมูล', 'inbox')}</td></tr>`}</tbody></table></div></div></div>`;
-    out('summary', term, `<div class="cards-row">${card('ครูทั้งหมด', rows.length, '', 'users')}${card('ส่งแล้ว', n((r) => r.status === 'sent'), 'blue', 'send')}
-        ${card('ตรวจแล้ว', n((r) => r.avg != null), 'green', 'circle-check')}${card('ยังไม่ส่ง', n((r) => r.status !== 'sent'), 'amber', 'hourglass')}</div>
-      <div class="muted small" style="margin-top:8px">คะแนนเต็ม ${max} · คะแนน = ค่าเฉลี่ยของกรรมการที่ให้คะแนนแล้ว · ${term.published_at ? `ประกาศผลแล้ว ${fmtDate(term.published_at, true)}` : 'ยังไม่ประกาศผล (ครูยังไม่เห็นคะแนน)'}</div>
+    out('summary', term, `${seesAll ? `<div class="toolbar"><div class="field"><label>ผู้ตรวจ</label><select class="input" id="rs-judge"><option value="">ทุกคน</option>${jds.map(([id, n2]) => `<option value="${esc(id)}" ${id === jd ? 'selected' : ''}>${esc(n2)} (${byJudge(all, id).length})</option>`).join('')}</select></div></div>` : ''}
+      ${jd ? `<div class="cards-row">${card('ครูที่ตรวจ', rows.length, 'green', 'circle-check')}${card('คะแนนเฉลี่ย', fmt(avg(rows.map((r) => r.avg))), 'blue', 'award')}</div>
+      <div class="muted small" style="margin-top:8px">เฉพาะครูที่ ${esc(jn)} เป็นผู้ตรวจ</div>` : `<div class="cards-row">${card('ครูทั้งหมด', rows.length, '', 'users')}${card('ส่งแล้ว', n((r) => r.status === 'sent'), 'blue', 'send')}
+        ${card('ตรวจแล้ว', n((r) => r.avg != null), 'green', 'circle-check')}${card('ยังไม่ส่ง', n((r) => r.status !== 'sent'), 'amber', 'hourglass')}</div>`}
+      <div class="muted small" style="margin-top:8px">คะแนนเต็ม ${max} · กรรมการ 1 คนต่อ 1 เรื่อง · ${term.published_at ? `ประกาศผลแล้ว ${fmtDate(term.published_at, true)}` : 'ยังไม่ประกาศผล (ครูยังไม่เห็นคะแนน)'}</div>
       ${grpTable('สรุปตามกลุ่มสาระ', byDept, 'กลุ่มสาระ')}${grpTable('สรุปตามวิทยฐานะ (เฉพาะงานที่ส่ง)', byRank, 'วิทยฐานะ')}
       <div class="card" style="margin-top:12px"><div class="card-body">
         <div class="toolbar"><div class="field"><label>กลุ่มสาระ</label><select class="input" id="rs-dept"><option value="">ทุกกลุ่มสาระ</option>${byDept.map((g) => `<option ${g.name === dp ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></div>
           <div class="field"><label>&nbsp;</label><div class="row-acts"><button class="btn green" id="rs-xlsx">${icon('file-spreadsheet', 'i16')}ส่งออก Excel</button>
             <button class="btn blue" id="rs-print">${icon('printer', 'i16')}พิมพ์รายงาน</button></div></div></div>
-        <div class="tbl-wrap"><table class="tbl" id="rs-sum"><thead><tr><th>ครู</th><th>กลุ่มสาระ</th><th>วิทยฐานะ</th><th>ชื่อเรื่อง</th><th>กรรมการให้คะแนน</th><th>คะแนนเฉลี่ย</th><th>ระดับคุณภาพ</th></tr></thead><tbody>
+        <div class="tbl-wrap"><table class="tbl" id="rs-sum"><thead><tr><th>ครู</th><th>กลุ่มสาระ</th><th>วิทยฐานะ</th><th>ชื่อเรื่อง</th><th>ผู้ตรวจ</th><th>คะแนน</th><th>ระดับคุณภาพ</th></tr></thead><tbody>
         ${shown.map((r) => `<tr><td>${esc(r.name || '')}</td><td>${esc(r.dept || NODEPT)}</td><td>${esc(r.rank || '—')}</td>
           <td>${r.status === 'sent' ? `${esc(r.title || '')}<div class="small">${fileLink(r.file)}</div>` : '<span class="badge b-neutral">ยังไม่ส่ง</span>'}</td>
-          <td>${r.status === 'sent' ? r.judges + ' คน' : '—'}${(r.scores || []).length ? `<div class="muted small">${r.scores.map((s) => `${esc(s.judge || '')}: ${fmt(s.total)}`).join(' · ')}</div>` : ''}</td>
+          <td>${r.judge_id ? esc(r.judge || '') : r.status === 'sent' ? '<span class="badge b-warning">รอตรวจ</span>' : '—'}</td>
           <td><b>${fmt(r.avg)}</b></td><td>${esc(lvText(r.avg, max))}</td></tr>`).join('') || `<tr><td colspan="7">${UI.empty('ไม่มีรายชื่อ', 'users')}</td></tr>`}</tbody></table></div></div></div>`);
     openLinks($('#content'));
-    $('#rs-dept').addEventListener('change', (e) => App.go('#/rs?' + new URLSearchParams({ tab: 'summary', term: term.term, ...(e.target.value ? { dept: e.target.value } : {}) })));
+    const goto = () => { const j = $('#rs-judge'), d = $('#rs-dept').value; App.go('#/rs?' + new URLSearchParams({ tab: 'summary', term: term.term, ...(j && j.value ? { judge: j.value } : {}), ...(d ? { dept: d } : {}) })); };
+    $('#rs-dept').addEventListener('change', goto);
+    if ($('#rs-judge')) $('#rs-judge').addEventListener('change', () => { $('#rs-dept').value = ''; goto(); });
     $('#rs-xlsx').addEventListener('click', async () => {
       try {
         const XLSX = await UI.loadXlsx(), wb = XLSX.utils.book_new(), rub = term.rubric || [];
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.map((r) => {
           const o = { 'ครู': r.name, 'กลุ่มสาระ': r.dept || NODEPT, 'วิทยฐานะ': r.rank || '', 'ชื่อเรื่อง': r.title || '', 'สถานะ': r.status === 'sent' ? 'ส่งแล้ว' : 'ยังไม่ส่ง',
-            'กรรมการให้คะแนน (คน)': r.status === 'sent' ? r.judges : '', [`คะแนนเฉลี่ย (เต็ม ${max})`]: r.avg ?? '', 'ระดับคุณภาพ': r.avg == null ? '' : lvText(r.avg, max) };
+            'ผู้ตรวจ': r.judge || '', [`คะแนน (เต็ม ${max})`]: r.avg ?? '', 'ระดับคุณภาพ': r.avg == null ? '' : lvText(r.avg, max) };
           rub.forEach((x, i) => { o[`ข้อ ${i + 1} (เต็ม ${x.max})`] = avg((r.scores || []).map((s) => (s.items || {})[x.id])) ?? ''; });
-          (r.scores || []).forEach((s, i) => { o[`กรรมการ ${i + 1}`] = `${s.judge || ''}: ${s.total}`; });
           return o;
         })), 'รายบุคคล');
         const g = (list, col) => list.map((x) => ({ [col]: x.name, 'ครู': x.all, 'ส่งแล้ว': x.sent, 'ตรวจแล้ว': x.scored, 'คะแนนเฉลี่ย': x.avg ?? '' }));
@@ -322,18 +328,18 @@
         XLSX.writeFile(wb, `วิจัยในชั้นเรียน_${term.term.replace('/', '-')}.xlsx`);
       } catch (err) { UI.toast(err.message, 'error'); }
     });
-    $('#rs-print').addEventListener('click', () => SUB.printSheet(sheet(term, rows, byDept, dp), 'วิจัยในชั้นเรียน'));
+    $('#rs-print').addEventListener('click', () => SUB.printSheet(sheet(term, rows, byDept, dp, jn), 'วิจัยในชั้นเรียน'));
   }
   // A4 report for the school, drawn from the rows each time
-  function sheet(term, rows, byDept, dp) {
+  function sheet(term, rows, byDept, dp, jn) {
     const list = rows.filter((r) => r.status === 'sent' && (!dp || (r.dept || NODEPT) === dp)), max = maxOf(term.rubric);
     const ln = '<div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div>';
-    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261223d" alt=""><div><h2>สรุปผลการประเมินงานวิจัยในชั้นเรียน ภาคเรียนที่ ${esc(term.term)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม${dp ? ' · กลุ่มสาระ' + esc(dp) : ''}</div></div></div>
+    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261224a" alt=""><div><h2>สรุปผลการประเมินงานวิจัยในชั้นเรียน ภาคเรียนที่ ${esc(term.term)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม${dp ? ' · กลุ่มสาระ' + esc(dp) : ''}${jn ? ' · ผู้ตรวจ ' + esc(jn) : ''}</div></div></div>
       <b>1. สรุปตามกลุ่มสาระ</b><table><thead><tr><th>กลุ่มสาระ</th><th style="width:12%">ครู</th><th style="width:12%">ส่งแล้ว</th><th style="width:12%">ตรวจแล้ว</th><th style="width:16%">คะแนนเฉลี่ย</th></tr></thead><tbody>
       ${byDept.filter((g) => !dp || g.name === dp).map((g) => `<tr><td>${esc(g.name)}</td><td>${g.all}</td><td>${g.sent}</td><td>${g.scored}</td><td>${fmt(g.avg)}</td></tr>`).join('')}</tbody></table>
       <b>2. ผลการประเมินรายบุคคล (คะแนนเต็ม ${max})</b><table><thead><tr><th style="width:6%">ที่</th><th style="width:24%">ชื่อ-นามสกุล</th><th>ชื่อเรื่อง</th><th style="width:14%">วิทยฐานะ</th><th style="width:9%">คะแนน</th><th style="width:13%">ระดับคุณภาพ</th></tr></thead><tbody>
       ${list.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name || '')}<div style="font-size:11px">${esc(r.dept || '')}</div></td><td>${esc(r.title || '')}</td><td>${esc(r.rank || '')}</td><td>${fmt(r.avg)}</td><td>${esc(lvText(r.avg, max))}</td></tr>`).join('') || '<tr><td colspan="6">ไม่มีงานที่ส่ง</td></tr>'}</tbody></table>
-      <div class="signs"><div>${ln}<div>ประธานกรรมการ</div></div><div>${ln}<div>รองผู้อำนวยการกลุ่มบริหารวิชาการ</div></div></div></div>`;
+      <div class="signs"><div>${ln}<div>${jn ? 'ผู้ประเมิน' : 'ประธานกรรมการ'}</div></div><div>${ln}<div>รองผู้อำนวยการกลุ่มบริหารวิชาการ</div></div></div></div>`;
   }
 
   /* ---------- ตั้งค่า (ผู้ดูแล) ---------- */
@@ -419,5 +425,5 @@
     });
   }
 
-  window.RS = { page, _test: { coverHtml, fileLink, maxOf, scoreErrors, sumItems, avg, groupBy, sheet, level, formSheet } };
+  window.RS = { page, _test: { byJudge, coverHtml, fileLink, maxOf, scoreErrors, sumItems, avg, groupBy, sheet, level, formSheet } };
 })();
