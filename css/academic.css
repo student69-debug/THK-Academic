@@ -585,13 +585,15 @@ html.dark .lpf-c,html.dark .lpf-i,html.dark .lpf-sum{background:var(--surf2,#232
 .rs-pts input:focus-visible+span{outline:2px solid var(--navy-800,#2c5a86);outline-offset:2px}
 .rs-pts input:disabled+span{opacity:.6;cursor:default}
 .rs-sum-bar{position:sticky;bottom:0;background:var(--surf,#fff);padding:8px 2px;margin-top:8px;border-top:1px solid var(--ink-100,#e3e7ef)}
-.svq.rsq{position:relative;font-size:13.5px}
+.svq.rsq{position:relative;font-size:12.5px;line-height:1.3}.svq.rsq td,.svq.rsq th{padding:1.5px 6px}
 .rsq-qr{position:absolute;top:0;right:0;width:26mm;text-align:center;font-size:10px}
 .rsq-qr svg{width:24mm;height:24mm;display:block;margin:auto}
-.rsq .hd img{width:64px;height:64px}
+.svq.rsq.rsq-sm{font-size:11.5px;line-height:1.25}.svq.rsq.rsq-sm td,.svq.rsq.rsq-sm th{padding:.5px 6px}
+.rsq .hd img{width:56px;height:56px}
 .rsq table th,.rsq table td{vertical-align:middle}
-.rsq-p2{break-before:page;page-break-before:always;padding-top:4mm}
-.rsq-sign{margin:16px 0 0 45%;text-align:center}
+.rsq-p2{padding-top:1mm}
+.rsq-end{display:flex;flex-direction:row-reverse;align-items:flex-start;gap:8mm;break-inside:avoid;margin-top:2mm}.rsq-crit{flex:1 1 58%;min-width:0}.svq.rsq .rsq-crit table{margin:3px 0 0;font-size:11px}
+.rsq-sign{flex:1 1 42%;min-width:0;text-align:center}.svq.rsq .rsq-sign .ln{margin-top:16px;white-space:nowrap}
 .rs-dots{display:block;border-bottom:1px dotted #000;height:1.4em}
 @media (max-width:760px){.sv-preview .svq.rsq{width:190mm;max-width:none}}
 

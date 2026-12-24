@@ -647,6 +647,18 @@ t('วิจัยในชั้นเรียน: own / finished works are ex
   const r = fs.readFileSync(new URL('../js/research.js', import.meta.url), 'utf8');
   assert.ok(/const own = sent\.filter\(\(r\) => r\.user_id === me\(\)\), others = /.test(r) && r.includes('ตรวจงานของตัวเองไม่ได้') && r.includes('${sent && !edit ? `<div id="rs-sent"') && /rows = sent\.filter\(\(r\) => r\.user_id !== me\(\)/.test(r));
 });
+t('วิจัยในชั้นเรียน: the total shows once scored; items and notes wait for publish', () => {
+  const m = fs.readFileSync(new URL('../db/migrations/20261224060000_rs_my_result_total_at_once.sql', import.meta.url), 'utf8');
+  const [open, pub] = m.split("case when t.published_at is null then '{}'");
+  assert.ok(open.includes("'avg'") && !/'items'|'notes'|judge/.test(open) && pub.includes("'items'") && pub.includes("'notes'"));
+  assert.ok(fs.readFileSync(new URL('../js/research.js', import.meta.url), 'utf8').includes('id="rs-total-mine"'));
+});
+t('วิจัยในชั้นเรียน: the evaluation form prints on one page', () => {
+  const css = fs.readFileSync(new URL('../css/academic.css', import.meta.url), 'utf8'), f = ctx.RS._test.formSheet;
+  assert.ok(!/\.rsq[^{]*\{[^}]*break-before/.test(css));
+  const T = { term: '2/2569', rubric: [{ id: 'a', label: 'x', max: 5 }] }, w = { id: 'w', name: 'n', title: 't' };
+  assert.ok(f(T, w, { items: {}, total: 5, note: 'ก'.repeat(1000), judge_name: 'j' }, '').includes('rsq-sm') && !f(T, w, { items: {}, total: 5, note: '', judge_name: 'j' }, '').includes('rsq-sm'));
+});
 t('ผู้ดูแลแต่ละเมนู: main admins can be picked too, executives not', () => {
   const a = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.ok(a.includes("list.filter((u) => u.role !== 'executive' && !us.some(") && a.includes("u.acad ? ' (ผู้ดูแลเว็บ)' : ''"));
