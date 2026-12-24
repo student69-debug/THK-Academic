@@ -287,7 +287,7 @@
     const dlg = UI.dialog({ title: l ? 'แก้ไขการลา · ' + l.name : self ? 'บันทึกการลา / ไปราชการ ของฉัน' : 'บันทึกการลา / ไปราชการ', submitLabel: l ? 'บันทึก' : 'บันทึกแล้วไปจัดคาบ',
       body: `<div class="form-grid">
         ${l || self ? '' : `<div class="field" style="grid-column:1/-1"><label for="ss-dept">กลุ่มสาระ</label><select class="input" id="ss-dept"><option value="*">ทุกกลุ่มสาระ (${teachers.length} คน)</option>${depts.map(([k, n]) => `<option value="${esc(k)}">${esc(k || 'ยังไม่ระบุกลุ่มสาระ')} (${n} คน)</option>`).join('')}</select></div>`}
-        <div class="field" style="grid-column:1/-1"><label>ครูผู้ลา *</label>${l || self ? `<input class="input" value="${esc(l ? l.name : Store.profile.name || '')}" disabled>` : `<select class="input" name="user_id" id="ss-teacher" required>${teacherOpts('*')}</select>`}</div>
+        <div class="field" style="grid-column:1/-1"><label>ครูผู้ลา *</label>${l || self ? `<input class="input" value="${esc(l ? l.name : Store.profile.name || '')}" disabled>` : `<div class="find-sel"><select class="input" name="user_id" id="ss-teacher" required>${teacherOpts('*')}</select></div>`}</div>
         <div class="field"><label>ประเภท *</label><select class="input" name="type" id="ss-type" required>${(legacy ? Object.entries(KIND) : TYPES).map(([k, t]) => `<option value="${k}" ${typeOf(l) === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
         <div class="field"></div>
         <div class="field"><label>วันที่เริ่มต้น *</label><input class="input" type="date" name="from_date" required min="${addDays(today(), -7)}" max="${addDays(today(), 60)}" value="${esc(l ? l.from_date : d || today())}" ${l && l.flow && l.flow !== 'draft' ? 'disabled' : ''}></div>
@@ -517,7 +517,7 @@
     out('report', `<div class="card"><div class="card-body"><div class="toolbar">
         <div class="field"><label>ตั้งแต่วันที่</label><input class="input" type="date" id="rp-from" value="${esc(from)}"></div>
         <div class="field"><label>ถึง</label><input class="input" type="date" id="rp-to" value="${esc(to)}"></div>
-        <div class="field grow"><label>ครูผู้สอนแทน</label><select class="input" id="rp-who"><option value="">ทุกคน</option>${names.map(([id, n]) => `<option value="${esc(id)}" ${id === who ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div></div>
+        <div class="field grow"><label>ครูผู้สอนแทน</label><div class="find-sel"><select class="input" id="rp-who"><option value="">ทุกคน</option>${names.map(([id, n]) => `<option value="${esc(id)}" ${id === who ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div></div></div>
       <div class="actions" style="margin:8px 0"><button class="btn primary" id="rp-memo">${icon('printer', 'i16')}บันทึกข้อความสรุปการจัดสอนแทน</button><button class="btn green" id="rp-load">${icon('printer', 'i16')}สรุปภาระงานสอนแทนรายบุคคล</button></div>
       <div class="muted small">คาบที่ต้องสอนแทน ${rows.length} · จัดครูแทนแล้ว ${rows.filter((r) => r.status === 'assigned').length} · ไม่จัด ${rows.filter((r) => r.status === 'none').length} · รอจัด ${rows.filter((r) => r.status === 'waiting').length}</div>
       ${pt.length ? `<div class="tbl-wrap" style="margin-top:8px"><table class="tbl"><thead><tr><th>ครูผู้สอนแทน</th><th>จำนวนคาบ</th></tr></thead><tbody>${pt.map((p) => `<tr><td>${esc(p.name)}</td><td>${p.n}</td></tr>`).join('')}</tbody></table></div>` : UI.empty('ไม่มีการสอนแทนในช่วงนี้', 'inbox')}</div></div>`);
@@ -536,14 +536,14 @@
     const set = st || { max_run: 3, deputy_name: 'นายยุทธนา กองโค' };
     const signCard = `<div class="card" style="margin-bottom:12px"><div class="card-body"><h3 style="margin-top:0">ผู้ลงนามแบบจัดสอนแทน / แลกคาบ</h3>
       <div class="notice info">${icon('info', 'i16')}<div>หัวหน้ากลุ่มสาระลงนาม "เห็นควรอนุญาต" ในแบบของครูกลุ่มสาระตัวเอง (กลุ่มที่ยังไม่ได้ตั้ง ผู้ดูแล TK-Academic ลงนามแทน) · รองผู้อำนวยการลงนาม "อนุญาต" ด้วยบัญชีที่เลือกด้านล่าง</div></div>
-      ${admin ? `<div class="form-grid"><div class="field"><label for="st-dep">บัญชีรองผู้อำนวยการกลุ่มบริหารวิชาการ</label><select class="input" id="st-dep"><option value="">— ยังไม่ตั้ง —</option>${(staff || []).map((u) => `<option value="${esc(u.id)}" ${u.id === set.deputy_user ? 'selected' : ''}>${esc(u.name || u.email)}</option>`).join('')}</select></div>
+      ${admin ? `<div class="form-grid"><div class="field"><label for="st-dep">บัญชีรองผู้อำนวยการกลุ่มบริหารวิชาการ</label><div class="find-sel"><select class="input" id="st-dep"><option value="">— ยังไม่ตั้ง —</option>${(staff || []).map((u) => `<option value="${esc(u.id)}" ${u.id === set.deputy_user ? 'selected' : ''}>${esc(u.name || u.email)}</option>`).join('')}</select></div></div>
         <div class="field"><label for="st-depn">ชื่อที่พิมพ์ใต้ช่องลงนาม</label><input class="input" id="st-depn" maxlength="100" value="${esc(set.deputy_name || '')}"></div>
         <div class="field"><label for="st-run">คาบที่ครูแทนสอนติดกันได้สูงสุด</label><input class="input" id="st-run" type="number" min="1" max="8" value="${esc(set.max_run)}"></div>
         <div class="field"><label>&nbsp;</label><button class="btn primary" id="st-save">${icon('save', 'i16')}บันทึก</button></div></div>` : `<div class="muted small">รองผู้อำนวยการ: ${esc(nameOf.get(set.deputy_user) || 'ยังไม่ตั้ง')} · คาบติดกันสูงสุด ${Number(set.max_run)}</div>`}
       <div class="tbl-wrap" style="margin-top:8px"><table class="tbl" data-no-page id="st-heads"><thead><tr><th>กลุ่มสาระ</th><th>หัวหน้ากลุ่มสาระ (ลงนาม)</th></tr></thead><tbody>
       ${DEPTS.map((dp) => { const mine = (hs || []).filter((h) => h.dept === dp);
         return `<tr><td>${esc(dp)}</td><td><div class="ss-tags">${mine.map((h) => `<span class="badge b-purple">${esc(nameOf.get(h.user_id) || '-')}${admin ? ` <button type="button" class="btn ghost sm" data-hd="${esc(dp)}|${esc(h.user_id)}" aria-label="เอาออก">✕</button>` : ''}</span>`).join('') || '<span class="muted small">ยังไม่ตั้ง</span>'}</div>
-          ${admin ? `<select class="input" data-ha="${esc(dp)}" aria-label="เพิ่มหัวหน้ากลุ่มสาระ ${esc(dp)}" style="margin-top:6px;max-width:320px"><option value="">+ เพิ่มหัวหน้ากลุ่มสาระ</option>${ppl.filter((p) => p.dept === dp && !mine.some((h) => h.user_id === p.id)).map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>` : ''}</td></tr>`; }).join('')}</tbody></table></div></div></div>`;
+          ${admin ? `<div class="find-sel" style="margin-top:6px;max-width:320px"><select class="input" data-ha="${esc(dp)}" aria-label="เพิ่มหัวหน้ากลุ่มสาระ ${esc(dp)}"><option value="">+ เพิ่มหัวหน้ากลุ่มสาระ</option>${ppl.filter((p) => p.dept === dp && !mine.some((h) => h.user_id === p.id)).map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></div>` : ''}</td></tr>`; }).join('')}</tbody></table></div></div></div>`;
     // places (owner, 19 Dec 2026): how many classes a place takes at the same time; not listed = 1 (never assumed shared)
     const { data: pls } = await Store.sb.from('ss_places').select('place,capacity,note').order('place');
     const placeCard = admin ? `<div class="card" style="margin-bottom:12px"><div class="card-body"><h3 style="margin-top:0">สถานที่ (ตรวจตอนแลกคาบ)</h3>
@@ -605,7 +605,7 @@
   }
 
   /* ---------- printed documents (drawn from the rows each time) ---------- */
-  const head = (title) => `<div class="hd"><img src="img/school.png?v=20261224d" alt=""><div><h2>${esc(title)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
+  const head = (title) => `<div class="hd"><img src="img/school.png?v=20261224e" alt=""><div><h2>${esc(title)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
   const signs = (a, b) => `<div class="signs"><div><div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div><div>${esc(a)}</div></div>
     <div><div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div><div>${esc(b)}</div></div></div>`;
   const range = (f, t) => (f === t ? fmtDate(f) : `${fmtDate(f)} ถึง ${fmtDate(t)}`);

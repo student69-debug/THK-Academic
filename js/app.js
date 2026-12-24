@@ -217,7 +217,7 @@
     out(`<div class="notice info">${icon('info', 'i16')}<div>ผู้ดูแลเมนูตั้งค่าและจัดการได้เฉพาะเมนูที่ได้รับ ไม่เห็นหน้าผู้ดูแลเว็บ และตั้งผู้ดูแลคนอื่นไม่ได้ · ผู้ดูแลเว็บทำได้ทุกเมนูอยู่แล้ว · 1 เมนูมีได้หลายคน และ 1 คนดูแลได้หลายเมนู</div></div>
       <div class="rs-list" id="ma" style="margin-top:12px">${MENUS.map(([k, label]) => { const us = rows.filter((x) => x.menu === k);
         return `<div class="rs-item${k === cur ? ' ma-on' : ''}" id="ma-${k}"><div class="rs-main"><b>${esc(label)}</b><div style="margin-top:6px">${us.map((x) => `<span class="chip ma-chip">${esc(nm.get(x.user_id) || 'บัญชีที่ไม่ได้ใช้งานแล้ว')}<button type="button" class="icon-btn" data-rm="${esc(x.user_id)}" data-m="${k}" aria-label="เอา ${esc(nm.get(x.user_id) || '')} ออกจากเมนู${esc(label)}">${icon('x', 'i16')}</button></span>`).join(' ') || '<span class="muted small">ยังไม่มี · ผู้ดูแลเว็บดูแลอยู่</span>'}</div></div>
-          <div class="rs-act"><select class="input" data-add="${k}" aria-label="เพิ่มผู้ดูแลเมนู${esc(label)}"><option value="">+ เพิ่มผู้ดูแล</option>${list.filter((u) => u.role !== 'executive' && !u.acad && !us.some((x) => x.user_id === u.id)).map((u) => `<option value="${esc(u.id)}">${esc(u.name || u.email)}</option>`).join('')}</select></div></div>`; }).join('')}</div>`);
+          <div class="rs-act"><div class="find-sel"><select class="input" data-add="${k}" aria-label="เพิ่มผู้ดูแลเมนู${esc(label)}"><option value="">+ เพิ่มผู้ดูแล</option>${list.filter((u) => u.role !== 'executive' && !u.acad && !us.some((x) => x.user_id === u.id)).map((u) => `<option value="${esc(u.id)}">${esc(u.name || u.email)}</option>`).join('')}</select></div></div></div>`; }).join('')}</div>`);
     const at = cur && document.getElementById('ma-' + cur); if (at) at.scrollIntoView({ block: 'center' });
     const set = async (m, u, on) => {
       const label = MENUS.find(([k]) => k === m)[1], who = nm.get(u) || 'บัญชีนี้';
@@ -321,7 +321,7 @@
     g.hidden = false; document.querySelector('.shell').hidden = true;
     const field = (ic, inner, eye) => `<div class="input-ic">${icon(ic, 'i16')}${inner}${eye ? `<button type="button" class="eye" data-eye aria-label="แสดงรหัสผ่าน">${icon('eye', 'i16')}</button>` : ''}</div>`;
     g.innerHTML = `${themeBtn()}<div class="card" style="max-width:460px;width:100%;margin:auto;padding:28px">
-      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261224d" alt="โลโก้ TK Academic" width="220"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">งานวิชาการ · ใช้บัญชีเดียวกับ Student Life</div></div>
+      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261224e" alt="โลโก้ TK Academic" width="220"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">งานวิชาการ · ใช้บัญชีเดียวกับ Student Life</div></div>
       <div class="seg si-tabs" role="tablist" style="display:flex;margin:16px 0 0"><button type="button" class="${stu ? '' : 'on'}" data-si="staff" role="tab" aria-selected="${!stu}">${icon('user-round', 'i16')}ครู / บุคลากร</button><button type="button" class="${stu ? 'on' : ''}" data-si="stu" role="tab" aria-selected="${stu}">${icon('graduation-cap', 'i16')}นักเรียน</button></div>
       ${msg ? `<div class="notice warn" style="margin-top:12px">${esc(msg)}</div>` : ''}
       <form class="login auth-form" id="si-s" novalidate style="margin:16px auto 0"${stu ? '' : ' hidden'}>
@@ -387,7 +387,7 @@
     const g = $('#gate');
     g.hidden = false; document.querySelector('.shell').hidden = true;
     g.innerHTML = `${themeBtn()}<div class="card" style="max-width:520px;width:100%;margin:auto;padding:24px">
-      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261224d" alt="โลโก้ TK Academic" width="180"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">ข่าวสาร ศูนย์สอบจำลอง และกลุ่ม LINE ห้องเรียนของฉัน</div></div>
+      <div style="text-align:center"><img class="gate-logo" src="img/logo-full.png?v=20261224e" alt="โลโก้ TK Academic" width="180"><h2 style="margin:8px 0 0">TK-Academic</h2><div class="muted">ข่าวสาร ศูนย์สอบจำลอง และกลุ่ม LINE ห้องเรียนของฉัน</div></div>
       <div style="margin-top:16px">${window.Push ? Push.slot('แจ้งเมื่อมีข่าวสารและประกาศใหม่สำหรับระดับชั้นของคุณ') : ''}</div>
       <div id="acs-me" style="margin-top:16px">กำลังโหลด…</div>
       <div class="stu-acts"><button type="button" class="btn secondary" id="si-back">${icon('arrow-left', 'i16')}กลับ</button>

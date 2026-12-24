@@ -643,6 +643,15 @@ t('วิจัยในชั้นเรียน: scoring window = the same t
   assert.ok(/LP\.reviewDialog\(\{ files: w\.file \? \[w\.file\] : \[\] \}, \{ bucket: BUCKET, label: 'งานวิจัย', wideRight: true/.test(rs) && !/openLinks\(d\.form\)/.test(rs), 'shared window; links bound once');
   assert.ok(/window\.LP = \{ page, reviewDialog,/.test(lp) && /const bucket = o\.bucket \|\| BUCKET/.test(lp) && /signedUrls\(bucket, \[f\.path\]\)/.test(lp) && /signLinks\(d\.form, bucket\)/.test(lp), 'the window reads the bucket it is given');
 });
+t('ช่องเลือกครู: every people select has the search window; matching ignores case, spaces, hidden characters', () => {
+  const rd = (f) => fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8');
+  const c2 = vm.createContext({ window: {}, document: { addEventListener() {} } });
+  vm.runInContext(rd('findselect.js'), c2);
+  const { match } = c2.window.FindSelect;
+  assert.ok(match('นางสาวสมหญิง ใจดี', 'หญิง ใจ') && match('นาย\u200Bเอก  ดี', 'นายเอก ดี') && match('John', 'jo') && match('ก', '') && !match('นางสาวสมหญิง ใจดี', 'สมชาย'));
+  const marks = { 'app.js': ['data-add="${k}"'], 'lessonplan.js': ['id="lp-mg-add"', 'data-add="${esc(d)}"'], 'research.js': ['data-add="${esc(d)}"'], 'substitute.js': ['id="ss-teacher"', 'id="rp-who"', 'id="st-dep"', 'data-ha="${esc(dp)}"'], 'timetable.js': ['data-orig='] };
+  for (const [f, ms] of Object.entries(marks)) { const s = rd(f); for (const m of ms) assert.ok(/<div class="find-sel"[^>]*>$/.test(s.slice(0, s.lastIndexOf('<select', s.indexOf(m)))), f + ' ' + m); }
+});
 t('แผนการสอน: แบบบันทึกผลการตรวจสอบ 21 ข้อ = the same keys as the database, 17 to pass, escaped', () => {
   vm.runInContext(fs.readFileSync(new URL('../js/lpform.js', import.meta.url), 'utf8'), ctx);
   const L = ctx.LPF, m = fs.readFileSync(new URL('../db/migrations/20261222100000_lp_review_form.sql', import.meta.url), 'utf8');

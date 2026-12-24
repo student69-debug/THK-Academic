@@ -602,3 +602,20 @@ html.dark .lpf-c,html.dark .lpf-i,html.dark .lpf-sum{background:var(--surf2,#232
 #ma .rs-act{flex:0 1 260px}
 #ma .rs-act .input{width:100%;min-height:44px}
 @media print{.ma-link{display:none}}
+
+/* long people selects with a search box (js/findselect.js, owner 24 Dec 2026) */
+.find-sel{cursor:pointer;min-width:0}.find-sel select{pointer-events:none;width:100%}
+#ma .find-sel{flex:1}
+.fsel{border:0;padding:14px;border-radius:14px;width:min(440px,calc(100vw - 24px));height:min(560px,calc(100dvh - 24px));margin:max(12px,8vh) auto auto;background:var(--surf,#fff);color:var(--ink-700);box-shadow:0 18px 50px rgba(8,33,51,.35)}
+.fsel[open]{display:flex;flex-direction:column;gap:10px}
+.fsel::backdrop{background:rgba(8,33,51,.45)}
+.fsel-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.fsel-head b{min-width:0;overflow-wrap:anywhere}
+.fsel .icon-btn{flex:none;width:44px;height:44px}
+.fsel>.input{flex:none;min-height:44px}
+.fsel-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+.fsel-list button{display:block;width:100%;min-height:44px;padding:8px 10px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.fsel-list button[hidden]{display:none}
+.fsel-list button:hover,.fsel-list button:focus-visible{background:var(--surf2,#eef3f8)}
+.fsel-list button[aria-current]{font-weight:600;background:var(--surf2,#eef3f8)}
+@media (max-width:640px){.fsel{margin-top:12px;height:min(560px,60dvh)}}
+@media print{.fsel{display:none!important}}

@@ -228,7 +228,7 @@
     const th = (x) => d.toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', ...x });
     const dots = '<span class="rs-dots"></span>';
     return `<div class="svq rsq"><div class="rsq-qr">${qr || ''}<div>สแกนเปิดงานวิจัย</div></div>
-      <div class="hd"><img src="img/school.png?v=20261224d" alt=""></div>
+      <div class="hd"><img src="img/school.png?v=20261224e" alt=""></div>
       <h2 style="text-align:center;margin-top:6px">แบบประเมินคุณภาพงานวิจัยในชั้นเรียน</h2>
       <p style="text-indent:2em;margin:4px 0">แบบประเมินฉบับนี้มีวัตถุประสงค์เพื่อประเมินความสมบูรณ์/ความถูกต้องของรายงานการวิจัยในชั้นเรียน</p>
       <p style="margin:2px 0"><b>ชื่อผู้วิจัย</b> ${esc(w.name || '')} &nbsp; <b>ปีการศึกษา</b> ${esc(String(term.term).split('/')[1] || '')} (ภาคเรียนที่ ${esc(term.term)})</p>
@@ -333,7 +333,7 @@
   function sheet(term, rows, byDept, dp, jn) {
     const list = rows.filter((r) => r.status === 'sent' && (!dp || (r.dept || NODEPT) === dp)), max = maxOf(term.rubric);
     const ln = '<div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div>';
-    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261224d" alt=""><div><h2>สรุปผลการประเมินงานวิจัยในชั้นเรียน ภาคเรียนที่ ${esc(term.term)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม${dp ? ' · กลุ่มสาระ' + esc(dp) : ''}${jn ? ' · ผู้ตรวจ ' + esc(jn) : ''}</div></div></div>
+    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261224e" alt=""><div><h2>สรุปผลการประเมินงานวิจัยในชั้นเรียน ภาคเรียนที่ ${esc(term.term)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม${dp ? ' · กลุ่มสาระ' + esc(dp) : ''}${jn ? ' · ผู้ตรวจ ' + esc(jn) : ''}</div></div></div>
       <b>1. สรุปตามกลุ่มสาระ</b><table><thead><tr><th>กลุ่มสาระ</th><th style="width:12%">ครู</th><th style="width:12%">ส่งแล้ว</th><th style="width:12%">ตรวจแล้ว</th><th style="width:16%">คะแนนเฉลี่ย</th></tr></thead><tbody>
       ${byDept.filter((g) => !dp || g.name === dp).map((g) => `<tr><td>${esc(g.name)}</td><td>${g.all}</td><td>${g.sent}</td><td>${g.scored}</td><td>${fmt(g.avg)}</td></tr>`).join('')}</tbody></table>
       <b>2. ผลการประเมินรายบุคคล (คะแนนเต็ม ${max})</b><table><thead><tr><th style="width:6%">ที่</th><th style="width:24%">ชื่อ-นามสกุล</th><th>ชื่อเรื่อง</th><th style="width:14%">วิทยฐานะ</th><th style="width:9%">คะแนน</th><th style="width:13%">ระดับคุณภาพ</th></tr></thead><tbody>
@@ -372,7 +372,7 @@
         <div class="tbl-wrap"><table class="tbl" id="rs-jd" data-no-page><thead><tr><th>กลุ่มสาระ</th><th>กรรมการ</th><th>เพิ่มกรรมการ</th></tr></thead><tbody>
         ${depts.map((d) => { const js = judges.filter((j) => j.dept === d);
           return `<tr><td><b>${esc(d)}</b></td><td>${js.map((j) => `<span class="chip">${esc(name.get(j.user_id) || 'บัญชีที่ถูกลบ')}<button type="button" class="icon-btn" data-rm="${esc(j.user_id)}" data-d="${esc(d)}" aria-label="เอาออก">${icon('x', 'i16')}</button></span>`).join(' ') || '<span class="badge b-warning">ยังไม่มีกรรมการ</span>'}</td>
-            <td><select class="input" data-add="${esc(d)}" aria-label="เพิ่มกรรมการ ${esc(d)}"><option value="">+ เลือกครู</option>${(staff || []).filter((s) => !js.some((j) => j.user_id === s.id)).map((s) => `<option value="${esc(s.id)}">${esc(s.name || s.email)}${(people || []).find((p) => p.id === s.id && p.dept === d) ? ' ★' : ''}</option>`).join('')}</select></td></tr>`; }).join('')}
+            <td><div class="find-sel"><select class="input" data-add="${esc(d)}" aria-label="เพิ่มกรรมการ ${esc(d)}"><option value="">+ เลือกครู</option>${(staff || []).filter((s) => !js.some((j) => j.user_id === s.id)).map((s) => `<option value="${esc(s.id)}">${esc(s.name || s.email)}${(people || []).find((p) => p.id === s.id && p.dept === d) ? ' ★' : ''}</option>`).join('')}</select></div></td></tr>`; }).join('')}
         </tbody></table></div><div class="muted small">★ = ครูในกลุ่มสาระนั้น</div></div></div>`);
     openLinks($('#content'));
     const reload = (t) => page(new URLSearchParams({ tab: 'settings', term: t || (term && term.term) || '' }));

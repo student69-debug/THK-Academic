@@ -217,7 +217,7 @@
       <div class="bulk-bar" id="tt-bulk" hidden><span id="tt-bn"></span><button type="button" class="btn green" id="tt-bsave">${icon('check-check')}ยืนยันทั้งหมดที่เลือก</button><button type="button" class="btn ghost" id="tt-bclear">ล้างที่เลือก</button></div>
       ${shown.length ? '' : UI.empty(showDone ? 'ยังไม่มีชื่อที่ยืนยัน' : 'จับคู่ชื่อครบทุกชื่อแล้ว', 'check-check')}
       <div class="tbl-wrap"${shown.length ? '' : ' hidden'}><table class="tbl" id="tt-m"><thead><tr><th>ชื่อในตาราง</th><th>บัญชีครู</th><th>สถานะ</th><th></th></tr></thead><tbody>
-      ${shown.map((n) => `<tr data-n="${esc(n.name)}"><td><b>${esc(n.name)}</b>${tg.get(n.name) ? ` <span class="muted small">(${esc(tg.get(n.name))})</span>` : ''}</td><td><select class="input" data-orig="${esc(n.user_id || '')}" aria-label="บัญชีครูของ ${esc(n.name)}">${opts(n.user_id)}</select></td>
+      ${shown.map((n) => `<tr data-n="${esc(n.name)}"><td><b>${esc(n.name)}</b>${tg.get(n.name) ? ` <span class="muted small">(${esc(tg.get(n.name))})</span>` : ''}</td><td><div class="find-sel"><select class="input" data-orig="${esc(n.user_id || '')}" aria-label="บัญชีครูของ ${esc(n.name)}">${opts(n.user_id)}</select></div></td>
         <td>${n.confirmed ? '<span class="badge b-success">ยืนยันแล้ว</span>' : n.user_id ? '<span class="badge b-warning">ระบบแนะนำ</span>' : '<span class="badge b-neutral">ยังไม่จับคู่</span>'}</td>
         <td><button class="btn blue" data-save>${icon('check')}${n.confirmed ? 'บันทึก' : 'ยืนยัน'}</button></td></tr>`).join('')}</tbody></table></div>`);
     const save = async (name, user) => Store.rpc('tt_teacher_set', { p_year: term.year, p_term: term.term, p_name: name, p_user: user || null });
