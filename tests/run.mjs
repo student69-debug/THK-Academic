@@ -671,7 +671,7 @@ t('วิจัยในชั้นเรียน: per-person form = scored wo
   assert.ok(h.includes('<td colspan="2">รวม</td><td>5</td><td>4</td><td>9</td><td>4.5</td><td>1.00</td><td class="lv">ยอดเยี่ยม</td>'), 'group row');
   const two = f(T, [row('เอก', 5, 3), row('บี', 5, 5, { judge_id: 'k', judge: 'คนที่สอง' }), row('เค', 5, 5)], '').split('class="ti"').slice(1);
   assert.ok(two.length === 2 && two[0].includes('เอก') && two[0].includes('เค') && two[0].includes('จำนวน 2 คน') && !two[0].includes('บี<') && !two[0].includes('คนที่สอง') && two[1].includes('บี<') && two[1].includes('( คนที่สอง )') && !two[1].includes('ผู้ตรวจ &lt;b'), 'one set per judge');
-  assert.ok(!f(T, [row('เอก', 5, 3)], 'ไทย') && sd([5]) === 0);
+  assert.ok(!f(T, [row('เอก', 5, 3)], 'ไทย') && f(T, [row('เอก', 5, 3), row('เค', 4, 4, { dept: 'ไทย' })], 'ไทย').split('class="ti"').length === 2 && sd([5]) === 0);
   for (let n = 1; n < 90; n++) { const p = pg(Array(n).fill(0)); assert.equal(p.flat().length, n); assert.ok(p.every((x) => x.length && x.length <= 22) && p[p.length - 1].length <= 16); }
 });
 t('วิจัยในชั้นเรียน: the evaluation form prints on one page', () => {

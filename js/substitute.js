@@ -605,7 +605,7 @@
   }
 
   /* ---------- printed documents (drawn from the rows each time) ---------- */
-  const head = (title) => `<div class="hd"><img src="img/school.png?v=20261224l" alt=""><div><h2>${esc(title)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
+  const head = (title) => `<div class="hd"><img src="img/school.png?v=20261224m" alt=""><div><h2>${esc(title)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
   const signs = (a, b) => `<div class="signs"><div><div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div><div>${esc(a)}</div></div>
     <div><div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div><div>${esc(b)}</div></div></div>`;
   const range = (f, t) => (f === t ? fmtDate(f) : `${fmtDate(f)} ถึง ${fmtDate(t)}`);
@@ -624,10 +624,23 @@
   const loadSheet = (f, t, rows) => `<div class="svq">${head('สรุปภาระงานสอนแทนรายบุคคล')}<div style="text-align:center;margin:6px 0">ระหว่างวันที่ ${range(f, t)}</div>
     ${perTeacher(rows).map((p) => `<b>${esc(p.name)} · ${p.n} คาบ</b>${detailTable(rows.filter((r) => r.status === 'assigned' && (r.sub_name || '-') === p.name), true)}`).join('') || '<p>ไม่มีการสอนแทนในช่วงนี้</p>'}
     ${signs('ผู้จัดสอนแทน', 'รองผู้อำนวยการกลุ่มบริหารวิชาการ')}</div>`;
-  function printSheet(html, name = 'จัดสอนแทน') {
-    const d = UI.dialog({ title: 'ตัวอย่างก่อนพิมพ์', size: 'lg', body: `<div class="sv-preview">${html}</div>`,
+  // pick = { label, value, options: [[value, text]], html: (value) => sheet }: a select above the preview that swaps the sheet
+  function printSheet(html, name = 'จัดสอนแทน', pick = null) {
+    const base = name;
+    const d = UI.dialog({ title: 'ตัวอย่างก่อนพิมพ์', size: 'lg', body: `${pick ? `<div class="field" style="margin-bottom:10px"><label>${esc(pick.label)}</label><select class="input" id="ss-pick">${pick.options.map(([v, l]) => `<option value="${esc(v)}" ${v === pick.value ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>` : ''}<div class="sv-preview">${html}</div>`,
       footer: `<button type="button" class="btn ghost" data-close>ปิด</button><button type="button" class="btn secondary" id="ss-pdf">${icon('download', 'i16')}ดาวน์โหลด PDF</button><button type="button" class="btn primary" id="ss-pr">${icon('printer', 'i16')}พิมพ์</button>` });
     UI.refreshIcons();
+    if (pick) {
+      const box = d.form.querySelector('.sv-preview'), sel = d.form.querySelector('#ss-pick');
+      const show = () => {
+        html = pick.html(sel.value); name = sel.value ? base + '_' + sel.value : base;
+        box.innerHTML = html || UI.empty('ยังไม่มีงานที่ตรวจแล้วในกลุ่มนี้', 'inbox'); UI.refreshIcons();
+        d.form.querySelectorAll('#ss-pr,#ss-pdf').forEach((b) => { b.disabled = !html; });
+        const p = box.querySelector('.rsi'), z = p ? Math.max(0.6, Math.min(1, box.clientWidth / p.offsetWidth)) : 1;   // the whole landscape page is visible on a computer
+        box.querySelectorAll('.rsi').forEach((x) => { x.style.zoom = z; });
+      };
+      sel.addEventListener('change', show); show();
+    }
     d.form.querySelector('#ss-pr').addEventListener('click', () => {
       const s = $('#print-sheet'); s.innerHTML = html; document.body.classList.add('printing-sheet');
       const t0 = document.title; document.title = name + '_' + today() + ' · TK-Academic';   // "Save as PDF" file name + PDF title
