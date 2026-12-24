@@ -657,6 +657,10 @@ t('วิจัยในชั้นเรียน: one notice to the owner on 
   const m = fs.readFileSync(new URL('../db/migrations/20261224070000_rs_scored_notice.sql', import.meta.url), 'utf8'), p = /if v_first then([\s\S]*?)end if;/.exec(m)[1];
   assert.ok(p.includes('array[w.user_id]') && p.includes('#/rs?tab=mine') && !/v_total|v_me/.test(p));
 });
+t('วิจัยในชั้นเรียน: a new judge gets a notice only when really added', () => {
+  const m = fs.readFileSync(new URL('../db/migrations/20261224080000_rs_judge_set_notice.sql', import.meta.url), 'utf8');
+  assert.ok(/if found then[\s\S]*array\[p_user\][\s\S]*#\/rs\?tab=check[\s\S]*end if;/.test(m));
+});
 t('วิจัยในชั้นเรียน: the evaluation form prints on one page', () => {
   const css = fs.readFileSync(new URL('../css/academic.css', import.meta.url), 'utf8'), f = ctx.RS._test.formSheet;
   assert.ok(!/\.rsq[^{]*\{[^}]*break-before/.test(css));
