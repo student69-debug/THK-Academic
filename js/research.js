@@ -239,7 +239,7 @@
     const dots = '<span class="rs-dots"></span>';
     const long = (s.note || '').length + (s.note || '').split('\n').length * 60 + (w.title || '').length > 700;   // a long note = slightly smaller type, still one page
     return `<div class="svq rsq${long ? ' rsq-sm' : ''}"><div class="rsq-qr">${qr || ''}<div>สแกนเปิดงานวิจัย</div></div>
-      <div class="hd"><img src="img/school.png?v=20261224j" alt=""></div>
+      <div class="hd"><img src="img/school.png?v=20261224k" alt=""></div>
       <h2 style="text-align:center;margin-top:6px">แบบประเมินคุณภาพงานวิจัยในชั้นเรียน</h2>
       <p style="text-indent:2em;margin:4px 0">แบบประเมินฉบับนี้มีวัตถุประสงค์เพื่อประเมินความสมบูรณ์/ความถูกต้องของรายงานการวิจัยในชั้นเรียน</p>
       <p style="margin:2px 0"><b>ชื่อผู้วิจัย</b> ${esc(w.name || '')} &nbsp; <b>ปีการศึกษา</b> ${esc(String(term.term).split('/')[1] || '')} (ภาคเรียนที่ ${esc(term.term)})</p>
@@ -313,7 +313,8 @@
       <div class="card" style="margin-top:12px"><div class="card-body">
         <div class="toolbar"><div class="field"><label>กลุ่มสาระ</label><select class="input" id="rs-dept"><option value="">ทุกกลุ่มสาระ</option>${byDept.map((g) => `<option ${g.name === dp ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></div>
           <div class="field"><label>&nbsp;</label><div class="row-acts"><button class="btn green" id="rs-xlsx">${icon('file-spreadsheet', 'i16')}ส่งออก Excel</button>
-            <button class="btn blue" id="rs-print">${icon('printer', 'i16')}พิมพ์รายงาน</button></div></div></div>
+            <button class="btn blue" id="rs-print">${icon('printer', 'i16')}พิมพ์รายงาน</button>
+            <button class="btn primary" id="rs-person">${icon('table', 'i16')}สรุปรายบุคคล (รายข้อ)</button></div></div></div>
         <div class="tbl-wrap"><table class="tbl" id="rs-sum"><thead><tr><th>ครู</th><th>กลุ่มสาระ</th><th>วิทยฐานะ</th><th>ชื่อเรื่อง</th><th>ผู้ตรวจ</th><th>คะแนน</th><th>ระดับคุณภาพ</th></tr></thead><tbody>
         ${shown.map((r) => `<tr><td>${esc(r.name || '')}</td><td>${esc(r.dept || NODEPT)}</td><td>${esc(r.rank || '—')}</td>
           <td>${r.status === 'sent' ? `${esc(r.title || '')}<div class="small">${fileLink(r.file)}</div>` : '<span class="badge b-neutral">ยังไม่ส่ง</span>'}</td>
@@ -338,13 +339,54 @@
         XLSX.writeFile(wb, `วิจัยในชั้นเรียน_${term.term.replace('/', '-')}.xlsx`);
       } catch (err) { UI.toast(err.message, 'error'); }
     });
+    $('#rs-person').addEventListener('click', () => {
+      const h = personSheet(term, rows, dp);
+      if (!h) return UI.toast('ยังไม่มีงานที่ตรวจแล้ว', 'warn');
+      SUB.printSheet(h, 'สรุปผลการตรวจงานวิจัยรายบุคคล');
+    });
     $('#rs-print').addEventListener('click', () => SUB.printSheet(sheet(term, rows, byDept, dp, jn), 'วิจัยในชั้นเรียน'));
+  }
+  // the school's landscape form "สรุปผลการตรวจรายงานวิจัยในชั้นเรียนรายบุคคล" (owner, 24 Dec 2026): scored works only, one form per กลุ่มสาระ,
+  // ผู้รายงาน = who scored them, head = ss_heads. Paged here (not by the browser), so print and the PDF button give the same pages
+  const mean = (v) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
+  const sd = (v) => { if (v.length < 2) return 0; const m = mean(v); return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / (v.length - 1)); };   // sample SD, like Excel STDEV
+  function personPages(list) {
+    const l = [...list], out = [];
+    while (l.length > 22) out.push(l.splice(0, 22));
+    if (l.length > 16) out.push(l.splice(0, l.length - 6));   // the signatures never stand on a page without names
+    return [...out, l];
+  }
+  function personSheet(term, rows, dp) {
+    const rub = term.rubric || [], max = maxOf(rub), f2 = (x) => (x == null ? '' : String(Math.round(x * 100) / 100));
+    const done = rows.filter((r) => r.avg != null && r.scores && r.scores.length && (!dp || (r.dept || NODEPT) === dp));
+    const items = (r) => rub.map((x) => Number((r.scores[0].items || {})[x.id]) || 0);
+    const lv = (v) => { const l = level(v, max); return l ? l.name : ''; };
+    const cells = (v, n, m, s) => `${v.map((x) => `<td>${f2(x)}</td>`).join('')}<td>${f2(n)}</td><td>${f2(m)}</td><td>${s.toFixed(2)}</td><td class="lv">${lv(n)}</td>`;
+    const head = `<colgroup><col style="width:8mm"><col style="width:45mm">${rub.map(() => '<col>').join('')}<col style="width:11mm"><col style="width:10mm"><col style="width:11mm"><col style="width:20mm"></colgroup>
+      <thead><tr><th rowspan="2">ที่</th><th rowspan="2">รายชื่อผู้ทำวิจัยในชั้นเรียน</th><th colspan="${rub.length}">คะแนนรายข้อ/รายบุคคล</th><th colspan="4">การแปลผล</th></tr>
+      <tr>${rub.map((_, i) => `<th class="it">ข้อ${i + 1}</th>`).join('')}<th>N</th><th><span class="xb">X</span></th><th>SD</th><th>แปลผล</th></tr></thead>`;
+    const sign = (name, role) => `<div><div>ลงชื่อ...................................................ผู้รายงาน</div><div>( ${name ? esc(name) : '.................................................'} )</div><div>${role}</div></div>`;
+    const crit = `<table class="crit"><thead><tr><th style="width:38%">ระดับคุณภาพ</th><th>คำอธิบาย</th></tr></thead><tbody>${[['5 (ยอดเยี่ยม)', 'ตั้งแต่ร้อยละ 90 ขึ้นไป'], ['4 (ดีมาก)', 'ร้อยละ 80 – 89.99'], ['3 (ดี)', 'ร้อยละ 70 – 79.99'], ['2 (ปานกลาง)', 'ร้อยละ 50 – 69.99'], ['1 (กำลังพัฒนา)', 'ต่ำกว่าร้อยละ 50']]
+      .map(([a, b]) => `<tr><td>${a}</td><td>งานวิจัยได้คะแนนจากการประเมิน ${b}</td></tr>`).join('')}</tbody></table>`;
+    return [...new Set(done.map((r) => r.dept || NODEPT))].map((g) => {
+      const list = done.filter((r) => (r.dept || NODEPT) === g), pages = personPages(list), all = list.map(items);
+      const judgesOf = [...new Map(list.map((r) => [r.judge_id, r.judge || ''])).values()];
+      let no = 0;
+      const last = pages[pages.length - 1].length > 8;   // no room under the signatures: the criteria take their own page, as in the school's file
+      return pages.map((p, k) => {
+        const end = k === pages.length - 1;
+        return `<div class="rsi" data-pdf-page>${k ? '' : `<div class="ti">สรุปผลการตรวจรายงานวิจัยในชั้นเรียนรายบุคคล<br>ปีการศึกษา ${esc(String(term.term).split('/')[1] || '')} (ภาคเรียนที่ ${esc(term.term)})<br>กลุ่มสาระการเรียนรู้ ${esc(g)} จำนวน ${list.length} คน</div>`}
+        <table>${head}<tbody>${p.map((r) => { const v = items(r); return `<tr><td>${++no}</td><td class="nm">${esc(r.name || '')}</td>${cells(v, r.avg, mean(v), sd(v))}</tr>`; }).join('')}
+        ${end ? `<tr class="sum"><td colspan="2">รวม</td>${cells(rub.map((_, i) => mean(all.map((v) => v[i]))), mean(list.map((r) => Number(r.avg))), mean(all.flat()), sd(all.flat()))}</tr>` : ''}</tbody></table>
+        ${end ? `<div class="sg">${judgesOf.map((j) => sign(j, 'งานวิจัยในชั้นเรียนกลุ่มสาระการเรียนรู้' + esc(g))).join('')}${sign(list[0].head, 'หัวหน้ากลุ่มสาระการเรียนรู้' + esc(g))}</div>${last ? '' : crit}` : ''}</div>`;
+      }).join('') + (last ? `<div class="rsi" data-pdf-page>${crit}</div>` : '');
+    }).join('');
   }
   // A4 report for the school, drawn from the rows each time
   function sheet(term, rows, byDept, dp, jn) {
     const list = rows.filter((r) => r.status === 'sent' && (!dp || (r.dept || NODEPT) === dp)), max = maxOf(term.rubric);
     const ln = '<div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div>';
-    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261224j" alt=""><div><h2>สรุปผลการประเมินงานวิจัยในชั้นเรียน ภาคเรียนที่ ${esc(term.term)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม${dp ? ' · กลุ่มสาระ' + esc(dp) : ''}${jn ? ' · ผู้ตรวจ ' + esc(jn) : ''}</div></div></div>
+    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261224k" alt=""><div><h2>สรุปผลการประเมินงานวิจัยในชั้นเรียน ภาคเรียนที่ ${esc(term.term)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม${dp ? ' · กลุ่มสาระ' + esc(dp) : ''}${jn ? ' · ผู้ตรวจ ' + esc(jn) : ''}</div></div></div>
       <b>1. สรุปตามกลุ่มสาระ</b><table><thead><tr><th>กลุ่มสาระ</th><th style="width:12%">ครู</th><th style="width:12%">ส่งแล้ว</th><th style="width:12%">ตรวจแล้ว</th><th style="width:16%">คะแนนเฉลี่ย</th></tr></thead><tbody>
       ${byDept.filter((g) => !dp || g.name === dp).map((g) => `<tr><td>${esc(g.name)}</td><td>${g.all}</td><td>${g.sent}</td><td>${g.scored}</td><td>${fmt(g.avg)}</td></tr>`).join('')}</tbody></table>
       <b>2. ผลการประเมินรายบุคคล (คะแนนเต็ม ${max})</b><table><thead><tr><th style="width:6%">ที่</th><th style="width:24%">ชื่อ-นามสกุล</th><th>ชื่อเรื่อง</th><th style="width:14%">วิทยฐานะ</th><th style="width:9%">คะแนน</th><th style="width:13%">ระดับคุณภาพ</th></tr></thead><tbody>
@@ -435,5 +477,5 @@
     });
   }
 
-  window.RS = { page, _test: { byJudge, coverHtml, fileLink, maxOf, scoreErrors, sumItems, avg, groupBy, sheet, level, formSheet } };
+  window.RS = { page, _test: { byJudge, coverHtml, fileLink, maxOf, scoreErrors, sumItems, avg, groupBy, sheet, level, formSheet, personSheet, personPages, sd } };
 })();

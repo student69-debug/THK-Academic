@@ -661,6 +661,17 @@ t('วิจัยในชั้นเรียน: a new judge gets a notice o
   const m = fs.readFileSync(new URL('../db/migrations/20261224080000_rs_judge_set_notice.sql', import.meta.url), 'utf8');
   assert.ok(/if found then[\s\S]*array\[p_user\][\s\S]*#\/rs\?tab=check[\s\S]*end if;/.test(m));
 });
+t('วิจัยในชั้นเรียน: per-person form = scored works only, judge + head names, N / mean / SD / level, pages', () => {
+  const { personSheet: f, personPages: pg, sd } = ctx.RS._test;
+  const T = { term: '2/2569', rubric: [{ id: 'a', label: 'x', max: 5 }, { id: 'b', label: 'y', max: 5 }] };
+  const row = (n, a, b, x) => ({ name: n, dept: 'คณิต', judge_id: 'j', judge: 'ผู้ตรวจ <b>', head: 'หัวหน้า', avg: a + b, scores: [{ items: { a, b } }], ...x });
+  const h = f(T, [row('เอก <i>', 5, 3), row('บี', 5, 5), { name: 'ยังไม่ตรวจ', dept: 'คณิต', avg: null }, row('เค', 4, 4, { dept: 'ไทย' })], '');
+  assert.ok(!h.includes('ยังไม่ตรวจ') && h.includes('เอก &lt;i') && h.includes('ผู้ตรวจ &lt;b') && h.includes('( หัวหน้า )') && h.includes('จำนวน 2 คน') && h.includes('จำนวน 1 คน'));
+  assert.ok(h.includes('<td>5</td><td>3</td><td>8</td><td>4</td><td>1.41</td><td class="lv">ดีมาก</td>'), 'one person');
+  assert.ok(h.includes('<td colspan="2">รวม</td><td>5</td><td>4</td><td>9</td><td>4.5</td><td>1.00</td><td class="lv">ยอดเยี่ยม</td>'), 'group row');
+  assert.ok(!f(T, [row('เอก', 5, 3)], 'ไทย') && sd([5]) === 0);
+  for (let n = 1; n < 90; n++) { const p = pg(Array(n).fill(0)); assert.equal(p.flat().length, n); assert.ok(p.every((x) => x.length && x.length <= 22) && p[p.length - 1].length <= 16); }
+});
 t('วิจัยในชั้นเรียน: the evaluation form prints on one page', () => {
   const css = fs.readFileSync(new URL('../css/academic.css', import.meta.url), 'utf8'), f = ctx.RS._test.formSheet;
   assert.ok(!/\.rsq[^{]*\{[^}]*break-before/.test(css));

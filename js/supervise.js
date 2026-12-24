@@ -265,7 +265,7 @@
   /* ---------- A4 report (one page, drawn from the saved text) ---------- */
   function sheet(c) {
     const st = (it) => (it.ok ? '✓ ปกติ' : '⚠ พบปัญหา');
-    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261224j" alt=""><div><h2>แบบนิเทศบรรยากาศภายในห้องเรียนเพื่อส่งเสริมการเรียนรู้ของนักเรียน</h2>
+    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261224k" alt=""><div><h2>แบบนิเทศบรรยากาศภายในห้องเรียนเพื่อส่งเสริมการเรียนรู้ของนักเรียน</h2>
       <div>ภาคเรียนที่ ${esc(c.term)} · โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>
       <table><tr><td>ห้อง <b>${esc(c.room_code)}</b>${c.room_name ? ' ' + esc(c.room_name) : ''}${c.building ? ' · ' + esc(c.building) : ''} · ${esc(homesText(c.homes))}</td>
         <td style="width:38%">วันที่ ${fmtDate(c.at_date)}${c.at_time ? ' เวลา ' + esc(c.at_time.slice(0, 5)) + ' น.' : ''}</td></tr>
@@ -306,6 +306,18 @@
     stage.innerHTML = html; document.body.appendChild(stage);
     try {
       await UI.hydratePhotos(stage); await waitImgs(stage);
+      const title = name.replace(/\.pdf$/, '') + ' · TK-Academic';
+      const props = { title, subject: title, author: 'TK-Academic', creator: 'TK-Academic' };   // title the PDF viewer shows
+      const pages = [...stage.querySelectorAll('[data-pdf-page]')];   // a sheet that brings its own A4 landscape pages
+      if (pages.length) {
+        const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
+        for (const [i, el] of pages.entries()) {
+          const c = await window.html2canvas(el, { scale: 2, useCORS: true, backgroundColor: '#fff' });
+          if (i) doc.addPage();
+          doc.addImage(c.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 297, c.height * 297 / c.width);
+        }
+        doc.setProperties(props); doc.save(name); return;
+      }
       const canvas = await window.html2canvas(stage, { scale: 2, useCORS: true, backgroundColor: '#fff' });
       const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), pagePx = Math.floor(canvas.width * 297 / 210);
       for (let y = 0; y < canvas.height; y += pagePx) {
@@ -314,8 +326,7 @@
         if (y) doc.addPage();
         doc.addImage(part.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, part.height * 210 / canvas.width);
       }
-      const title = name.replace(/\.pdf$/, '') + ' · TK-Academic';
-      doc.setProperties({ title, subject: title, author: 'TK-Academic', creator: 'TK-Academic' });   // title the PDF viewer shows
+      doc.setProperties(props);
       doc.save(name);
     } finally { stage.remove(); }
   }
