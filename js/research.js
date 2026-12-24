@@ -239,7 +239,7 @@
     const dots = '<span class="rs-dots"></span>';
     const long = (s.note || '').length + (s.note || '').split('\n').length * 60 + (w.title || '').length > 700;   // a long note = slightly smaller type, still one page
     return `<div class="svq rsq${long ? ' rsq-sm' : ''}"><div class="rsq-qr">${qr || ''}<div>สแกนเปิดงานวิจัย</div></div>
-      <div class="hd"><img src="img/school.png?v=20261224k" alt=""></div>
+      <div class="hd"><img src="img/school.png?v=20261224l" alt=""></div>
       <h2 style="text-align:center;margin-top:6px">แบบประเมินคุณภาพงานวิจัยในชั้นเรียน</h2>
       <p style="text-indent:2em;margin:4px 0">แบบประเมินฉบับนี้มีวัตถุประสงค์เพื่อประเมินความสมบูรณ์/ความถูกต้องของรายงานการวิจัยในชั้นเรียน</p>
       <p style="margin:2px 0"><b>ชื่อผู้วิจัย</b> ${esc(w.name || '')} &nbsp; <b>ปีการศึกษา</b> ${esc(String(term.term).split('/')[1] || '')} (ภาคเรียนที่ ${esc(term.term)})</p>
@@ -346,7 +346,7 @@
     });
     $('#rs-print').addEventListener('click', () => SUB.printSheet(sheet(term, rows, byDept, dp, jn), 'วิจัยในชั้นเรียน'));
   }
-  // the school's landscape form "สรุปผลการตรวจรายงานวิจัยในชั้นเรียนรายบุคคล" (owner, 24 Dec 2026): scored works only, one form per กลุ่มสาระ,
+  // the school's landscape form "สรุปผลการตรวจรายงานวิจัยในชั้นเรียนรายบุคคล" (owner, 24 Dec 2026): scored works only, one form per กลุ่มสาระ AND judge,
   // ผู้รายงาน = who scored them, head = ss_heads. Paged here (not by the browser), so print and the PDF button give the same pages
   const mean = (v) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
   const sd = (v) => { if (v.length < 2) return 0; const m = mean(v); return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / (v.length - 1)); };   // sample SD, like Excel STDEV
@@ -368,9 +368,10 @@
     const sign = (name, role) => `<div><div>ลงชื่อ...................................................ผู้รายงาน</div><div>( ${name ? esc(name) : '.................................................'} )</div><div>${role}</div></div>`;
     const crit = `<table class="crit"><thead><tr><th style="width:38%">ระดับคุณภาพ</th><th>คำอธิบาย</th></tr></thead><tbody>${[['5 (ยอดเยี่ยม)', 'ตั้งแต่ร้อยละ 90 ขึ้นไป'], ['4 (ดีมาก)', 'ร้อยละ 80 – 89.99'], ['3 (ดี)', 'ร้อยละ 70 – 79.99'], ['2 (ปานกลาง)', 'ร้อยละ 50 – 69.99'], ['1 (กำลังพัฒนา)', 'ต่ำกว่าร้อยละ 50']]
       .map(([a, b]) => `<tr><td>${a}</td><td>งานวิจัยได้คะแนนจากการประเมิน ${b}</td></tr>`).join('')}</tbody></table>`;
-    return [...new Set(done.map((r) => r.dept || NODEPT))].map((g) => {
-      const list = done.filter((r) => (r.dept || NODEPT) === g), pages = personPages(list), all = list.map(items);
-      const judgesOf = [...new Map(list.map((r) => [r.judge_id, r.judge || ''])).values()];
+    const sets = new Map();   // each judge reports only the teachers they scored
+    done.forEach((r) => { const k = (r.dept || NODEPT) + '|' + r.judge_id; sets.set(k, [...(sets.get(k) || []), r]); });
+    return [...sets.values()].map((list) => {
+      const g = list[0].dept || NODEPT, pages = personPages(list), all = list.map(items);
       let no = 0;
       const last = pages[pages.length - 1].length > 8;   // no room under the signatures: the criteria take their own page, as in the school's file
       return pages.map((p, k) => {
@@ -378,7 +379,7 @@
         return `<div class="rsi" data-pdf-page>${k ? '' : `<div class="ti">สรุปผลการตรวจรายงานวิจัยในชั้นเรียนรายบุคคล<br>ปีการศึกษา ${esc(String(term.term).split('/')[1] || '')} (ภาคเรียนที่ ${esc(term.term)})<br>กลุ่มสาระการเรียนรู้ ${esc(g)} จำนวน ${list.length} คน</div>`}
         <table>${head}<tbody>${p.map((r) => { const v = items(r); return `<tr><td>${++no}</td><td class="nm">${esc(r.name || '')}</td>${cells(v, r.avg, mean(v), sd(v))}</tr>`; }).join('')}
         ${end ? `<tr class="sum"><td colspan="2">รวม</td>${cells(rub.map((_, i) => mean(all.map((v) => v[i]))), mean(list.map((r) => Number(r.avg))), mean(all.flat()), sd(all.flat()))}</tr>` : ''}</tbody></table>
-        ${end ? `<div class="sg">${judgesOf.map((j) => sign(j, 'งานวิจัยในชั้นเรียนกลุ่มสาระการเรียนรู้' + esc(g))).join('')}${sign(list[0].head, 'หัวหน้ากลุ่มสาระการเรียนรู้' + esc(g))}</div>${last ? '' : crit}` : ''}</div>`;
+        ${end ? `<div class="sg">${sign(list[0].judge, 'งานวิจัยในชั้นเรียนกลุ่มสาระการเรียนรู้' + esc(g))}${sign(list[0].head, 'หัวหน้ากลุ่มสาระการเรียนรู้' + esc(g))}</div>${last ? '' : crit}` : ''}</div>`;
       }).join('') + (last ? `<div class="rsi" data-pdf-page>${crit}</div>` : '');
     }).join('');
   }
@@ -386,7 +387,7 @@
   function sheet(term, rows, byDept, dp, jn) {
     const list = rows.filter((r) => r.status === 'sent' && (!dp || (r.dept || NODEPT) === dp)), max = maxOf(term.rubric);
     const ln = '<div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div>';
-    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261224k" alt=""><div><h2>สรุปผลการประเมินงานวิจัยในชั้นเรียน ภาคเรียนที่ ${esc(term.term)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม${dp ? ' · กลุ่มสาระ' + esc(dp) : ''}${jn ? ' · ผู้ตรวจ ' + esc(jn) : ''}</div></div></div>
+    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261224l" alt=""><div><h2>สรุปผลการประเมินงานวิจัยในชั้นเรียน ภาคเรียนที่ ${esc(term.term)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม${dp ? ' · กลุ่มสาระ' + esc(dp) : ''}${jn ? ' · ผู้ตรวจ ' + esc(jn) : ''}</div></div></div>
       <b>1. สรุปตามกลุ่มสาระ</b><table><thead><tr><th>กลุ่มสาระ</th><th style="width:12%">ครู</th><th style="width:12%">ส่งแล้ว</th><th style="width:12%">ตรวจแล้ว</th><th style="width:16%">คะแนนเฉลี่ย</th></tr></thead><tbody>
       ${byDept.filter((g) => !dp || g.name === dp).map((g) => `<tr><td>${esc(g.name)}</td><td>${g.all}</td><td>${g.sent}</td><td>${g.scored}</td><td>${fmt(g.avg)}</td></tr>`).join('')}</tbody></table>
       <b>2. ผลการประเมินรายบุคคล (คะแนนเต็ม ${max})</b><table><thead><tr><th style="width:6%">ที่</th><th style="width:24%">ชื่อ-นามสกุล</th><th>ชื่อเรื่อง</th><th style="width:14%">วิทยฐานะ</th><th style="width:9%">คะแนน</th><th style="width:13%">ระดับคุณภาพ</th></tr></thead><tbody>
