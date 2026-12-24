@@ -239,7 +239,7 @@
     const dots = '<span class="rs-dots"></span>';
     const long = (s.note || '').length + (s.note || '').split('\n').length * 60 + (w.title || '').length > 700;   // a long note = slightly smaller type, still one page
     return `<div class="svq rsq${long ? ' rsq-sm' : ''}"><div class="rsq-qr">${qr || ''}<div>สแกนเปิดงานวิจัย</div></div>
-      <div class="hd"><img src="img/school.png?v=20261224o" alt=""></div>
+      <div class="hd"><img src="img/school.png?v=20261224p" alt=""></div>
       <h2 style="text-align:center;margin-top:6px">แบบประเมินคุณภาพงานวิจัยในชั้นเรียน</h2>
       <p style="text-indent:2em;margin:4px 0">แบบประเมินฉบับนี้มีวัตถุประสงค์เพื่อประเมินความสมบูรณ์/ความถูกต้องของรายงานการวิจัยในชั้นเรียน</p>
       <p style="margin:2px 0"><b>ชื่อผู้วิจัย</b> ${esc(w.name || '')} &nbsp; <b>ปีการศึกษา</b> ${esc(String(term.term).split('/')[1] || '')} (ภาคเรียนที่ ${esc(term.term)})</p>
@@ -298,22 +298,21 @@
     const rows = byJudge(all, jd);
     const dp = q.get('dept') || '';
     const shown = rows.filter((r) => !dp || (r.dept || NODEPT) === dp);
-    const byDept = groupBy(rows, (r) => r.dept), byRank = groupBy(rows.filter((r) => r.status === 'sent'), (r) => r.rank || 'ไม่ระบุ');
-    const n = (f) => rows.filter(f).length, max = maxOf(term.rubric);
+    const byDept = groupBy(rows, (r) => r.dept), shownDept = groupBy(shown, (r) => r.dept), byRank = groupBy(shown.filter((r) => r.status === 'sent'), (r) => r.rank || 'ไม่ระบุ');
+    const n = (f) => shown.filter(f).length, max = maxOf(term.rubric);
     const card = (label, v, tone, ic) => `<div class="stat card"><div class="lbl"><span class="ic ${tone}">${icon(ic, 'i16')}</span>${esc(label)}</div><div class="val">${v}</div></div>`;
     const grpTable = (title, list, col) => `<div class="card" style="margin-top:12px"><div class="card-body"><h4 style="margin:0 0 8px">${title}</h4>
       <div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>${col}</th><th>ครู</th><th>ส่งแล้ว</th><th>ตรวจแล้ว</th><th>คะแนนเฉลี่ย</th></tr></thead><tbody>
       ${list.map((g) => `<tr><td>${esc(g.name)}</td><td>${g.all}</td><td>${g.sent}</td><td>${g.scored}</td><td>${fmt(g.avg)}</td></tr>`).join('') || `<tr><td colspan="5">${UI.empty('ไม่มีข้อมูล', 'inbox')}</td></tr>`}</tbody></table></div></div></div>`;
-    out('summary', term, `<div class="toolbar">${seesAll ? `<div class="field"><label>ผู้ตรวจ</label><select class="input" id="rs-judge"><option value="">ทุกคน</option>${jds.map(([id, n2]) => `<option value="${esc(id)}" ${id === jd ? 'selected' : ''}>${esc(n2)} (${byJudge(all, id).length})</option>`).join('')}</select></div>` : ''}
+    out('summary', term, `<div class="toolbar">${seesAll ? `<div class="field"><label>ผู้ตรวจ</label><select class="input" id="rs-judge"><option value="">ทุกคน</option>${jds.map(([id, n2]) => `<option value="${esc(id)}" ${id === jd ? 'selected' : ''}>${esc(n2)} (${byJudge(all, id).length})</option>`).join('')}</select></div>` : ''}<div class="field"><label>กลุ่มสาระ</label><select class="input" id="rs-dept"><option value="">ทุกกลุ่มสาระ</option>${byDept.map((g) => `<option ${g.name === dp ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-self:flex-end"><button class="btn primary" id="rs-person">${icon('table', 'i16')}สรุปรายบุคคล (รายข้อ)</button>
           <button class="btn green" id="rs-xlsx">${icon('file-spreadsheet', 'i16')}ส่งออก Excel</button><button class="btn blue" id="rs-print">${icon('printer', 'i16')}พิมพ์รายงาน</button></div></div>
-      ${jd ? `<div class="cards-row">${card('ครูที่ตรวจ', rows.length, 'green', 'circle-check')}${card('คะแนนเฉลี่ย', fmt(avg(rows.map((r) => r.avg))), 'blue', 'award')}</div>
-      <div class="muted small" style="margin-top:8px">เฉพาะครูที่ ${esc(jn)} เป็นผู้ตรวจ</div>` : `<div class="cards-row">${card('ครูทั้งหมด', rows.length, '', 'users')}${card('ส่งแล้ว', n((r) => r.status === 'sent'), 'blue', 'send')}
+      ${jd ? `<div class="cards-row">${card('ครูที่ตรวจ', shown.length, 'green', 'circle-check')}${card('คะแนนเฉลี่ย', fmt(avg(shown.map((r) => r.avg))), 'blue', 'award')}</div>
+      <div class="muted small" style="margin-top:8px">เฉพาะครูที่ ${esc(jn)} เป็นผู้ตรวจ</div>` : `<div class="cards-row">${card('ครูทั้งหมด', shown.length, '', 'users')}${card('ส่งแล้ว', n((r) => r.status === 'sent'), 'blue', 'send')}
         ${card('ตรวจแล้ว', n((r) => r.avg != null), 'green', 'circle-check')}${card('ยังไม่ส่ง', n((r) => r.status !== 'sent'), 'amber', 'hourglass')}</div>`}
       <div class="muted small" style="margin-top:8px">คะแนนเต็ม ${max} · กรรมการ 1 คนต่อ 1 เรื่อง · ${term.published_at ? `ประกาศผลแล้ว ${fmtDate(term.published_at, true)}` : 'ยังไม่ประกาศผล (ครูเห็นเฉพาะคะแนนรวมของตัวเอง)'}</div>
-      ${grpTable('สรุปตามกลุ่มสาระ', byDept, 'กลุ่มสาระ')}${grpTable('สรุปตามวิทยฐานะ (เฉพาะงานที่ส่ง)', byRank, 'วิทยฐานะ')}
+      ${grpTable('สรุปตามกลุ่มสาระ', shownDept, 'กลุ่มสาระ')}${grpTable('สรุปตามวิทยฐานะ (เฉพาะงานที่ส่ง)', byRank, 'วิทยฐานะ')}
       <div class="card" style="margin-top:12px"><div class="card-body">
-        <div class="toolbar"><div class="field"><label>กลุ่มสาระ</label><select class="input" id="rs-dept"><option value="">ทุกกลุ่มสาระ</option>${byDept.map((g) => `<option ${g.name === dp ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></div></div>
         <div class="tbl-wrap"><table class="tbl" id="rs-sum"><thead><tr><th>ครู</th><th>กลุ่มสาระ</th><th>วิทยฐานะ</th><th>ชื่อเรื่อง</th><th>ผู้ตรวจ</th><th>คะแนน</th><th>ระดับคุณภาพ</th></tr></thead><tbody>
         ${shown.map((r) => `<tr><td>${esc(r.name || '')}</td><td>${esc(r.dept || NODEPT)}</td><td>${esc(r.rank || '—')}</td>
           <td>${r.status === 'sent' ? `${esc(r.title || '')}<div class="small">${fileLink(r.file)}</div>` : '<span class="badge b-neutral">ยังไม่ส่ง</span>'}</td>
@@ -326,21 +325,21 @@
     $('#rs-xlsx').addEventListener('click', async () => {
       try {
         const XLSX = await UI.loadXlsx(), wb = XLSX.utils.book_new(), rub = term.rubric || [];
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.map((r) => {
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(shown.map((r) => {
           const o = { 'ครู': r.name, 'กลุ่มสาระ': r.dept || NODEPT, 'วิทยฐานะ': r.rank || '', 'ชื่อเรื่อง': r.title || '', 'สถานะ': r.status === 'sent' ? 'ส่งแล้ว' : 'ยังไม่ส่ง',
             'ผู้ตรวจ': r.judge || '', [`คะแนน (เต็ม ${max})`]: r.avg ?? '', 'ระดับคุณภาพ': r.avg == null ? '' : lvText(r.avg, max) };
           rub.forEach((x, i) => { o[`ข้อ ${i + 1} (เต็ม ${x.max})`] = avg((r.scores || []).map((s) => (s.items || {})[x.id])) ?? ''; });
           return o;
         })), 'รายบุคคล');
         const g = (list, col) => list.map((x) => ({ [col]: x.name, 'ครู': x.all, 'ส่งแล้ว': x.sent, 'ตรวจแล้ว': x.scored, 'คะแนนเฉลี่ย': x.avg ?? '' }));
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(g(byDept, 'กลุ่มสาระ')), 'กลุ่มสาระ');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(g(shownDept, 'กลุ่มสาระ')), 'กลุ่มสาระ');
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(g(byRank, 'วิทยฐานะ')), 'วิทยฐานะ');
-        XLSX.writeFile(wb, `วิจัยในชั้นเรียน_${term.term.replace('/', '-')}.xlsx`);
+        XLSX.writeFile(wb, `วิจัยในชั้นเรียน_${term.term.replace('/', '-')}${dp ? '_' + dp : ''}.xlsx`);
       } catch (err) { UI.toast(err.message, 'error'); }
     });
     $('#rs-person').addEventListener('click', () => {
       SUB.printSheet('', 'สรุปผลการตรวจงานวิจัยรายบุคคล', { label: 'กลุ่มสาระ', value: dp, html: (v) => personSheet(term, rows, v),
-        options: [['', `ทุกกลุ่มสาระ (ตรวจแล้ว ${n((r) => r.avg != null)} คน)`], ...byDept.map((g) => [g.name, `${g.name} (${g.scored} คน)`])] });
+        options: [['', `ทุกกลุ่มสาระ (ตรวจแล้ว ${rows.filter((r) => r.avg != null).length} คน)`], ...byDept.map((g) => [g.name, `${g.name} (${g.scored} คน)`])] });
     });
     $('#rs-print').addEventListener('click', () => SUB.printSheet(sheet(term, rows, byDept, dp, jn), 'วิจัยในชั้นเรียน'));
   }
@@ -385,7 +384,7 @@
   function sheet(term, rows, byDept, dp, jn) {
     const list = rows.filter((r) => r.status === 'sent' && (!dp || (r.dept || NODEPT) === dp)), max = maxOf(term.rubric);
     const ln = '<div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div>';
-    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261224o" alt=""><div><h2>สรุปผลการประเมินงานวิจัยในชั้นเรียน ภาคเรียนที่ ${esc(term.term)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม${dp ? ' · กลุ่มสาระ' + esc(dp) : ''}${jn ? ' · ผู้ตรวจ ' + esc(jn) : ''}</div></div></div>
+    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261224p" alt=""><div><h2>สรุปผลการประเมินงานวิจัยในชั้นเรียน ภาคเรียนที่ ${esc(term.term)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม${dp ? ' · กลุ่มสาระ' + esc(dp) : ''}${jn ? ' · ผู้ตรวจ ' + esc(jn) : ''}</div></div></div>
       <b>1. สรุปตามกลุ่มสาระ</b><table><thead><tr><th>กลุ่มสาระ</th><th style="width:12%">ครู</th><th style="width:12%">ส่งแล้ว</th><th style="width:12%">ตรวจแล้ว</th><th style="width:16%">คะแนนเฉลี่ย</th></tr></thead><tbody>
       ${byDept.filter((g) => !dp || g.name === dp).map((g) => `<tr><td>${esc(g.name)}</td><td>${g.all}</td><td>${g.sent}</td><td>${g.scored}</td><td>${fmt(g.avg)}</td></tr>`).join('')}</tbody></table>
       <b>2. ผลการประเมินรายบุคคล (คะแนนเต็ม ${max})</b><table><thead><tr><th style="width:6%">ที่</th><th style="width:24%">ชื่อ-นามสกุล</th><th>ชื่อเรื่อง</th><th style="width:14%">วิทยฐานะ</th><th style="width:9%">คะแนน</th><th style="width:13%">ระดับคุณภาพ</th></tr></thead><tbody>
