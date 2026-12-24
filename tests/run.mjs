@@ -281,7 +281,7 @@ t('วิจัยในชั้นเรียน: item scores within the max,
   const mig = fs.readFileSync(new URL('../db/migrations/20261223040000_rs_rubric_2569.sql', import.meta.url), 'utf8');
   assert.equal((mig.match(/^    '/gm) || []).length, 20, 'school rubric = 20 items');
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), rs = fs.readFileSync(new URL('../js/research.js', import.meta.url), 'utf8');
-  assert.ok(app.includes("a('rs', 'microscope', 'วิจัยในชั้นเรียน')") && app.includes("if (path === 'rs') return RS.page(q);") && app.includes('|lp|rs|ev|'));
+  assert.ok(app.includes("a('rs', 'microscope', 'วิจัยในชั้นเรียน')") && app.includes("if (path === 'rs') return RS.page(q);") && app.includes('|lp|rs|ev|fu|'));
   assert.ok(rs.includes("CL.html('rs')") && !/\.from\('rs_\w+'\)\.(insert|update|delete|upsert)/.test(rs), 'writes only through rs_* functions');
   assert.ok(!/(^|[^.\w])(confirm|alert|prompt)\(/m.test(rs), 'no browser pop-ups');
   const sql = fs.readFileSync(new URL('../db/migrations/20261223010000_classroom_research.sql', import.meta.url), 'utf8');
@@ -317,7 +317,7 @@ t('ข่าวสาร / ปฏิทิน: Monday-first month grid, multi-da
 vm.runInContext(fs.readFileSync(new URL('../js/changelog.js', import.meta.url), 'utf8'), ctx);
 t('ผู้ดูแลแต่ละเมนู: each page asks for its own menu, the database too, only main admins set it', () => {
   const rd = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-  for (const [f, m] of Object.entries({ lessonplan: 'lp', mockexam: 'mx', news: 'news', online: 'ol', research: 'rs', examval: 'ev', substitute: 'sub', supervise: 'sv', timetable: 'tt' })) {
+  for (const [f, m] of Object.entries({ lessonplan: 'lp', mockexam: 'mx', news: 'news', online: 'ol', research: 'rs', examval: 'ev', followup: 'fu', substitute: 'sub', supervise: 'sv', timetable: 'tt' })) {
     const calls = rd(`js/${f}.js`).match(/\bS(?:tore)?\.isAdmin\([^)]*\)/g) || [];
     assert.ok(calls.length && calls.every((c) => c.endsWith(`.isAdmin('${m}')`)), f + ' ' + calls);
   }
@@ -330,7 +330,7 @@ t('ผู้ดูแลแต่ละเมนู: each page asks for its own 
 });
 t('ประวัติการเปลี่ยนแปลง: every menu has entries and a history tab; newest date first; text escaped', () => {
   const CL = ctx.window.CL || ctx.CL;
-  for (const k of ['home', 'sv', 'lp', 'rs', 'ev', 'tt', 'sub', 'ol', 'news', 'cal', 'admins']) assert.ok((CL.LOG[k] || []).length && CL.LOG[k].every(([d, x]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && x), k);
+  for (const k of ['home', 'sv', 'lp', 'rs', 'ev', 'fu', 'tt', 'sub', 'ol', 'news', 'cal', 'admins']) assert.ok((CL.LOG[k] || []).length && CL.LOG[k].every(([d, x]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && x), k);
   CL.LOG.zz = [['2026-01-01', 'old'], ['2026-12-01', '<b>new</b>']];
   const h = CL.html('zz'); assert.ok(h.indexOf('&lt;b&gt;new') < h.indexOf('old') && !h.includes('<b>new'));
   const src = (f) => fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8');
@@ -737,5 +737,20 @@ t('ประเมินการจัดสอบ: anonymous in the database, 
   const tab = m.slice(m.indexOf('create table public.ev_answers'), m.indexOf('create index ev_answers_form')); assert.ok(!/user|timestamp|by_/.test(tab), 'answers carry no person and no time');
   const sum = m.slice(m.indexOf('create function public.ev_summary'), m.indexOf('create function public.ev_who')); assert.ok(!sum.includes('ev_links') && sum.includes('if n < 3'));
   assert.ok(!j.includes('.from(') && /revoke all on public\.ev_forms, public\.ev_answers, public\.ev_links/.test(m));
+});
+vm.runInContext(fs.readFileSync(new URL('../js/followup.js', import.meta.url), 'utf8'), ctx);
+t('TK Follow Up: criterion, missing score, class time, rooms, memo escaped and without repeats', () => {
+  const { minOf, lack, timeOf, risk, parseRooms, badRooms, byRoom, memo } = ctx.FU._test;
+  assert.equal(minOf('30', 55, '1'), 16.5); assert.equal(minOf('30', null, '12'), 12); assert.equal(minOf('', 50, ''), null);
+  assert.equal(lack(10, 7.5), 2.5); assert.equal(lack(10, 10), 0); assert.equal(lack(null, 3), null); assert.equal(lack(10, null), null);
+  assert.deepEqual({ ...timeOf(9, 30, 60) }, { came: 21, pct: 70, left: 3 }); assert.equal(timeOf(31, 30, 60), null);
+  assert.equal(risk(timeOf(13, 30, 60)).startsWith('หมดสิทธิ์สอบ'), true); assert.equal(risk(timeOf(9, 30, 60)), 'ต่ำกว่า 80%'); assert.equal(risk(timeOf(6, 30, 60)), 'เฝ้าระวัง');
+  assert.deepEqual([...parseRooms('ม.4/12, 1/1 1/1')], ['4/12', '1/1']); assert.deepEqual([...badRooms(['7/1', '1/1', 'x'])], ['7/1', 'x']); assert.deepEqual(['4/12', '4/2', '1/1'].sort(byRoom), ['1/1', '4/2', '4/12']);
+  const w = { student_id: '1', name: '<b>x', grade: 1, room: 1, no: 1, absent: 9, cause: '<i>c', fix: 'f' }, r = { kind: 'time', name: 'ครู<u>', dept: 'ไทย', head: 'ห', code: 'ค', course: '<s>v', credit: 1, rooms: ['1/1'], total_periods: 60, done_periods: 30, rows: [w] };
+  const h = memo([r, { ...r, code: 'ท' }], { no: 1, term: '2/2569' }); assert.ok(!/<b>x|<i>c|<u>|<s>v/.test(h) && h.includes('จำนวน 1 คน (2 รายการ)') && h.includes('70.00'));
+});
+t('TK Follow Up: the page never reads the tables, the database keeps them closed', () => {
+  const m = fs.readFileSync(new URL('../db/migrations/20261224120000_follow_up.sql', import.meta.url), 'utf8'), j = fs.readFileSync(new URL('../js/followup.js', import.meta.url), 'utf8');
+  assert.ok(!j.includes('.from(') && !/create policy/.test(m) && /revoke all on public\.%I from public, anon, authenticated/.test(m) && !/'40001'/.test(m));
 });
 console.log(`${n} pass`);
