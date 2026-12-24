@@ -1,0 +1,64 @@
+-- TK Follow Up part 3 (security section 116). One block with real accounts; it ends with ROLLED BACK on purpose and must not contain FAIL; "full" should be well under 1000 ms.
+do $$
+declare r text := ''; v uuid; a uuid; e uuid; t uuid; hd uuid; m uuid; dp text; rm text; c jsonb; s text[]; x jsonb; y jsonb; id uuid; g jsonb; j jsonb; b jsonb; t0 timestamptz; ms numeric; nr int;
+begin
+  select f.id into v from public.fu_rounds f limit 1;
+  select p.id into a from public.profiles p where coalesce((app_access->>'acad_admin')::boolean,false) and staff_status='active' and role<>'executive' limit 1;
+  select p.id into e from public.profiles p where role='executive' and staff_status='active' and not coalesce((app_access->>'acad_admin')::boolean,false) limit 1;
+  select p.id, sp.dept, ft.room, sh.user_id into t, dp, rm, hd from private.fu_teach('2/2569') ft join public.profiles p on p.id=ft.user_id join public.ss_people sp on sp.user_id=p.id join public.ss_heads sh on sh.dept=sp.dept and sh.user_id<>p.id join public.profiles hp on hp.id=sh.user_id
+   where p.role='teacher' and p.staff_status='active' and not coalesce((p.app_access->>'acad_admin')::boolean,false) and not coalesce((hp.app_access->>'acad_admin')::boolean,false) and not exists (select 1 from public.acad_menu_admins q where q.user_id in (p.id,sh.user_id)) and not exists (select 1 from public.ss_heads k where k.user_id=p.id) limit 1;
+  select p.id into m from public.profiles p where p.role='parent' limit 1;
+  s := array(select st.id from public.students st where st.grade||'/'||st.room=rm order by 1 limit 2);
+  update public.fu_rounds set open_score=true, open_time=true;
+  perform set_config('request.jwt.claims', json_build_object('sub',t,'role','authenticated')::text, true); set local role authenticated;
+  c := public.fu_course_save('ค99901','วิชาหนึ่ง',1);
+  b := jsonb_build_object('round',v,'kind','time','course',c->>'id','rooms',jsonb_build_array(rm),'total_periods',40,'done_periods',20,'rows',jsonb_build_array(jsonb_build_object('s',s[1],'absent',9,'cause','ก','fix','ข')),'send',true);
+  x := public.fu_report_save(b);
+  y := public.fu_report_save(b||jsonb_build_object('kind','score','score_type','pre','pre_full',20,'pre_min',10,'rows',jsonb_build_array(jsonb_build_object('s',s[1],'pre',5,'cause','ก','fix','ข'),jsonb_build_object('s',s[2],'pre',5,'cause','ก','fix','ข'))));
+  begin perform public.fu_school(v); r:=r||'teacher school FAIL; '; exception when others then r:=r||'teacher refused; '; end;
+  begin perform public.fu_history(null); r:=r||'teacher history FAIL; '; exception when others then r:=r||'.'; end;
+  begin perform public.fu_history(dp); r:=r||'teacher dept history FAIL; '; exception when others then r:=r||'.'; end;
+  perform set_config('request.jwt.claims', json_build_object('sub',m,'role','authenticated')::text, true);
+  begin perform public.fu_school(v); r:=r||'parent FAIL; '; exception when others then r:=r||'parent refused; '; end;
+  perform set_config('request.jwt.claims', json_build_object('sub',hd,'role','authenticated')::text, true);
+  perform public.fu_pass(jsonb_build_array(jsonb_build_object('id',x->>'id','seen',x->>'updated_at')));
+  perform public.fu_group_action(v,dp,'time','submit','เรียบร้อย');
+  g := public.fu_group(v,dp)->'groups'->0;
+  begin perform public.fu_group_action(v,dp,'time','receive',null,(g->>'updated_at')::timestamptz); r:=r||'head receives FAIL; '; exception when others then r:=r||'head cannot receive; '; end;
+  begin perform public.fu_group_action(v,dp,'time','return','ไม่ดี',(g->>'updated_at')::timestamptz); r:=r||'head returns FAIL; '; exception when others then r:=r||'.'; end;
+  begin perform public.fu_school(v); r:=r||'head school FAIL; '; exception when others then r:=r||'head school refused; '; end;
+  begin perform public.fu_history(null); r:=r||'head school history FAIL; '; exception when others then r:=r||'.'; end;
+  r:=r||'head dept history '||(public.fu_history(dp)->0)::text||'; ';
+  perform set_config('request.jwt.claims', json_build_object('sub',e,'role','authenticated')::text, true);
+  begin perform public.fu_group_action(v,dp,'time','receive',null,(g->>'updated_at')::timestamptz); r:=r||'exec receives FAIL; '; exception when others then r:=r||'exec cannot receive; '; end;
+  r:=r||'exec reads '||jsonb_array_length(public.fu_school(v)->'reports')||'; ';
+  perform set_config('request.jwt.claims', json_build_object('sub',a,'role','authenticated')::text, true);
+  r:=r||'admin waiting '||(public.acad_todo()->>'fug')||'; ';
+  begin perform public.fu_group_action(v,dp,'time','receive',null,'2020-01-01'); r:=r||'stale FAIL; '; exception when others then r:=r||'stale '||sqlstate||'; '; end;
+  begin perform public.fu_group_action(v,dp,'time','return','x',(g->>'updated_at')::timestamptz); r:=r||'short reason FAIL; '; exception when others then r:=r||'short reason refused; '; end;
+  begin perform public.fu_group_action(v,dp,'score','receive',null,null); r:=r||'receive unsent FAIL; '; exception when others then r:=r||'unsent '||sqlstate||'; '; end;
+  perform public.fu_group_action(v,dp,'time','receive',null,(g->>'updated_at')::timestamptz);
+  j := public.fu_school(v); r:=r||'school group '||(j->'groups'->0->>'status')||' by '||((j->'groups'->0->>'received_name') is not null)||' reports '||jsonb_array_length(j->'reports')||' keys '||(select string_agg(k,',') from jsonb_object_keys(j->'reports'->0) k)||' row '||(select string_agg(k,',') from jsonb_object_keys(j->'reports'->0->'rows'->0) k)||'; ';
+  r:=r||'history '||(public.fu_history(null)->0)::text||'; ';
+  perform set_config('request.jwt.claims', json_build_object('sub',hd,'role','authenticated')::text, true);
+  begin perform public.fu_group_action(v,dp,'time','recall'); r:=r||'recall received FAIL; '; exception when others then r:=r||'recall received refused; '; end;
+  perform set_config('request.jwt.claims', json_build_object('sub',a,'role','authenticated')::text, true);
+  select q into g from jsonb_array_elements(j->'groups') q limit 1;
+  perform public.fu_group_action(v,dp,'time','return','แก้จำนวนคาบ',(g->>'updated_at')::timestamptz);
+  perform set_config('request.jwt.claims', json_build_object('sub',hd,'role','authenticated')::text, true);
+  r:=r||'head returned '||(public.acad_todo()->>'fugb')||' note '||(public.fu_group(v,dp)->'groups'->0->>'note')||'; ';
+  perform public.fu_report_action((x->>'id')::uuid,'return','แก้หน่อย'); r:=r||'head can send back after return; ';
+  reset role;
+  r:=r||'head notices '||(select count(*) from public.acad_notices where user_id=hd and tag='fu-group')||'; ';
+  -- size and time with a full school: 460 reports x 12 students
+  insert into public.fu_courses (code,name,credit) select 'ท8'||lpad(i::text,4,'0'),'วิชา',1 from generate_series(1,460) i;
+  insert into public.fu_reports (round_id,user_id,name,dept,kind,course_id,code,course,credit,rooms,status,total_periods,done_periods) select v,t,'ครูตัวอย่าง',dp,'time',k.id,k.code,k.name,1,array[rm],'passed',40,20 from public.fu_courses k where k.code like 'ท8____';
+  insert into public.fu_rows (report_id,student_id,name,grade,room,no,absent,cause,fix) select q.id, st.id, 'เด็กชายตัวอย่าง นามสกุลตัวอย่าง', st.grade, st.room, 1, 5, 'ขาดเรียนบ่อย ป่วย', 'นัดพบผู้ปกครอง' from public.fu_reports q cross join lateral (select * from public.students z where hashtext(z.id||q.code)%400=0 limit 12) st where q.code like 'ท8____';
+  select count(*) into nr from public.fu_rows;
+  perform set_config('request.jwt.claims', json_build_object('sub',a,'role','authenticated')::text, true); set local role authenticated;
+  t0:=clock_timestamp(); j:=public.fu_school(v); ms:=extract(epoch from clock_timestamp()-t0)*1000; r:=r||'full: '||nr||' rows '||round(ms)||' ms '||(length(j::text)/1024)||' KB; ';
+  t0:=clock_timestamp(); j:=public.fu_history(null); r:=r||'history '||round((extract(epoch from clock_timestamp()-t0)*1000)::numeric)||' ms; ';
+  reset role;
+  r:=r||'bad '||(select count(*) from pg_proc p2 join pg_namespace s2 on s2.oid=p2.pronamespace where (p2.proname like 'fu\_%' or p2.proname='acad_todo') and (has_function_privilege('anon',p2.oid,'execute') or (s2.nspname='private' and has_function_privilege('authenticated',p2.oid,'execute')) or not ('search_path=""'=any(p2.proconfig))))||' table grants '||(select count(*) from information_schema.role_table_grants where table_schema='public' and table_name like 'fu\_%' and grantee in ('anon','authenticated'));
+  raise exception 'ROLLED BACK %', r;
+end $$;

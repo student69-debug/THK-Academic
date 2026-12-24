@@ -763,6 +763,18 @@ t('TK Follow Up part 2: counts with and without repeats, missing subjects, group
   const h = groupMemo([R({ rows: [w('1', 5, 12)] })], { term: '2/2569', no: 1 }, 'กลุ่ม<u>', '', 0, 'ความเห็น<s>');
   for (const x of ['<b>x', 'x<b>', 'ก<b>', 'ครู<i>', '<u>', '<s>']) assert.ok(!h.includes(x), x);
 });
+t('TK Follow Up part 3: students at risk by score / time / both, counted once and with repeats; prints escaped', () => {
+  const { flat, counts, by, people, schoolMemo, riskSheet } = ctx.FU._test;
+  const w = (s, g, o) => ({ student_id: s, name: 'ก<b>', grade: g, room: 1, no: 1, pre: 5, mid: 5, absent: 9, ...o });
+  const R = (o) => ({ user: 'a', name: 'ครู', kind: 'score', status: 'passed', dept: 'คณิต<i>', code: 'ค<u>', course: 'x', course_id: 'c1', rooms: ['4/1'], score_type: 'both', pre_min: 10, mid_min: 10, rows: [], ...o });
+  const reps = [R({ rows: [w('1', 4), w('2', 5)] }), R({ dept: 'ไทย', code: 'ท1', rows: [w('1', 4)] }), R({ kind: 'time', total_periods: 40, done_periods: 20, rows: [w('1', 4), w('3', 4)] })], l = flat(reps), c = counts(l);
+  assert.deepEqual([c.score, c.time, c.both, c.any, c.n, c.sn, c.tn], [2, 2, 1, 3, 5, 3, 2]);
+  const d = by(l, (x) => x.r.dept); assert.equal(d.map((x) => [x.score, x.time, x.both, x.any, x.n].join()).join(' '), '2,2,1,3,4 1,0,0,1,1');
+  assert.deepEqual(['any', 'score', 'time', 'both'].map((k) => people(l, k).length), [3, 2, 2, 1]); assert.equal(people(l).map((p) => p.w.grade).join(), '4,4,5');
+  const h = schoolMemo(l, reps, { term: '2/2569', no: 1 }, 'x<s>', { got: 1, all: 4 }) + riskSheet(people(l), { term: '2/2569', no: 1 }, 'กลุ่มเสี่ยง', 'x<s>');
+  for (const x of ['ก<b>', 'คณิต<i>', 'ค<u>', '<s>']) assert.ok(!h.includes(x), x);
+  assert.equal(h.split('class="svq').length - 1, 3);   // memo + one sheet per grade
+});
 t('TK Follow Up: the page never reads the tables, the database keeps them closed', () => {
   const m = fs.readFileSync(new URL('../db/migrations/20261224120000_follow_up.sql', import.meta.url), 'utf8'), j = fs.readFileSync(new URL('../js/followup.js', import.meta.url), 'utf8');
   assert.ok(!j.includes('.from(') && !/create policy/.test(m) && /revoke all on public\.%I from public, anon, authenticated/.test(m) && !/'40001'/.test(m));

@@ -689,3 +689,8 @@ textarea.input[id^="fu-"]{height:auto;padding:10px 12px;line-height:1.5}
 .fu-two .tbl th:first-child,.fu-two .tbl td:first-child{text-align:left;width:38%}
 .fu-two .tbl{table-layout:fixed;min-width:0;width:100%}
 @media (max-width:640px){.fu-two .tbl th,.fu-two .tbl td{padding:8px 2px}.fu-two .tbl th:first-child,.fu-two .tbl td:first-child{width:32%}}
+.tbl.fu-of td{vertical-align:top}.tbl.fu-of td:first-child{min-width:130px}.tbl.fu-of td+td{min-width:190px}
+#fu-rl td:nth-child(2){min-width:170px}#fu-rl td:nth-child(n+5){min-width:130px}
+#fu-risk{scroll-margin-top:84px}
+@media (max-width:640px){.fu-two .tbl th{font-size:11.5px;padding:8px 1px}.fu-two .tbl th:first-child,.fu-two .tbl td:first-child{width:28%}
+.tbl.fu-of thead{display:none}.tbl.fu-of tr{display:block;padding:10px 0;border-bottom:1px solid var(--ink-100,#eef1f6)}.tbl.fu-of td{display:block;border:0;padding:6px 0;min-width:0!important}.tbl.fu-of td:first-child{font-weight:600}.tbl.fu-of td[data-l]::before{content:attr(data-l);display:block;font-size:13px;color:var(--ink-500,#5b6675);margin-bottom:4px}}
