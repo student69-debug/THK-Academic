@@ -265,7 +265,7 @@
   /* ---------- A4 report (one page, drawn from the saved text) ---------- */
   function sheet(c) {
     const st = (it) => (it.ok ? '✓ ปกติ' : '⚠ พบปัญหา');
-    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261224p" alt=""><div><h2>แบบนิเทศบรรยากาศภายในห้องเรียนเพื่อส่งเสริมการเรียนรู้ของนักเรียน</h2>
+    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261224q" alt=""><div><h2>แบบนิเทศบรรยากาศภายในห้องเรียนเพื่อส่งเสริมการเรียนรู้ของนักเรียน</h2>
       <div>ภาคเรียนที่ ${esc(c.term)} · โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>
       <table><tr><td>ห้อง <b>${esc(c.room_code)}</b>${c.room_name ? ' ' + esc(c.room_name) : ''}${c.building ? ' · ' + esc(c.building) : ''} · ${esc(homesText(c.homes))}</td>
         <td style="width:38%">วันที่ ${fmtDate(c.at_date)}${c.at_time ? ' เวลา ' + esc(c.at_time.slice(0, 5)) + ' น.' : ''}</td></tr>
@@ -320,11 +320,16 @@
       }
       const canvas = await window.html2canvas(stage, { scale: 2, useCORS: true, backgroundColor: '#fff' });
       const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), pagePx = Math.floor(canvas.width * 297 / 210);
-      for (let y = 0; y < canvas.height; y += pagePx) {
-        const part = document.createElement('canvas'); part.width = canvas.width; part.height = Math.min(pagePx, canvas.height - y);
+      // cut between rows / lines, never through one; pages after the first start 10 mm down
+      const top = stage.getBoundingClientRect().top, ends = [...stage.querySelectorAll('tr,p,li,h2,h3,.signs,.pics')].map((x) => Math.ceil((x.getBoundingClientRect().bottom - top) * 2) + 2), gap = Math.round(canvas.width * 10 / 210);
+      for (let y = 0; y < canvas.height;) {
+        const room = y ? pagePx - 2 * gap : pagePx; let end = Math.min(canvas.height, y + room);
+        if (end < canvas.height) end = Math.max(...ends.filter((e) => e <= y + room - (y ? 0 : gap) && e > y + room / 2), 0) || end;
+        const part = document.createElement('canvas'); part.width = canvas.width; part.height = end - y;
         part.getContext('2d').drawImage(canvas, 0, -y);
         if (y) doc.addPage();
-        doc.addImage(part.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, part.height * 210 / canvas.width);
+        doc.addImage(part.toDataURL('image/jpeg', 0.9), 'JPEG', 0, y ? 10 : 0, 210, part.height * 210 / canvas.width);
+        y = end;
       }
       doc.setProperties(props);
       doc.save(name);

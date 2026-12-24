@@ -237,7 +237,7 @@ t('แผนการสอน: PDF only, 20 MB, 10 files; send only an editable
 t('แผนการสอน: menu, route and bell lines are wired in app.js', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.ok(app.includes("a('lp', 'file-text', 'แผนการสอน')") && app.includes("if (path === 'lp') return LP.page(q);"));
-  assert.ok(app.includes("rpc('lp_inbox')") && app.includes('lines.lp = lpWait') && app.includes('Store.loadLp(), Store.loadSigns()]'));
+  assert.ok(app.includes("rpc('lp_inbox')") && app.includes('lines.lp = lpWait') && app.includes('Store.loadLp(), Store.loadSigns()'));
   const lp = fs.readFileSync(new URL('../js/lessonplan.js', import.meta.url), 'utf8');
   assert.ok(lp.includes("isManager() ? [['settings'") && lp.includes("Store.isAdmin('lp') ? settingsPage() : duePage()") && lp.includes("rpc('lp_due_save'") && lp.includes("rpc('lp_manager_set'"), 'ผู้กำหนดเวลาส่ง: due dates only');
 });
@@ -281,7 +281,7 @@ t('วิจัยในชั้นเรียน: item scores within the max,
   const mig = fs.readFileSync(new URL('../db/migrations/20261223040000_rs_rubric_2569.sql', import.meta.url), 'utf8');
   assert.equal((mig.match(/^    '/gm) || []).length, 20, 'school rubric = 20 items');
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), rs = fs.readFileSync(new URL('../js/research.js', import.meta.url), 'utf8');
-  assert.ok(app.includes("a('rs', 'microscope', 'วิจัยในชั้นเรียน')") && app.includes("if (path === 'rs') return RS.page(q);") && app.includes('|lp|rs|'));
+  assert.ok(app.includes("a('rs', 'microscope', 'วิจัยในชั้นเรียน')") && app.includes("if (path === 'rs') return RS.page(q);") && app.includes('|lp|rs|ev|'));
   assert.ok(rs.includes("CL.html('rs')") && !/\.from\('rs_\w+'\)\.(insert|update|delete|upsert)/.test(rs), 'writes only through rs_* functions');
   assert.ok(!/(^|[^.\w])(confirm|alert|prompt)\(/m.test(rs), 'no browser pop-ups');
   const sql = fs.readFileSync(new URL('../db/migrations/20261223010000_classroom_research.sql', import.meta.url), 'utf8');
@@ -317,7 +317,7 @@ t('ข่าวสาร / ปฏิทิน: Monday-first month grid, multi-da
 vm.runInContext(fs.readFileSync(new URL('../js/changelog.js', import.meta.url), 'utf8'), ctx);
 t('ผู้ดูแลแต่ละเมนู: each page asks for its own menu, the database too, only main admins set it', () => {
   const rd = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-  for (const [f, m] of Object.entries({ lessonplan: 'lp', mockexam: 'mx', news: 'news', online: 'ol', research: 'rs', substitute: 'sub', supervise: 'sv', timetable: 'tt' })) {
+  for (const [f, m] of Object.entries({ lessonplan: 'lp', mockexam: 'mx', news: 'news', online: 'ol', research: 'rs', examval: 'ev', substitute: 'sub', supervise: 'sv', timetable: 'tt' })) {
     const calls = rd(`js/${f}.js`).match(/\bS(?:tore)?\.isAdmin\([^)]*\)/g) || [];
     assert.ok(calls.length && calls.every((c) => c.endsWith(`.isAdmin('${m}')`)), f + ' ' + calls);
   }
@@ -330,7 +330,7 @@ t('ผู้ดูแลแต่ละเมนู: each page asks for its own 
 });
 t('ประวัติการเปลี่ยนแปลง: every menu has entries and a history tab; newest date first; text escaped', () => {
   const CL = ctx.window.CL || ctx.CL;
-  for (const k of ['home', 'sv', 'lp', 'rs', 'tt', 'sub', 'ol', 'news', 'cal', 'admins']) assert.ok((CL.LOG[k] || []).length && CL.LOG[k].every(([d, x]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && x), k);
+  for (const k of ['home', 'sv', 'lp', 'rs', 'ev', 'tt', 'sub', 'ol', 'news', 'cal', 'admins']) assert.ok((CL.LOG[k] || []).length && CL.LOG[k].every(([d, x]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && x), k);
   CL.LOG.zz = [['2026-01-01', 'old'], ['2026-12-01', '<b>new</b>']];
   const h = CL.html('zz'); assert.ok(h.indexOf('&lt;b&gt;new') < h.indexOf('old') && !h.includes('<b>new'));
   const src = (f) => fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8');
@@ -718,5 +718,24 @@ t('แผนการสอน: แบบบันทึกผลการตร
   const m2 = fs.readFileSync(new URL('../db/migrations/20261223010000_lp_review_post.sql', import.meta.url), 'utf8');
   assert.ok(/r\.kind in \(''plan'', ''post''\)/.test(m2) && !/'40001'/.test(m2), 'database: lp_check refuses both kinds');
   assert.ok(L.sheet({ kind: 'post', term: '2/2569', review: {} }).includes('บันทึกหลังแผน'));
+});
+vm.runInContext(fs.readFileSync(new URL('../js/examval.js', import.meta.url), 'utf8'), ctx);
+t('ประเมินการจัดสอบ: mean / SD / level, one missing answer found, ไม่พบปัญหา alone, report escaped', () => {
+  const { stat, levelOf, results, pickProblem, emptyAnswer, missing, lines, sheet } = ctx.EV._test;
+  assert.deepEqual({ ...stat([0, 0, 1, 1, 2]) }, { n: 4, mean: 4.25, sd: 0.96 }); assert.equal(stat([0, 0, 0, 0, 1]).sd, 0); assert.equal(stat([0, 0, 0, 0, 0]).mean, null);
+  assert.deepEqual([4.51, 4.5, 3.51, 2.5, 1.5].map(levelOf), ['มากที่สุด', 'มาก', 'มาก', 'น้อย', 'น้อยที่สุด']);
+  assert.deepEqual([...pickProblem(['a', 'b'], 'none', 'none')], ['none']); assert.deepEqual([...pickProblem(['none'], 'a', 'none')], ['a']); assert.deepEqual([...pickProblem(['a'], 'a', 'none')], []);
+  const F = { statuses: ['ครู'], depts: ['ไทย'], sides: [{ name: 'ก', items: ['1', '2'] }, { name: 'ข', items: ['3'] }], problems: ['p', 'none'], none: 'none', texts: ['t'] };
+  const a = emptyAnswer(F, 'ไทย'); assert.equal(a.dept, 'ไทย'); assert.equal(missing(F, a).step, 1); a.statuses = ['ครู']; a.scores = [5, null, 4]; assert.equal(missing(F, a).msg, 'ยังไม่ได้ตอบข้อ 2'); a.scores[1] = 3; assert.equal(missing(F, a).step, 3); a.problems = ['none']; assert.equal(missing(F, a), null);
+  const r = results(F, [[0, 0, 0, 0, 3], [0, 0, 3, 0, 0], [0, 0, 0, 3, 0]]); assert.equal(r.sides[0].mean, 4); assert.equal(r.sides[0].sd, 1.1); assert.equal(r.all.mean, 4);
+  assert.deepEqual([...lines(' a \n\n b')], ['a', 'b']);
+  const h = sheet({ title: 'แบบประเมินผล', subtitle: '<x>', form: F }, { n: 3, statuses: { 'ครู': 3 }, depts: { 'ไทย': 3 }, problems: { p: 1 }, notes: ['<b>n'], texts: [['<i>z']] }, r, { staff: 9, done: 3 });
+  assert.ok(!/<x>|<b>n|<i>z/.test(h) && h.includes('33.3') && h.includes('ผู้ตอบแบบประเมิน 3 คน จากบุคลากร 9 คน'));
+});
+t('ประเมินการจัดสอบ: anonymous in the database, writes and reads only through functions', () => {
+  const m = fs.readFileSync(new URL('../db/migrations/20261224110000_exam_eval.sql', import.meta.url), 'utf8'), j = fs.readFileSync(new URL('../js/examval.js', import.meta.url), 'utf8');
+  const tab = m.slice(m.indexOf('create table public.ev_answers'), m.indexOf('create index ev_answers_form')); assert.ok(!/user|timestamp|by_/.test(tab), 'answers carry no person and no time');
+  const sum = m.slice(m.indexOf('create function public.ev_summary'), m.indexOf('create function public.ev_who')); assert.ok(!sum.includes('ev_links') && sum.includes('if n < 3'));
+  assert.ok(!j.includes('.from(') && /revoke all on public\.ev_forms, public\.ev_answers, public\.ev_links/.test(m));
 });
 console.log(`${n} pass`);
