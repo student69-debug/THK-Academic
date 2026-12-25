@@ -89,7 +89,7 @@
   }
 
   /* ---------- A4 ---------- */
-  const top = (t, sub) => `<div class="hd"><img src="img/school.png?v=20261227c" alt=""><div><h2>${t}</h2><div>${sub}</div><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
+  const top = (t, sub) => `<div class="hd"><img src="img/school.png?v=20261227d" alt=""><div><h2>${t}</h2><div>${sub}</div><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>`;
   const signs = (l) => `<div class="signs">${l.map((x) => `<div><div class="ln">ลงชื่อ ..............................</div><div>(..............................)</div><div>${x}</div></div>`).join('')}</div>`;
   const sideRows = (s) => K.SIDES.map(([k, t, it]) => `<tr><td>${esc(t)}</td><td class="c">${it.length * 5}</td><td class="c">${K.num2(s[k])}</td><td class="c">${s[k] == null ? '—' : pct(s[k], it.length * 5) + '%'}</td></tr>`).join('');
   function summary(term, scope, G, groups, l) {

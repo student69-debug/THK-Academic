@@ -296,5 +296,5 @@
     rooms.forEach((x) => roomSheet(wb, b, x)); wb.worksheets.slice(cs.length).forEach((ws) => ws.eachRow((r) => r.eachCell((c) => { c.font = { ...c.font, name: 'TH Sarabun New', size: 14 }; }))); cs.forEach(([g, ws]) => coverSheet(ws, b, g));
   }
 
-  window.GB = { page, loadExcel, saveBook, _test: { gradeOf, result, stats, sheet, cover, coverData, levels, fillBook } };
+  window.GB = { page, stats, loadExcel, saveBook, _test: { gradeOf, result, stats, sheet, cover, coverData, levels, fillBook } };
 })();

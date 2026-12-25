@@ -885,4 +885,16 @@ t('นิเทศการจัดการเรียนรู้ report: le
   const x = R.excel(l, R.byDept(l), [{ dept: 'ก', name: 'a', by_name: 'b', level: 'head', day: '', starts: '', ends: '', course: '', grade: 1, room: 1, status: 'waiting' }], pr); assert.equal(Object.values(x).map((r) => r.length).join(), '2,4,5,1,4'); assert.equal(x['รายบุคคล'][0]['เพื่อนครู (เฉลี่ย)'], 85);
 });
 
+vm.runInContext(fs.readFileSync(new URL('../js/planreport.js', import.meta.url), 'utf8'), ctx);
+t('ประกอบรายงานแผน: the owner\'s table (mean, S.D., %), E1/E2 of complete students only, ten highest, escaped', () => {
+  const R = ctx.PR._test, full = { pre: 20, mid: 20, post: 30, final: 30 }, tot = { 4: 80, 3.5: 75, 3: 70, 2.5: 65, 2: 60, 1.5: 55, 1: 50 }; let no = 0;
+  const room = (r, c) => c.flatMap((n, i) => Array.from({ length: n }, () => { const g = [4, 3.5, 3, 2.5, 2, 1.5, 1][i], x = tot[g] - 30; return { id: String(38000 + ++no), name: '<b>' + no, grade: 2, room: r, no, pre: 10, mid: 10, post: x, final: 10, transfer: null, flag: '' }; }));
+  const st = [...room(4, [21, 6, 5, 3, 2, 1, 0]), ...room(24, [16, 3, 4, 1, 2, 2, 2])]; st.push({ ...st[0], id: 'w', final: null }, { ...st[0], id: 'r', flag: 'ร' }); st[1].final = 25;
+  const b = { code: '<i>', course: 'x', term: '2/2569', name: '<u>', credit: 1, rooms: ['2/24', '2/4'], full, students: st }, d = R.build(b), a = d.rooms[0], z = d.rooms[1];
+  assert.equal([a.room, a.n, a.avg.toFixed(2), a.sd.toFixed(2), a.p[0].toFixed(2), a.no].join(), '2/4,38,3.50,0.70,55.26,1'); assert.equal([z.n, z.avg.toFixed(2), z.sd.toFixed(2)].join(), '30,3.27,1.01');
+  assert.equal(a.c.map((x) => (x == null ? '-' : x)).join(), '21,6,5,3,2,1,-,-'); assert.equal([d.all.n, d.top34, d.wait, d.total].join(), '68,55,1,70');
+  assert.equal([d.e1.n, d.e1.full, d.e2.n, d.e2.full, d.e2.avg.toFixed(2)].join(), '68,70,68,30,10.22'); assert.equal(d.best.length + ' ' + d.best[0].total + ' ' + d.best[0].id, '10 95 38002'); assert.equal(d.best[0].room, '2/4'); assert.ok(d.tie > 0);
+  const h = R.sheet(b, d) + R.word(b, d); assert.ok(!/<b>\d|<i>|<u>|NaN|undefined/.test(h)); assert.ok(h.includes('55.26')); assert.equal(R.build({ ...b, students: [] }).all.n, 0);
+});
+
 console.log(`${n} pass`);
