@@ -265,7 +265,7 @@
   /* ---------- A4 report (one page, drawn from the saved text) ---------- */
   function sheet(c) {
     const st = (it) => (it.ok ? '✓ ปกติ' : '⚠ พบปัญหา');
-    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261226n" alt=""><div><h2>แบบนิเทศบรรยากาศภายในห้องเรียนเพื่อส่งเสริมการเรียนรู้ของนักเรียน</h2>
+    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261226o" alt=""><div><h2>แบบนิเทศบรรยากาศภายในห้องเรียนเพื่อส่งเสริมการเรียนรู้ของนักเรียน</h2>
       <div>ภาคเรียนที่ ${esc(c.term)} · โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>
       <table><tr><td>ห้อง <b>${esc(c.room_code)}</b>${c.room_name ? ' ' + esc(c.room_name) : ''}${c.building ? ' · ' + esc(c.building) : ''} · ${esc(homesText(c.homes))}</td>
         <td style="width:38%">วันที่ ${fmtDate(c.at_date)}${c.at_time ? ' เวลา ' + esc(c.at_time.slice(0, 5)) + ' น.' : ''}</td></tr>
