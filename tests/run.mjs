@@ -829,6 +829,13 @@ t('แบบฟอร์มสรุป มส.: only students under 80 %, perio
   assert.equal(ctx.FU._test.msRows([r]).map((x) => [x.id, x.absent, x.over, x.room, x.course].join(':')).join(' '), '1:12:4:ม.1/2:ค1 x 3:9:1:ม.1/2:ค1 x');
   assert.ok(fs.existsSync(new URL('../files/followup/memo-ms-2-2569.docx', import.meta.url)));
 });
+t('ปพ.5 of a subject without credit: pass / fail cover of the guidance office, grades elsewhere untouched', () => {
+  const { cover, coverData, result, sheet } = ctx.GB._test, st = (room, n, p) => Array.from({ length: n }, (_, i) => ({ id: room + '-' + i, name: 'น', grade: 1, room, ...p })), full = { pre: 20, mid: 20, post: 30, final: 30 };
+  const b = { term: '2/2569', credit: 0, dept: 'กิจกรรมพัฒนาผู้เรียน', code: 'ก21902', course: 'แนะแนว2', name: 'ครู', rooms: ['1/1', '1/9', '1/10', '1/11'], full: { ...full }, students: [...st(1, 39, { flag: 'ผ' }), ...st(1, 1, { flag: 'มผ' }), ...st(9, 1, { pre: 10, mid: 10, post: 15, final: 15 }), ...st(9, 1, { pre: 1, mid: 1, post: 1, final: 1 }), ...st(10, 2, {})] };
+  assert.equal(coverData(b, '1').rows.map((r) => [r.c['ผ'], r.c['มผ'], r.all].join()).join(' '), '39,1,40 1,1,2 0,0,0 0,0,0'); const h = cover(b, '1');
+  assert.ok(h.includes('ม.1/1,9-11') && h.includes('งานแนะแนว (กิจกรรมพัฒนาผู้เรียน)') && h.includes('หัวหน้างานแนะแนว') && h.includes('<td>97.5</td>') && !h.includes('เกรดเฉลี่ย') && sheet(b, '1/1').includes('ไม่ผ่าน'));
+  assert.equal(result({ flag: 'ผ' }, full).grade, null); assert.ok(cover({ ...b, credit: 1, full: { ...full } }, '1').includes('เกรดเฉลี่ย'));
+});
 t('ปพ.5 cover: a line per room, sums as in the school file, one cover per class level', () => {
   const { cover, coverData, levels } = ctx.GB._test, full = { pre: 20, mid: 20, post: 30, final: 30 }, mk = (room, n, p) => Array.from({ length: n }, (_, i) => ({ id: room + '-' + i, grade: 1, room, ...p })), A = { pre: 20, mid: 20, post: 25, final: 25 }, B35 = { pre: 15, mid: 15, post: 23, final: 23 };
   const b = { term: '1/2569', credit: 0.5, dept: 'การงานอาชีพ', code: 'ง21101', course: 'x <b>', name: 'ครู', rooms: ['1/9', '1/1'], full, students: [...mk(1, 38, A), ...mk(1, 1, B35), ...mk(1, 1, { flag: 'ร' }), ...mk(9, 34, A), ...mk(9, 5, B35), ...mk(9, 1, { pre: 15, mid: 15, post: 20, final: 21 })] }, d = coverData(b, '1');
