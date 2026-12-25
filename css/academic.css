@@ -694,3 +694,7 @@ textarea.input[id^="fu-"]{height:auto;padding:10px 12px;line-height:1.5}
 #fu-risk{scroll-margin-top:84px}
 @media (max-width:640px){.fu-two .tbl th{font-size:11.5px;padding:8px 1px}.fu-two .tbl th:first-child,.fu-two .tbl td:first-child{width:28%}
 .tbl.fu-of thead{display:none}.tbl.fu-of tr{display:block;padding:10px 0;border-bottom:1px solid var(--ink-100,#eef1f6)}.tbl.fu-of td{display:block;border:0;padding:6px 0;min-width:0!important}.tbl.fu-of td:first-child{font-weight:600}.tbl.fu-of td[data-l]::before{content:attr(data-l);display:block;font-size:13px;color:var(--ink-500,#5b6675);margin-bottom:4px}}
+/* follow up settings: criteria + checkers of one group in one box, two groups per row on computers */
+.fu-pairs{display:grid;gap:12px}@media(min-width:900px){.fu-pairs{grid-template-columns:1fr 1fr}}
+.fu-dp{border:1px solid var(--ink-100,#e3e7ef);border-radius:12px;padding:12px;display:grid;gap:10px;align-content:start;min-width:0}
+.fu-dp .fu-num{flex:1 1 90px;max-width:150px}.fu-dps{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.fu-dps .find-sel{flex:0 1 170px}
