@@ -239,7 +239,7 @@
     const dots = '<span class="rs-dots"></span>';
     const long = (s.note || '').length + (s.note || '').split('\n').length * 60 + (w.title || '').length > 700;   // a long note = slightly smaller type, still one page
     return `<div class="svq rsq${long ? ' rsq-sm' : ''}"><div class="rsq-qr">${qr || ''}<div>สแกนเปิดงานวิจัย</div></div>
-      <div class="hd"><img src="img/school.png?v=20261225e" alt=""></div>
+      <div class="hd"><img src="img/school.png?v=20261225f" alt=""></div>
       <h2 style="text-align:center;margin-top:6px">แบบประเมินคุณภาพงานวิจัยในชั้นเรียน</h2>
       <p style="text-indent:2em;margin:4px 0">แบบประเมินฉบับนี้มีวัตถุประสงค์เพื่อประเมินความสมบูรณ์/ความถูกต้องของรายงานการวิจัยในชั้นเรียน</p>
       <p style="margin:2px 0"><b>ชื่อผู้วิจัย</b> ${esc(w.name || '')} &nbsp; <b>ปีการศึกษา</b> ${esc(String(term.term).split('/')[1] || '')} (ภาคเรียนที่ ${esc(term.term)})</p>
@@ -384,7 +384,7 @@
   function sheet(term, rows, byDept, dp, jn) {
     const list = rows.filter((r) => r.status === 'sent' && (!dp || (r.dept || NODEPT) === dp)), max = maxOf(term.rubric);
     const ln = '<div class="ln">ลงชื่อ ......................................................</div><div>(......................................................)</div>';
-    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261225e" alt=""><div><h2>สรุปผลการประเมินงานวิจัยในชั้นเรียน ภาคเรียนที่ ${esc(term.term)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม${dp ? ' · กลุ่มสาระ' + esc(dp) : ''}${jn ? ' · ผู้ตรวจ ' + esc(jn) : ''}</div></div></div>
+    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261225f" alt=""><div><h2>สรุปผลการประเมินงานวิจัยในชั้นเรียน ภาคเรียนที่ ${esc(term.term)}</h2><div>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม${dp ? ' · กลุ่มสาระ' + esc(dp) : ''}${jn ? ' · ผู้ตรวจ ' + esc(jn) : ''}</div></div></div>
       <b>1. สรุปตามกลุ่มสาระ</b><table><thead><tr><th>กลุ่มสาระ</th><th style="width:12%">ครู</th><th style="width:12%">ส่งแล้ว</th><th style="width:12%">ตรวจแล้ว</th><th style="width:16%">คะแนนเฉลี่ย</th></tr></thead><tbody>
       ${byDept.filter((g) => !dp || g.name === dp).map((g) => `<tr><td>${esc(g.name)}</td><td>${g.all}</td><td>${g.sent}</td><td>${g.scored}</td><td>${fmt(g.avg)}</td></tr>`).join('')}</tbody></table>
       <b>2. ผลการประเมินรายบุคคล (คะแนนเต็ม ${max})</b><table><thead><tr><th style="width:6%">ที่</th><th style="width:24%">ชื่อ-นามสกุล</th><th>ชื่อเรื่อง</th><th style="width:14%">วิทยฐานะ</th><th style="width:9%">คะแนน</th><th style="width:13%">ระดับคุณภาพ</th></tr></thead><tbody>

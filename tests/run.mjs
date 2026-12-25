@@ -745,6 +745,7 @@ t('TK Follow Up: criterion, missing score, class time, rooms, memo escaped and w
   assert.equal(lack(10, 7.5), 2.5); assert.equal(lack(10, 10), 0); assert.equal(lack(null, 3), null); assert.equal(lack(10, null), null);
   assert.deepEqual({ ...timeOf(9, 30, 60) }, { came: 21, pct: 70, left: 3 }); assert.equal(timeOf(31, 30, 60), null);
   assert.equal(risk(timeOf(13, 30, 60)).startsWith('หมดสิทธิ์สอบ'), true); assert.equal(risk(timeOf(9, 30, 60)), 'ต่ำกว่า 80%'); assert.equal(risk(timeOf(6, 30, 60)), 'เฝ้าระวัง');
+  const { typeOf } = ctx.FU._test; assert.equal([typeOf({}), typeOf({ pre_pct: 20 }), typeOf({ mid_full: 20, pre_pct: null }), typeOf({ pre_pct: 20, mid_pct: 20 })].join(), ',pre,mid,both');
   const { parsePaste } = ctx.FU._test, J = (x) => JSON.stringify(x), ids = new Set(['12345', '12346', '12347']);
   assert.equal(J(parsePaste('5\r\n\r\n7.5\r\n', 2, ids).rows.map((r) => r.v)), '[[5],[null],[7.5]]');   // a blank cell keeps the places
   assert.equal(J(parsePaste('ก่อนเรียน\tกลางภาค\n5\t6\n-\t8', 2, ids).rows.map((r) => r.v)), '[[5,6],[null,8]]');
