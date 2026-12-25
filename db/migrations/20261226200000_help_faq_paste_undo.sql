@@ -1,0 +1,1 @@
+update public.help_faq set answer = answer || ' · วางหรืออัปโหลดผิดไฟล์ กดปุ่ม "ย้อนกลับ" เหนือรายชื่อ คะแนนเดิมกลับมา (ใช้ได้จนกว่าจะรีเฟรชหรือปิดหน้า)', keywords = keywords || array['อัปโหลดผิดไฟล์','วางคะแนนผิด','ย้อนกลับ excel'] where question = 'TK Follow Up วางคะแนนจาก Excel คัดลอกคะแนนทั้งห้องมาใส่' and answer not like '%"ย้อนกลับ"%';

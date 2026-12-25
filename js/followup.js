@@ -62,14 +62,16 @@
     await AS.run;
   }
   async function settle() { clearTimeout(AS.t); AS.job = null; while (AS.run) await AS.run; }   // before a save / delete by hand
-  // undo of "ใส่คะแนนทั้งห้อง", the last 20 of one report / book (key). Only boxes that still hold the filled score go back: what was corrected since stays
+  // undo of ใส่คะแนนทั้งห้อง, a paste or an uploaded file: the last 20 of one report / book (key).
+  // cells = [student, column, score before, score put in]. Only boxes that still hold the filled score go back: what was corrected since stays
   const UN = { key: '', l: [] };
   const undoBtn = `<button type="button" class="btn secondary" id="fill-undo" hidden></button>`;
-  function undoUi(key) { const b = $('#fill-undo'), n = UN.key === key ? UN.l.length : 0; if (!b) return; b.hidden = !n; b.innerHTML = icon('undo-2', 'i16') + `ย้อนกลับ ม.${n ? esc(UN.l[n - 1].room) : ''} (${n})`; UI.refreshIcons(); }
+  function remember(key, name, cells) { if (!cells.length) return; if (UN.key !== key) Object.assign(UN, { key, l: [] }); UN.l.push({ name, cells }); UN.l.splice(0, UN.l.length - 20); }
+  function undoUi(key) { const b = $('#fill-undo'), n = UN.key === key ? UN.l.length : 0; if (!b) return; b.hidden = !n; b.innerHTML = icon('undo-2', 'i16') + `ย้อนกลับ ${n ? esc(UN.l[n - 1].name) : ''} (${n})`; UI.refreshIcons(); }
   function undoFill({ key, get, put, done }) {
     const u = UN.key === key && UN.l.pop(); if (!u) return;
     const l = u.cells.filter(([id, k, , v]) => num(get(id, k)) === v), kept = u.cells.length - l.length; l.forEach(([id, k, old]) => put(id, k, old ?? ''));
-    UI.toast(`ย้อนกลับ ม.${u.room} แล้ว ${l.length} ช่อง${kept ? ` · ${kept} ช่องที่แก้ไปแล้วคงไว้` : ''}`, 'success'); done();
+    UI.toast(`ย้อนกลับ ${u.name} แล้ว ${l.length} ช่อง${kept ? ` · ${kept} ช่องที่แก้ไปแล้วคงไว้` : ''}`, 'success'); done();
   }
   // one score for everybody in the room; a box left empty changes nothing
   function fillRoom({ key, room, list, keys, max, get, put, what = 'คะแนน', done }) {
@@ -78,12 +80,12 @@
       onSubmit: async () => {
         const all = $('[name=fr]:checked', d.form).value === 'all', l = $$('[data-fr]', d.form).map((x) => [x.dataset.fr, num(x.value)]).filter(([, v]) => v != null); if (!l.length) throw new Error('กรอกอย่างน้อย 1 ช่อง');
         const set = new Set(), cells = []; l.forEach(([k, v]) => { if (v < 0 || (max[k] != null && v > max[k])) throw new Error('ตัวเลขเกินที่กำหนด'); }); l.forEach(([k, v]) => list.forEach((p) => { const old = num(get(p.id, k)); if (all ? old !== v : old == null) { cells.push([p.id, k, old, v]); put(p.id, k, v); set.add(p.id); } }));
-        if (cells.length) { if (UN.key !== key) Object.assign(UN, { key, l: [] }); UN.l.push({ room, cells }); UN.l.splice(0, UN.l.length - 20); }
+        remember(key, 'ม.' + room, cells);
         UI.toast(set.size ? `ใส่${what}แล้ว ${set.size} คน` : 'ไม่มีช่องที่ต้องเปลี่ยน', set.size ? 'success' : 'info'); if (set.size) done();
       } });
   }
   // put scores from a paste / a file into sheet[id][key]; asks before changing typed ones. true = done
-  async function applyScores(P, { keys, k0 = 0, here = [], at = 0, sheet, max, alive }) {
+  async function applyScores(P, { key, keys, k0 = 0, here = [], at = 0, sheet, max, alive }) {
     const l = [], cells = (id, v, from) => v.forEach((x, i) => { if (x != null && keys[from + i]) l.push([id, keys[from + i][0], x]); });
     if (P.byId) P.rows.forEach((r) => cells(r.id, r.v, r.v.length < keys.length ? k0 : 0));
     else P.rows.slice(0, here.length - at).forEach((r, i) => cells(here[at + i].id, r.v, k0));
@@ -91,7 +93,8 @@
     const over = l.filter(([id, x, v]) => { const o = num((sheet[id] || {})[x]); return o != null && o !== v; }).length;
     if (over && !(await UI.confirm(`มีคะแนนเดิม ${over} ช่องที่จะถูกเปลี่ยน`, { title: 'ใส่ทับคะแนนเดิม', tone: 'warn', ok: 'ใส่ทับ' }))) return false;
     if (!alive()) return false;
-    l.forEach(([id, x, v]) => { sheet[id] = { ...sheet[id], [x]: v }; });
+    const was = new Map(); l.forEach(([id, x, v]) => { const c = was.get(id + x); was.set(id + x, [id, x, c ? c[2] : num((sheet[id] || {})[x]), v]); sheet[id] = { ...sheet[id], [x]: v }; });
+    remember(key, here.length ? 'การวาง' : 'การอัปโหลด', [...was.values()].filter(([, , o, v]) => o !== v));
     const people = new Set(l.map(([id]) => id)).size, extra = P.byId ? P.other : Math.max(0, P.rows.length - (here.length - at)), big = l.filter(([, x, v]) => max[x] != null && v > max[x]).length;
     UI.toast(`ใส่คะแนนแล้ว ${people} คน${P.byId ? ' (จับคู่ด้วยรหัสนักเรียน)' : ` เริ่มเลขที่ ${here[at].no ?? '—'} · ตรวจว่าเรียงลำดับตรงกับ Excel`}${extra ? ` · เกินมา ${extra} แถว ไม่ได้ใส่` : ''}${big ? ` · มี ${big} ช่องเกินคะแนนเต็ม` : ''}`, extra || big ? 'warn' : 'success');
     return true;
@@ -376,7 +379,7 @@
     // P = parsePaste / parseFile; k0 = first score column, at = first student (line by line only)
     async function put(P, k0, here, at) {
       const me = ed;
-      if (await applyScores(P, { keys, k0, here, at, sheet: ed.sheet, max: { pre: num(ed.pre_full), mid: num(ed.mid_full), absent: num(ed.done_periods) }, alive: () => ed === me && !!$('#fu-sheet') })) { touch(); fill(); }
+      if (await applyScores(P, { key: cell().key, keys, k0, here, at, sheet: ed.sheet, max: { pre: num(ed.pre_full), mid: num(ed.mid_full), absent: num(ed.done_periods) }, alive: () => ed === me && !!$('#fu-sheet') })) { touch(); fill(); }
     }
     $('#fu-sheet').addEventListener('change', (e) => { if (!e.target.dataset.k) return; sync(); drawFollow(); drawTabs(); touch(); });
     $('#fu-sheet').addEventListener('keydown', (e) => { if (e.key !== 'Enter' || !e.target.dataset.k) return; e.preventDefault(); const l = $$(`#fu-sheet [data-k="${e.target.dataset.k}"]`), n = l[l.indexOf(e.target) + 1]; if (n) { n.focus(); n.select(); } else e.target.blur(); });
@@ -630,7 +633,7 @@
   function memo(list, round) {
     const a = list[0], sc = a.kind === 'score', all = list.reduce((s, r) => s + r.rows.length, 0), ids = new Set(list.flatMap((r) => r.rows.map((w) => w.student_id))).size;
     const subj = `รายงานการติดตาม${KIND[a.kind]}ของนักเรียน ${roundName(round)}`, sg = (name, role, op = '') => `<div>${op ? `<div class="l">${op}</div>` : ''}<div class="ln">ลงชื่อ ................................................</div><div>( ${name ? esc(name) : '................................................'} )</div><div>${role}</div></div>`;
-    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226i" alt=""><h2>บันทึกข้อความ</h2></div>
+    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226j" alt=""><h2>บันทึกข้อความ</h2></div>
       <p><b>ส่วนราชการ</b> ${a.dept ? 'กลุ่มสาระการเรียนรู้' + esc(a.dept) : ''} โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p><p class="two"><span><b>ที่</b> ........................................</span><span><b>วันที่</b> ${thDate(Date.now())}</span></p><p><b>เรื่อง</b> ${esc(subj)}</p><hr>
       <p><b>เรียน</b> ผู้อำนวยการโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p>
       <p class="in">ตามที่งานวัดผล กลุ่มบริหารวิชาการ ได้กำหนดให้ครูผู้สอนติดตาม${KIND[a.kind]}ของนักเรียน ${esc(roundName(round))}${round.ref_date ? ` ข้อมูล ณ วันที่ ${thDate(round.ref_date)}` : ''} นั้น ข้าพเจ้า ${esc(a.name)} ครูผู้สอน${a.dept ? 'กลุ่มสาระการเรียนรู้' + esc(a.dept) : ''} ขอรายงานผลการติดตาม จำนวน ${list.length} รายวิชา ${all ? `พบนักเรียน${sc ? 'ที่มีคะแนนไม่ถึงเกณฑ์การประกันคะแนนระหว่างเรียน' : 'ที่คาดว่าจะมีเวลาเรียนไม่ครบตามเกณฑ์การมีสิทธิ์เข้าสอบปลายภาค'} จำนวน ${ids} คน${all !== ids ? ` (${all} รายการ)` : ''}` : 'ไม่พบนักเรียนที่ต้องติดตาม'} ดังนี้</p>
@@ -641,7 +644,7 @@
   }
   function groupMemo(list, round, dept, head, late, comment) {
     const kind = list[0].kind, l = flat(list), by = tally(l, gradeOf).sort((a, b) => a.name.localeCompare(b.name)), sg = (name, role, op) => `<div>${op ? `<div class="l">${op}</div>` : ''}<div class="ln">ลงชื่อ ................................................</div><div>( ${name ? esc(name) : '................................................'} )</div><div>${role}</div></div>`;
-    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226i" alt=""><h2>บันทึกข้อความ</h2></div>
+    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226j" alt=""><h2>บันทึกข้อความ</h2></div>
       <p><b>ส่วนราชการ</b> กลุ่มสาระการเรียนรู้${esc(dept)} โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p><p class="two"><span><b>ที่</b> ........................................</span><span><b>วันที่</b> ${thDate(Date.now())}</span></p><p><b>เรื่อง</b> สรุปผลการติดตาม${KIND[kind]}ของนักเรียน ระดับกลุ่มสาระการเรียนรู้ ${esc(roundName(round))}</p><hr>
       <p><b>เรียน</b> ผู้อำนวยการโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p>
       <p class="in">ตามที่งานวัดผล กลุ่มบริหารวิชาการ ได้กำหนดให้ติดตาม${KIND[kind]}ของนักเรียน ${esc(roundName(round))}${round.ref_date ? ` ข้อมูล ณ วันที่ ${thDate(round.ref_date)}` : ''} นั้น กลุ่มสาระการเรียนรู้${esc(dept)} ได้รวบรวมและตรวจสอบรายงานของครูผู้สอน ${new Set(list.map((r) => r.user)).size} คน จำนวน ${list.length} รายวิชา ${l.length ? `พบนักเรียนที่ต้องติดตาม ${uniq(l)} คน (${l.length} รายการ)` : 'ไม่พบนักเรียนที่ต้องติดตาม'}${late ? ` และมีครูที่ยังส่งรายงานไม่ครบ ${late} คน` : ''} ดังนี้</p>
@@ -654,7 +657,7 @@
   function schoolMemo(l, reps, round, scope, g) {
     const c = counts(l), sg = (role, op) => `<div>${op ? `<div class="l">${op}</div>` : ''}<div class="ln">ลงชื่อ ................................................</div><div>( ................................................ )</div><div>${role}</div></div>`;
     const tb = (t, v) => `<table class="c"><thead><tr><th>${t}</th><th>เสี่ยงด้านคะแนน</th><th>เสี่ยงด้านเวลาเรียน</th><th>ทั้งสองด้าน</th><th>รวม (ไม่นับซ้ำ)</th><th>รายการ (นับซ้ำ)</th></tr></thead><tbody>${v.map((x) => `<tr><td class="l">${esc(x.name)}</td><td>${x.score}</td><td>${x.time}</td><td>${x.both}</td><td>${x.any}</td><td>${x.n}</td></tr>`).join('')}<tr><td><b>ทั้งหมด (ไม่นับซ้ำ)</b></td><td><b>${c.score}</b></td><td><b>${c.time}</b></td><td><b>${c.both}</b></td><td><b>${c.any}</b></td><td><b>${c.n}</b></td></tr></tbody></table>`;
-    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226i" alt=""><h2>บันทึกข้อความ</h2></div>
+    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226j" alt=""><h2>บันทึกข้อความ</h2></div>
       <p><b>ส่วนราชการ</b> งานวัดผล กลุ่มบริหารวิชาการ โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p><p class="two"><span><b>ที่</b> ........................................</span><span><b>วันที่</b> ${thDate(Date.now())}</span></p><p><b>เรื่อง</b> สรุปผลการติดตามคะแนนและเวลาเรียนของนักเรียน ${esc(roundName(round))}</p><hr>
       <p><b>เรียน</b> ผู้อำนวยการโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p>
       <p class="in">ตามที่งานวัดผลได้ติดตามคะแนนระหว่างเรียนและเวลาเรียนของนักเรียน ${esc(roundName(round))}${round.ref_date ? ` ข้อมูล ณ วันที่ ${thDate(round.ref_date)}` : ''} (${esc(scope)}) จากรายงานของครูผู้สอน ${new Set(reps.map((r) => r.user)).size} คน จำนวน ${reps.length} ฉบับ งานวัดผลรับรายงานกลุ่มสาระแล้ว ${g.got} จาก ${g.all} รายการ ${c.any ? `พบนักเรียนกลุ่มเสี่ยง ${c.any} คน เป็นด้านคะแนน ${c.score} คน ด้านเวลาเรียน ${c.time} คน และทั้งสองด้าน ${c.both} คน` : 'ไม่พบนักเรียนกลุ่มเสี่ยง'} ดังนี้</p>
@@ -667,5 +670,5 @@
       return `<div class="svq evq fuq"><h2 style="text-align:center;font-size:18px">รายชื่อนักเรียน${title} ชั้นมัธยมศึกษาปีที่ ${g}</h2><p style="text-align:center">${esc(roundName(round))} · ${esc(scope)} · ${v.length} คน</p>
         <table class="c"><thead><tr><th>ที่</th><th>เลขประจำตัว</th><th>ชื่อ-นามสกุล</th><th>ชั้น/ห้อง</th><th>เลขที่</th><th>วิชาที่คะแนนไม่ถึง</th><th>วิชาที่เวลาเรียนไม่พอ</th></tr></thead><tbody>${v.map((p, i) => `<tr><td>${i + 1}</td><td>${esc(p.w.student_id)}</td><td class="l">${esc(p.w.name)}</td><td>ม.${p.w.grade}/${p.w.room}</td><td>${p.w.no ?? '—'}</td><td class="l">${esc(subj(p.score))}</td><td class="l">${esc(subj(p.time))}</td></tr>`).join('')}</tbody></table></div>`; }).join('');
   }
-  window.FU = { page, _test: { parseFile, typeOf, parsePaste, below, counts, by, people, schoolMemo, riskSheet, flat, uniq, tally, missingOf, groupMemo, minOf, lack, timeOf, risk, parseRooms, badRooms, byRoom, memo } };
+  window.FU = { page, _test: { applyScores, undoFill, parseFile, typeOf, parsePaste, below, counts, by, people, schoolMemo, riskSheet, flat, uniq, tally, missingOf, groupMemo, minOf, lack, timeOf, risk, parseRooms, badRooms, byRoom, memo } };
 })();

@@ -813,6 +813,13 @@ t('TK Follow Up: a หลังกลางภาค report uses the mid fields,
   assert.equal([below(r, { mid: 20 }), below(r, { mid: 21 }), below(r, { pre: 0, mid: 25 })].join(), 'true,false,false');
   const f = flat([r])[0]; assert.equal(f.a + ',' + f.b, 'true,false'); const h = memo([r], { term: '2/2569', no: 2 }); assert.ok(h.includes('หลังกลางภาค เต็ม 30 เกณฑ์ 21') && !h.includes('<th>ก่อนเรียน</th>'));
 });
+await (async () => {
+  const { applyScores, undoFill } = ctx.FU._test, sheet = { a: { pre: 5 }, b: {} }, io = { key: 'k', get: (i, x) => (sheet[i] || {})[x], put: (i, x, v) => { sheet[i] = { ...sheet[i], [x]: v }; }, done() {} };
+  const T = ctx.UI.toast, C = ctx.UI.confirm; ctx.UI.toast = () => {}; ctx.UI.confirm = async () => true;
+  await applyScores({ byId: true, other: 0, rows: [{ id: 'a', v: [10] }, { id: 'b', v: [11] }, { id: 'a', v: [12] }] }, { key: 'k', keys: [['pre', 'ก่อน']], sheet, max: {}, alive: () => true });
+  const put = sheet.a.pre + ',' + sheet.b.pre; sheet.b.pre = 15; undoFill(io); const back = sheet.a.pre + ',' + sheet.b.pre; undoFill(io); ctx.UI.toast = T; ctx.UI.confirm = C;
+  t('undo of an uploaded file: the old scores come back, a score corrected since stays, nothing left to undo', () => { assert.equal(put, '12,11'); assert.equal(back + '|' + sheet.a.pre, '5,15|5'); });
+})();
 t('scores save by themselves: every save by hand or delete settles first, a page waits for the last save', () => {
   const f = fs.readFileSync(new URL('../js/followup.js', import.meta.url), 'utf8'), g = fs.readFileSync(new URL('../js/gradebook.js', import.meta.url), 'utf8');
   assert.equal(f.split('await settle();').length, 3); assert.equal(g.split('await L.settle();').length, 3); assert.ok(/async function page\(q\)[\s\S]{0,200}await flush\(\)/.test(f)); assert.ok(!/fu_report_save[\s\S]*fu_report_save/.test(f));

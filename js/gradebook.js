@@ -102,7 +102,7 @@
     const ids = () => new Set(B.students.map((p) => p.id)), max = () => ({ ...Object.fromEntries(PART.map(([k]) => [k, num(f[k])])), transfer: 100 });
     const put = async (P, k0, here, at) => {
       const sheet = Object.fromEntries(B.students.map((p) => [p.id, p]));
-      if (await L.applyScores(P, { keys: KEYS, k0, here, at, sheet, max: max(), alive: () => B === me && !!$('#gb-box') })) { B.students = B.students.map((p) => sheet[p.id]); dirty(); grid(); }
+      if (await L.applyScores(P, { key: 'book|' + B.id, keys: KEYS, k0, here, at, sheet, max: max(), alive: () => B === me && !!$('#gb-box') })) { B.students = B.students.map((p) => sheet[p.id]); dirty(); grid(); L.undoUi('book|' + B.id); }
     };
     box.addEventListener('paste', (e) => {
       const k = e.target.dataset.k, text = e.clipboardData ? e.clipboardData.getData('text') : '', k0 = KEYS.findIndex(([x]) => x === k); if (k0 < 0 || !/[\t\n]/.test(text.trim())) return;
