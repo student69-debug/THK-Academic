@@ -1,0 +1,1 @@
+update public.help_faq set question = 'ป้าย "ยังไม่ส่ง" (เดิม ฉบับร่าง) คืออะไร รายงานของฉัน TK Follow Up', answer = replace(answer, 'ฉบับร่าง = รายงาน', 'ป้าย "ยังไม่ส่ง" (เดิมเขียนว่า ฉบับร่าง) = รายงาน'), keywords = keywords || array['ป้ายยังไม่ส่ง','ขึ้นว่ายังไม่ส่ง'] where question = 'ฉบับร่างคืออะไร รายงานของฉัน TK Follow Up';

@@ -9,7 +9,7 @@
   const post = () => !!H && !!H.rounds && (H.rounds.find((r) => r.id === H.round) || {}).part === 'post', hasPre = (t) => t === 'pre' || t === 'both', midL = (t) => (t === 'post' ? 'หลังกลางภาค' : 'กลางภาค');
   const KIND = { get score() { return post() ? 'คะแนนหลังกลางภาค' : 'คะแนนก่อนเรียนและคะแนนกลางภาค'; }, time: 'เวลาเรียน' }, KI = { score: 'award', time: 'clock' };
   const TYPE = { pre: 'ก่อนเรียน', mid: 'กลางภาค', both: 'ทั้งสองรายการ' };
-  const ST = { draft: ['b-neutral', 'ฉบับร่าง'], sent: ['b-warning', 'ส่งแล้ว รอตรวจ'], passed: ['b-success', 'ตรวจผ่านแล้ว'], returned: ['b-danger', 'ส่งกลับให้แก้'] };
+  const ST = { draft: ['b-neutral', 'ยังไม่ส่ง'], sent: ['b-warning', 'ส่งแล้ว รอตรวจ'], passed: ['b-success', 'ตรวจผ่านแล้ว'], returned: ['b-danger', 'ส่งกลับให้แก้'] };
   let H = null, ed = null;   // H = fu_home, ed = the report being edited
 
   /* ---------- pure helpers (tests) ---------- */
@@ -243,7 +243,7 @@
         <label class="ev-opt" style="max-width:420px"><input type="checkbox" id="fu-none" ${ed.none ? 'checked' : ''}><span>ไม่มีนักเรียนที่ต้องติดตาม</span></label>
         <div class="muted small" style="margin-top:6px">${s ? 'ระบบนำคนที่คะแนนไม่ถึงเกณฑ์มาไว้ที่นี่ให้เอง ใส่สาเหตุและแนวทางแก้ไขทุกคนก่อนส่ง' : 'ระบบนำคนที่เวลาเรียนต่ำกว่า 80% มาไว้ที่นี่ให้เอง เพิ่มคนที่ต้องเฝ้าระวังได้'}</div>
         ${s ? '' : `<div class="fu-acts"><button type="button" class="btn blue" id="fu-pick">${icon('list-checks', 'i16')}เพิ่มนักเรียนที่ต้องเฝ้าระวัง</button></div>`}<div id="fu-rows"></div></div>
-        <div class="fu-foot"><span class="muted small" id="fu-dirty"></span>${ed.id ? `<button type="button" class="btn ghost" id="fu-del">${icon('trash-2', 'i16')}ลบร่าง</button><button type="button" class="btn secondary" id="fu-more">${icon('plus', 'i16')}เพิ่มวิชาอื่น (ห้องเดิม)</button>` : ''}<button type="button" class="btn secondary" id="fu-save">${icon('save', 'i16')}บันทึก</button><button type="button" class="btn primary" id="fu-send">${icon('send', 'i16')}ส่งรายงาน</button></div>`, 'style="margin-top:12px"')}`);
+        <div class="fu-foot"><span class="muted small" id="fu-dirty"></span>${ed.id ? `<button type="button" class="btn ghost" id="fu-del">${icon('trash-2', 'i16')}ลบรายงาน</button><button type="button" class="btn secondary" id="fu-more">${icon('plus', 'i16')}เพิ่มวิชาอื่น (ห้องเดิม)</button>` : ''}<button type="button" class="btn secondary" id="fu-save">${icon('save', 'i16')}บันทึก</button><button type="button" class="btn primary" id="fu-send">${icon('send', 'i16')}ส่งรายงาน</button></div>`, 'style="margin-top:12px"')}`);
     const dirty = () => { ed.dirty = true; const x = $('#fu-dirty'); if (x) x.textContent = 'มีการแก้ไขที่ยังไม่บันทึก'; };
     if (ed.dirty) dirty();
     const redraw = () => { ed.dirty = true; const y = scrollY; editor(); scrollTo(0, y); };
@@ -347,7 +347,7 @@
     };
     $('#fu-save').addEventListener('click', (e) => save(false, e.currentTarget));
     $('#fu-send').addEventListener('click', async (e) => { const b = e.currentTarget, left = s ? ed.rooms.reduce((n, x) => n + inRoom(x).length - done(x), 0) : 0; if (s && !left && !ed.rows.length) ed.none = true; if (await UI.confirm((left ? `ยังไม่ได้กรอกคะแนนอีก ${left} คน · ` : '') + (ed.none ? 'ยืนยันว่าไม่มีนักเรียนที่ต้องติดตามในวิชานี้ แล้วส่งรายงาน?' : `ส่งรายงานนักเรียนที่ต้องติดตาม ${ed.rows.length} คน?`), { title: 'ส่งรายงาน', ok: 'ส่งรายงาน' })) save(true, b); });
-    if ($('#fu-del')) $('#fu-del').addEventListener('click', async () => { if (!(await UI.confirm('ลบร่างรายงานนี้? กู้คืนไม่ได้', { title: 'ลบร่าง', tone: 'danger', ok: 'ลบ' }))) return; try { await Store.rpc('fu_report_action', { p_id: ed.id, p_action: 'delete', p_note: null }); ed = null; UI.toast('ลบแล้ว', 'success'); App.go('#/fu?r=' + H.round); } catch (x) { err(x); } });
+    if ($('#fu-del')) $('#fu-del').addEventListener('click', async () => { if (!(await UI.confirm('ลบรายงานนี้? กู้คืนไม่ได้', { title: 'ลบรายงาน', tone: 'danger', ok: 'ลบ' }))) return; try { await Store.rpc('fu_report_action', { p_id: ed.id, p_action: 'delete', p_note: null }); ed = null; UI.toast('ลบแล้ว', 'success'); App.go('#/fu?r=' + H.round); } catch (x) { err(x); } });
   }
   // from the editor (after = null): the new subject is chosen; from ตั้งค่า: add or correct (o)
   function addCourse(o = null, after = null) {
@@ -401,7 +401,7 @@
         ${admin() ? `<div style="align-self:flex-end"><button class="btn blue" id="fu-bell" ${isOpen('score') || isOpen('time') ? '' : 'disabled'}>${icon('bell', 'i16')}แจ้งเตือนครูที่ยังไม่ส่ง</button></div>` : ''}${toCheck.length ? `<div style="align-self:flex-end"><button class="btn green" id="fu-passall">${icon('check-check', 'i16')}ตรวจผ่านทั้งหมดที่รอ (${toCheck.length})</button></div>` : ''}</div>
       <div class="cards-row">${stat('ครูที่สอนรอบนี้', teach.length, '', 'users', '')}${stat('ส่งคะแนนแล้ว', teach.filter((p) => ok(p, 'score')).length, 'green', 'award', '')}${stat('ส่งเวลาเรียนแล้ว', teach.filter((p) => ok(p, 'time')).length, 'green', 'clock', '')}${stat('รอตรวจ', toCheck.length, 'blue', 'clipboard-check', 'check')}${stat('ยังส่งไม่ครบ', teach.filter((p) => !done(p)).length, 'amber', 'hourglass', 'wait')}${stat('ยังไม่มีห้องที่สอน', scope.length - teach.length, '', 'door-closed', 'none')}</div>
       ${card(`${only ? `<div class="muted small" style="margin-bottom:8px">กำลังแสดง: ${only === 'check' ? 'ครูที่มีรายงานรอตรวจ' : only === 'wait' ? 'ครูที่ยังส่งไม่ครบ' : 'ครูที่ยังไม่มีห้องที่สอนในตาราง'} · <a href="#/fu?${new URLSearchParams({ tab: 'status', r: H.round, ...(dp ? { dept: dp } : {}) })}">ดูทั้งหมด</a></div>` : ''}
-        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>ครู</th><th>ห้อง / วิชาที่สอน</th><th>คะแนน</th><th>เวลาเรียน</th></tr></thead><tbody>${list.map((p) => `<tr><td>${esc(p.name)}<div class="muted small">${esc(p.dept || 'ไม่ระบุกลุ่มสาระ')}${drafts.has(p.id) ? ' · มีฉบับร่าง' : ''}</div></td>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>ครู</th><th>ห้อง / วิชาที่สอน</th><th>คะแนน</th><th>เวลาเรียน</th></tr></thead><tbody>${list.map((p) => `<tr><td>${esc(p.name)}<div class="muted small">${esc(p.dept || 'ไม่ระบุกลุ่มสาระ')}${drafts.has(p.id) ? ' · ทำไว้แล้ว ยังไม่ส่ง' : ''}</div></td>
           <td>${p.rooms.length ? `${p.rooms.length} ห้อง` : '—'}${p.loads.length ? ` · ${p.loads.length} วิชา` : ''} ${Store.isExec() ? '' : `<button class="icon-btn" data-rooms="${esc(p.id)}" aria-label="ห้องและวิชาที่สอนของ ${esc(p.name)}">${icon('pencil', 'i16')}</button>`}</td><td>${cell(p, 'score')}</td><td>${cell(p, 'time')}</td></tr>`).join('') || `<tr><td colspan="4">${UI.empty('ไม่มีรายชื่อ', 'users')}</td></tr>`}</tbody></table></div>
         <div class="muted small" style="margin-top:8px">กดรูปดินสอเพื่อกำหนดวิชาที่ครูแต่ละคนสอน แล้วระบบจะบอกว่าขาดวิชาไหน · คนที่ยังไม่กำหนดวิชา นับว่าส่งแล้วเมื่อส่งอย่างน้อย 1 วิชา</div>`)}`);
     bindRound();
@@ -581,7 +581,7 @@
   function memo(list, round) {
     const a = list[0], sc = a.kind === 'score', all = list.reduce((s, r) => s + r.rows.length, 0), ids = new Set(list.flatMap((r) => r.rows.map((w) => w.student_id))).size;
     const subj = `รายงานการติดตาม${KIND[a.kind]}ของนักเรียน ${roundName(round)}`, sg = (name, role, op = '') => `<div>${op ? `<div class="l">${op}</div>` : ''}<div class="ln">ลงชื่อ ................................................</div><div>( ${name ? esc(name) : '................................................'} )</div><div>${role}</div></div>`;
-    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226f" alt=""><h2>บันทึกข้อความ</h2></div>
+    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226g" alt=""><h2>บันทึกข้อความ</h2></div>
       <p><b>ส่วนราชการ</b> ${a.dept ? 'กลุ่มสาระการเรียนรู้' + esc(a.dept) : ''} โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p><p class="two"><span><b>ที่</b> ........................................</span><span><b>วันที่</b> ${thDate(Date.now())}</span></p><p><b>เรื่อง</b> ${esc(subj)}</p><hr>
       <p><b>เรียน</b> ผู้อำนวยการโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p>
       <p class="in">ตามที่งานวัดผล กลุ่มบริหารวิชาการ ได้กำหนดให้ครูผู้สอนติดตาม${KIND[a.kind]}ของนักเรียน ${esc(roundName(round))}${round.ref_date ? ` ข้อมูล ณ วันที่ ${thDate(round.ref_date)}` : ''} นั้น ข้าพเจ้า ${esc(a.name)} ครูผู้สอน${a.dept ? 'กลุ่มสาระการเรียนรู้' + esc(a.dept) : ''} ขอรายงานผลการติดตาม จำนวน ${list.length} รายวิชา ${all ? `พบนักเรียน${sc ? 'ที่มีคะแนนไม่ถึงเกณฑ์การประกันคะแนนระหว่างเรียน' : 'ที่คาดว่าจะมีเวลาเรียนไม่ครบตามเกณฑ์การมีสิทธิ์เข้าสอบปลายภาค'} จำนวน ${ids} คน${all !== ids ? ` (${all} รายการ)` : ''}` : 'ไม่พบนักเรียนที่ต้องติดตาม'} ดังนี้</p>
@@ -592,7 +592,7 @@
   }
   function groupMemo(list, round, dept, head, late, comment) {
     const kind = list[0].kind, l = flat(list), by = tally(l, gradeOf).sort((a, b) => a.name.localeCompare(b.name)), sg = (name, role, op) => `<div>${op ? `<div class="l">${op}</div>` : ''}<div class="ln">ลงชื่อ ................................................</div><div>( ${name ? esc(name) : '................................................'} )</div><div>${role}</div></div>`;
-    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226f" alt=""><h2>บันทึกข้อความ</h2></div>
+    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226g" alt=""><h2>บันทึกข้อความ</h2></div>
       <p><b>ส่วนราชการ</b> กลุ่มสาระการเรียนรู้${esc(dept)} โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p><p class="two"><span><b>ที่</b> ........................................</span><span><b>วันที่</b> ${thDate(Date.now())}</span></p><p><b>เรื่อง</b> สรุปผลการติดตาม${KIND[kind]}ของนักเรียน ระดับกลุ่มสาระการเรียนรู้ ${esc(roundName(round))}</p><hr>
       <p><b>เรียน</b> ผู้อำนวยการโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p>
       <p class="in">ตามที่งานวัดผล กลุ่มบริหารวิชาการ ได้กำหนดให้ติดตาม${KIND[kind]}ของนักเรียน ${esc(roundName(round))}${round.ref_date ? ` ข้อมูล ณ วันที่ ${thDate(round.ref_date)}` : ''} นั้น กลุ่มสาระการเรียนรู้${esc(dept)} ได้รวบรวมและตรวจสอบรายงานของครูผู้สอน ${new Set(list.map((r) => r.user)).size} คน จำนวน ${list.length} รายวิชา ${l.length ? `พบนักเรียนที่ต้องติดตาม ${uniq(l)} คน (${l.length} รายการ)` : 'ไม่พบนักเรียนที่ต้องติดตาม'}${late ? ` และมีครูที่ยังส่งรายงานไม่ครบ ${late} คน` : ''} ดังนี้</p>
@@ -605,7 +605,7 @@
   function schoolMemo(l, reps, round, scope, g) {
     const c = counts(l), sg = (role, op) => `<div>${op ? `<div class="l">${op}</div>` : ''}<div class="ln">ลงชื่อ ................................................</div><div>( ................................................ )</div><div>${role}</div></div>`;
     const tb = (t, v) => `<table class="c"><thead><tr><th>${t}</th><th>เสี่ยงด้านคะแนน</th><th>เสี่ยงด้านเวลาเรียน</th><th>ทั้งสองด้าน</th><th>รวม (ไม่นับซ้ำ)</th><th>รายการ (นับซ้ำ)</th></tr></thead><tbody>${v.map((x) => `<tr><td class="l">${esc(x.name)}</td><td>${x.score}</td><td>${x.time}</td><td>${x.both}</td><td>${x.any}</td><td>${x.n}</td></tr>`).join('')}<tr><td><b>ทั้งหมด (ไม่นับซ้ำ)</b></td><td><b>${c.score}</b></td><td><b>${c.time}</b></td><td><b>${c.both}</b></td><td><b>${c.any}</b></td><td><b>${c.n}</b></td></tr></tbody></table>`;
-    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226f" alt=""><h2>บันทึกข้อความ</h2></div>
+    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226g" alt=""><h2>บันทึกข้อความ</h2></div>
       <p><b>ส่วนราชการ</b> งานวัดผล กลุ่มบริหารวิชาการ โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p><p class="two"><span><b>ที่</b> ........................................</span><span><b>วันที่</b> ${thDate(Date.now())}</span></p><p><b>เรื่อง</b> สรุปผลการติดตามคะแนนและเวลาเรียนของนักเรียน ${esc(roundName(round))}</p><hr>
       <p><b>เรียน</b> ผู้อำนวยการโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p>
       <p class="in">ตามที่งานวัดผลได้ติดตามคะแนนระหว่างเรียนและเวลาเรียนของนักเรียน ${esc(roundName(round))}${round.ref_date ? ` ข้อมูล ณ วันที่ ${thDate(round.ref_date)}` : ''} (${esc(scope)}) จากรายงานของครูผู้สอน ${new Set(reps.map((r) => r.user)).size} คน จำนวน ${reps.length} ฉบับ งานวัดผลรับรายงานกลุ่มสาระแล้ว ${g.got} จาก ${g.all} รายการ ${c.any ? `พบนักเรียนกลุ่มเสี่ยง ${c.any} คน เป็นด้านคะแนน ${c.score} คน ด้านเวลาเรียน ${c.time} คน และทั้งสองด้าน ${c.both} คน` : 'ไม่พบนักเรียนกลุ่มเสี่ยง'} ดังนี้</p>
