@@ -63,12 +63,13 @@
         <div class="gb-full">${PART.map(([k, n]) => (own && !f.set[k] ? `<label>${n} เต็ม<input class="input" data-full="${k}" type="number" inputmode="decimal" min="1" max="500" step="0.01" value="${num(f[k]) ?? ''}"></label>` : `<span>${n} เต็ม <b>${num(f[k]) ?? '—'}</b></span>`)).join('')}<span id="gb-sum"></span></div>
         <div class="muted small" id="gb-hint"></div>
         <div class="fu-tabs" style="margin-top:14px">${rooms.map((x) => `<button type="button" class="btn ${x === B.room ? 'primary' : 'secondary'}" data-gr="${esc(x)}" aria-pressed="${x === B.room}">ม.${esc(x)} <small></small></button>`).join('')}</div>
-        <div class="fu-acts">${own ? `<button type="button" class="btn secondary" id="gb-up">${icon('file-up', 'i16')}อัปโหลด Excel</button><input type="file" id="gb-f" accept=".xlsx,.xls,.csv" hidden>` : ''}<button type="button" class="btn secondary" id="gb-x">${icon('file-down', 'i16')}ส่งออก ปพ.5 (Excel)</button><button type="button" class="btn blue" id="gb-p">${icon('printer', 'i16')}พิมพ์ห้องนี้</button><button type="button" class="btn secondary" id="gb-pc">${icon('printer', 'i16')}พิมพ์ปก ปพ.5</button><button type="button" class="btn secondary" id="gb-pa">${icon('printer', 'i16')}พิมพ์ทั้งเล่ม (ปก + ทุกห้อง)</button></div>
-        ${own ? '<div class="muted small" style="margin-top:6px">พิมพ์แล้วกด Enter ไปคนถัดไป · วางจาก Excel ได้ (Ctrl+V) · ไฟล์ที่ส่งออก กรอกแล้วอัปโหลดกลับได้</div>' : ''}
+        <div class="fu-acts">${own ? `<button type="button" class="btn primary" id="gb-fill">${icon('list-checks', 'i16')}ใส่คะแนนทั้งห้อง</button><button type="button" class="btn secondary" id="gb-up">${icon('file-up', 'i16')}อัปโหลด Excel</button><input type="file" id="gb-f" accept=".xlsx,.xls,.csv" hidden>` : ''}<button type="button" class="btn secondary" id="gb-x">${icon('file-down', 'i16')}ส่งออก ปพ.5 (Excel)</button><button type="button" class="btn blue" id="gb-p">${icon('printer', 'i16')}พิมพ์ห้องนี้</button><button type="button" class="btn secondary" id="gb-pc">${icon('printer', 'i16')}พิมพ์ปก ปพ.5</button><button type="button" class="btn secondary" id="gb-pa">${icon('printer', 'i16')}พิมพ์ทั้งเล่ม (ปก + ทุกห้อง)</button></div>
+        ${own ? '<div class="muted small" style="margin-top:6px">พิมพ์แล้วกด Enter ไปคนถัดไป · วางจาก Excel ได้ (Ctrl+V) · ไฟล์ที่ส่งออก กรอกแล้วอัปโหลดกลับได้ · <span class="as-say">บันทึกให้อัตโนมัติ</span></div>' : ''}
         ${own ? `<div class="notice info" style="margin-top:10px">${icon('info', 'i16')}<div>คะแนนก่อนเรียน กลางภาค และหลังกลางภาค ดึงจาก <a href="#/fu">รายงานของฉัน</a> · กรอกที่รายงานหรือที่นี่ก็ได้ อีกที่จะได้คะแนนเดียวกัน${B.students.some((p) => ['pre', 'mid', 'post'].some((k) => num(p[k]) != null)) ? '' : ' · <b>วิชานี้ยังไม่มีคะแนนในรายงาน</b>'}</div></div>` : ''}
         <div class="gb-box" id="gb-box"></div>
-        ${own ? `<div class="fu-foot"><span class="muted small" id="fu-dirty"></span><button type="button" class="btn ghost" id="gb-del">${icon('trash-2', 'i16')}ลบสมุดคะแนน</button><button type="button" class="btn primary" id="gb-save">${icon('save', 'i16')}บันทึกคะแนน</button></div>` : ''}`, 'style="margin-top:12px"')}`);
-    const dirty = () => { B.dirty = true; $('#fu-dirty').textContent = 'มีการแก้ไขที่ยังไม่บันทึก'; }; if (own && B.dirty) dirty();
+        ${own ? `<div class="fu-foot"><span class="muted small as-say" id="fu-dirty"></span><button type="button" class="btn ghost" id="gb-del">${icon('trash-2', 'i16')}ลบสมุดคะแนน</button><button type="button" class="btn primary" id="gb-save">${icon('save', 'i16')}บันทึกคะแนน</button></div>` : ''}`, 'style="margin-top:12px"')}`);
+    const save = (b) => Store.rpc('fu_book_save', { p: { id: b.id, seen: b.updated_at, ...(manual.length ? { full: Object.fromEntries(PART.map(([k]) => [k, num(f[k])])) } : {}), rows: b.students.map((p) => ({ s: p.id, pre: p.pre, mid: p.mid, post: p.post, final: p.final, transfer: p.transfer, flag: p.flag, note: p.note })) } });
+    const dirty = () => { B.dirty = true; L.autosave(async () => { me.dirty = false; try { me.updated_at = (await save(me)).updated_at; } catch (x) { me.dirty = true; throw x; } }); }; if (own && B.dirty) dirty();
     const head = () => {
       const t = total(), miss = PART.filter(([k]) => !num(f[k])).map(([, n]) => n);
       $('#gb-sum').innerHTML = `รวม <b class="${t === 100 ? '' : 'fu-bad'}">${r2(t)}</b> / 100`;
@@ -111,23 +112,24 @@
       if (k0 < 4 && P.rows[0] && k0 + P.rows[0].v.length > 3 && k0 < 3) return UI.toast('วางข้ามช่อง รวมเก็บ ไม่ได้ วางคะแนนเก็บกับปลายภาคแยกกัน', 'warn');
       put(P, k0, here, here.findIndex((p) => p.id === e.target.closest('tr').dataset.s));
     });
+    $('#gb-fill').addEventListener('click', () => { const by = new Map(B.students.map((p) => [p.id, p])); L.fillRoom({ room: B.room, list: inRoom(B.room), keys: PART, max: max(), get: (i, k) => by.get(i)[k], put: (i, k, v) => { by.get(i)[k] = v; }, done: () => { dirty(); grid(); } }); });
     $('#gb-up').addEventListener('click', () => $('#gb-f').click());
     $('#gb-f').addEventListener('change', async (e) => {
       const x = e.target.files[0]; e.target.value = ''; if (!x) return;
       try { const P = await L.readScores(x, KEYS, ids()); if (B !== me) return; if (!P) return UI.toast('ไม่พบคอลัมน์รหัสนักเรียน หรือคอลัมน์คะแนน (ก่อน / กลางภาค / หลัง / ปลายภาค)', 'warn'); put(P, 0, [], 0); } catch (y) { L.err(y); }
     });
-    $('#gb-ed').addEventListener('click', () => (B.dirty ? UI.toast('บันทึกคะแนนก่อน', 'warn') : bookDialog(H, B.term, B)));
+    $('#gb-ed').addEventListener('click', async () => { await L.flush(); if (B.dirty) UI.toast('บันทึกคะแนนก่อน', 'warn'); else bookDialog(H, B.term, B); });
     $('#gb-save').addEventListener('click', async (e) => {
       const b = e.currentTarget; b.disabled = true;
       try {
-        const r = await Store.rpc('fu_book_save', { p: { id: B.id, seen: B.updated_at, ...(manual.length ? { full: Object.fromEntries(PART.map(([k]) => [k, num(f[k])])) } : {}), rows: B.students.map((p) => ({ s: p.id, pre: p.pre, mid: p.mid, post: p.post, final: p.final, transfer: p.transfer, flag: p.flag, note: p.note })) } });
+        await L.settle(); const r = await save(B);
         UI.toast('บันทึกคะแนนแล้ว', 'success'); if (B === me && $('#gb-box')) { B = { ...r, room: me.room }; const y = scrollY; draw(H); scrollTo(0, y); }
       } catch (x) { L.err(x); if (b.isConnected) b.disabled = false; }
     });
     $('#gb-del').addEventListener('click', () => {
       const n = B.students.filter((p) => KEYS.some(([k]) => num(p[k]) != null)).length;
       UI.dialog({ title: 'ลบสมุดคะแนน', submitLabel: 'ลบสมุดคะแนน', submitClass: 'accent', body: `<div>${esc(B.code)} ${esc(B.course)} · ${esc(L.roomsText(B.rooms))}</div><div class="notice danger" style="margin-top:10px">${icon('triangle-alert', 'i16')}<div>คะแนนของนักเรียน ${n} คนจะถูกลบ กู้คืนเองไม่ได้ ส่งออก Excel เก็บไว้ก่อนได้ · รายงานติดตามที่ส่งแล้วไม่ถูกลบ</div></div>${n ? '<div class="field" style="margin-top:12px"><label for="gb-w">พิมพ์คำว่า ลบ เพื่อยืนยัน</label><input class="input" id="gb-w" name="w" required pattern="ลบ" autocomplete="off"></div>' : ''}`,
-        onSubmit: async () => { await Store.rpc('fu_book_delete', { p_id: B.id }); UI.toast('ลบสมุดคะแนนแล้ว', 'success'); B = null; App.go('#/fu?tab=book'); } });
+        onSubmit: async () => { await L.settle(); await Store.rpc('fu_book_delete', { p_id: B.id }); UI.toast('ลบสมุดคะแนนแล้ว', 'success'); B = null; App.go('#/fu?tab=book'); } });
     });
   }
   window.addEventListener('beforeunload', (e) => { if (B && B.dirty && $('#gb-box')) e.preventDefault(); });   // closing the tab with unsaved scores asks first

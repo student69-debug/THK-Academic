@@ -734,3 +734,5 @@ textarea.input[id^="fu-"]{height:auto;padding:10px 12px;line-height:1.5}
 .svq.gbq.gbc.many table.c th,.svq.gbq.gbc.many table.c td{padding:0 2px}.svq.gbc.many .sg{line-height:1.32}.svq.gbc.many .in{line-height:1.25}
 /* round select: long names shrink on phones */
 #fu-round{width:100%;max-width:100%}.toolbar .field:has(>#fu-round){min-width:0;max-width:100%}
+/* autosave: the line that says it, and the buttons that need a saved report */
+.fu-foot .as-say{margin-right:auto}.fu-id{display:flex;flex-wrap:wrap;gap:8px}.fu-id[hidden]{display:none}
