@@ -146,7 +146,7 @@
   const CK = ['พื้นฐาน', 'เพิ่มเติม', 'เลือกเสรี'];
   const cText = (c) => [c.dept, c.kind, c.code || 'ยังไม่มีรหัส', c.name].filter(Boolean).join(' · ');
   const cSort = (l, mine) => [...l].sort((a, b) => (b.dept === mine) - (a.dept === mine) || (a.dept || 'ฮฮ').localeCompare(b.dept || 'ฮฮ', 'th') || CK.indexOf(a.kind) - CK.indexOf(b.kind) || !a.code - !b.code || a.code.localeCompare(b.code, 'th') || a.name.localeCompare(b.name, 'th'));
-  const periods = (c) => Number(c.credit) * 40 || '';   // no credit (แนะแนว): the teacher types the periods
+  const periods = (c) => Number(c.credit) * 40 || 20;   // no credit (แนะแนว …) = 1 hour a week, the same 20 periods as 0.5 credit
   const isOpen = (k) => { const r = rnd(); return !!r && (k === 'score' ? r.open_score : r.open_time); };
   const roundSel = (tab) => `<div class="field"><label>รอบการติดตาม</label><select class="input" id="fu-round" data-tab="${tab}">${H.rounds.map((r) => `<option value="${esc(r.id)}" ${r.id === H.round ? 'selected' : ''}>${esc(roundName(r))} · ${r.part === 'post' ? 'หลังกลางภาค' : 'ก่อนเรียน + กลางภาค'}</option>`).join('')}</select></div>`;
   const bindRound = () => { const s = $('#fu-round'); if (s) s.addEventListener('change', () => App.go('#/fu?' + new URLSearchParams({ ...(s.dataset.tab === 'mine' ? {} : { tab: s.dataset.tab }), r: s.value }))); };
@@ -287,7 +287,7 @@
         <h4 class="ev-side">2. ${s ? (byGroup && typeOf(c) ? 'เกณฑ์ที่กลุ่มสาระตั้งไว้' : byGroup ? 'คะแนนเต็มและเกณฑ์' : 'ประเภทคะแนนและเกณฑ์') : 'จำนวนคาบเรียน'}</h4>
         ${s ? `${byGroup ? '' : `<div class="ev-opts" style="margin-bottom:10px">${Object.entries(TYPE).map(([k, l]) => `<label class="ev-opt"><input type="radio" name="fu-type" value="${k}" ${T === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`}
           <div class="fu-parts">${hasPre(T) ? part('pre', 'ก่อนเรียน') : ''}${T !== 'pre' ? part('mid', midL(T)) : ''}</div>`
-        : `<div class="fu-row">${nInput('fu-total_periods', 'คาบทั้งหมดตามโครงสร้างรายวิชา', ed.total_periods, 'step="1"')}${nInput('fu-done_periods', `คาบที่สอนถึงวันติดตาม${rnd().ref_date ? ' (' + fmtDate(rnd().ref_date) + ')' : ''}`, ed.done_periods, 'step="1"')}</div><div class="muted small">คาบทั้งหมดเติมให้จากหน่วยกิต (1.0 หน่วยกิต = 40 คาบ) แก้ได้</div>`}
+        : `<div class="fu-row">${nInput('fu-total_periods', 'คาบทั้งหมดตามโครงสร้างรายวิชา', ed.total_periods, 'step="1"')}${nInput('fu-done_periods', `คาบที่สอนถึงวันติดตาม${rnd().ref_date ? ' (' + fmtDate(rnd().ref_date) + ')' : ''}`, ed.done_periods, 'step="1"')}</div><div class="muted small">คาบทั้งหมดเติมให้จากหน่วยกิต (1.0 หน่วยกิต = 40 คาบ · ไม่มีหน่วยกิต = 1 ชั่วโมง / สัปดาห์ 20 คาบ) แก้ได้</div>`}
         ${ed.rooms.length ? '' : `<div class="notice info" style="margin-top:14px">${icon('info', 'i16')}<div>เลือกวิชาและติ๊กห้องในข้อ 1 แล้วรายชื่อนักเรียนจะขึ้นให้กรอก</div></div>`}<div ${ed.rooms.length ? '' : 'hidden'}>
         <h4 class="ev-side">3. ${s ? 'กรอกคะแนนนักเรียน' : 'กรอกคาบที่ขาดเรียน'} <span class="muted small as-say"></span></h4><div id="fu-sheet"></div>
         <h4 class="ev-side">4. นักเรียนที่ต้องติดตาม <span class="muted small" id="fu-n"></span></h4>
@@ -662,7 +662,7 @@
   function memo(list, round) {
     const a = list[0], sc = a.kind === 'score', all = list.reduce((s, r) => s + r.rows.length, 0), ids = new Set(list.flatMap((r) => r.rows.map((w) => w.student_id))).size;
     const subj = `รายงานการติดตาม${KIND[a.kind]}ของนักเรียน ${roundName(round)}`, sg = (name, role, op = '') => `<div>${op ? `<div class="l">${op}</div>` : ''}<div class="ln">ลงชื่อ ................................................</div><div>( ${name ? esc(name) : '................................................'} )</div><div>${role}</div></div>`;
-    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226l" alt=""><h2>บันทึกข้อความ</h2></div>
+    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226m" alt=""><h2>บันทึกข้อความ</h2></div>
       <p><b>ส่วนราชการ</b> ${a.dept ? 'กลุ่มสาระการเรียนรู้' + esc(a.dept) : ''} โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p><p class="two"><span><b>ที่</b> ........................................</span><span><b>วันที่</b> ${thDate(Date.now())}</span></p><p><b>เรื่อง</b> ${esc(subj)}</p><hr>
       <p><b>เรียน</b> ผู้อำนวยการโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p>
       <p class="in">ตามที่งานวัดผล กลุ่มบริหารวิชาการ ได้กำหนดให้ครูผู้สอนติดตาม${KIND[a.kind]}ของนักเรียน ${esc(roundName(round))}${round.ref_date ? ` ข้อมูล ณ วันที่ ${thDate(round.ref_date)}` : ''} นั้น ข้าพเจ้า ${esc(a.name)} ครูผู้สอน${a.dept ? 'กลุ่มสาระการเรียนรู้' + esc(a.dept) : ''} ขอรายงานผลการติดตาม จำนวน ${list.length} รายวิชา ${all ? `พบนักเรียน${sc ? 'ที่มีคะแนนไม่ถึงเกณฑ์การประกันคะแนนระหว่างเรียน' : 'ที่คาดว่าจะมีเวลาเรียนไม่ครบตามเกณฑ์การมีสิทธิ์เข้าสอบปลายภาค'} จำนวน ${ids} คน${all !== ids ? ` (${all} รายการ)` : ''}` : 'ไม่พบนักเรียนที่ต้องติดตาม'} ดังนี้</p>
@@ -673,7 +673,7 @@
   }
   function groupMemo(list, round, dept, head, late, comment) {
     const kind = list[0].kind, l = flat(list), by = tally(l, gradeOf).sort((a, b) => a.name.localeCompare(b.name)), sg = (name, role, op) => `<div>${op ? `<div class="l">${op}</div>` : ''}<div class="ln">ลงชื่อ ................................................</div><div>( ${name ? esc(name) : '................................................'} )</div><div>${role}</div></div>`;
-    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226l" alt=""><h2>บันทึกข้อความ</h2></div>
+    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226m" alt=""><h2>บันทึกข้อความ</h2></div>
       <p><b>ส่วนราชการ</b> กลุ่มสาระการเรียนรู้${esc(dept)} โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p><p class="two"><span><b>ที่</b> ........................................</span><span><b>วันที่</b> ${thDate(Date.now())}</span></p><p><b>เรื่อง</b> สรุปผลการติดตาม${KIND[kind]}ของนักเรียน ระดับกลุ่มสาระการเรียนรู้ ${esc(roundName(round))}</p><hr>
       <p><b>เรียน</b> ผู้อำนวยการโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p>
       <p class="in">ตามที่งานวัดผล กลุ่มบริหารวิชาการ ได้กำหนดให้ติดตาม${KIND[kind]}ของนักเรียน ${esc(roundName(round))}${round.ref_date ? ` ข้อมูล ณ วันที่ ${thDate(round.ref_date)}` : ''} นั้น กลุ่มสาระการเรียนรู้${esc(dept)} ได้รวบรวมและตรวจสอบรายงานของครูผู้สอน ${new Set(list.map((r) => r.user)).size} คน จำนวน ${list.length} รายวิชา ${l.length ? `พบนักเรียนที่ต้องติดตาม ${uniq(l)} คน (${l.length} รายการ)` : 'ไม่พบนักเรียนที่ต้องติดตาม'}${late ? ` และมีครูที่ยังส่งรายงานไม่ครบ ${late} คน` : ''} ดังนี้</p>
@@ -686,7 +686,7 @@
   function schoolMemo(l, reps, round, scope, g) {
     const c = counts(l), sg = (role, op) => `<div>${op ? `<div class="l">${op}</div>` : ''}<div class="ln">ลงชื่อ ................................................</div><div>( ................................................ )</div><div>${role}</div></div>`;
     const tb = (t, v) => `<table class="c"><thead><tr><th>${t}</th><th>เสี่ยงด้านคะแนน</th><th>เสี่ยงด้านเวลาเรียน</th><th>ทั้งสองด้าน</th><th>รวม (ไม่นับซ้ำ)</th><th>รายการ (นับซ้ำ)</th></tr></thead><tbody>${v.map((x) => `<tr><td class="l">${esc(x.name)}</td><td>${x.score}</td><td>${x.time}</td><td>${x.both}</td><td>${x.any}</td><td>${x.n}</td></tr>`).join('')}<tr><td><b>ทั้งหมด (ไม่นับซ้ำ)</b></td><td><b>${c.score}</b></td><td><b>${c.time}</b></td><td><b>${c.both}</b></td><td><b>${c.any}</b></td><td><b>${c.n}</b></td></tr></tbody></table>`;
-    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226l" alt=""><h2>บันทึกข้อความ</h2></div>
+    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226m" alt=""><h2>บันทึกข้อความ</h2></div>
       <p><b>ส่วนราชการ</b> งานวัดผล กลุ่มบริหารวิชาการ โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p><p class="two"><span><b>ที่</b> ........................................</span><span><b>วันที่</b> ${thDate(Date.now())}</span></p><p><b>เรื่อง</b> สรุปผลการติดตามคะแนนและเวลาเรียนของนักเรียน ${esc(roundName(round))}</p><hr>
       <p><b>เรียน</b> ผู้อำนวยการโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p>
       <p class="in">ตามที่งานวัดผลได้ติดตามคะแนนระหว่างเรียนและเวลาเรียนของนักเรียน ${esc(roundName(round))}${round.ref_date ? ` ข้อมูล ณ วันที่ ${thDate(round.ref_date)}` : ''} (${esc(scope)}) จากรายงานของครูผู้สอน ${new Set(reps.map((r) => r.user)).size} คน จำนวน ${reps.length} ฉบับ งานวัดผลรับรายงานกลุ่มสาระแล้ว ${g.got} จาก ${g.all} รายการ ${c.any ? `พบนักเรียนกลุ่มเสี่ยง ${c.any} คน เป็นด้านคะแนน ${c.score} คน ด้านเวลาเรียน ${c.time} คน และทั้งสองด้าน ${c.both} คน` : 'ไม่พบนักเรียนกลุ่มเสี่ยง'} ดังนี้</p>

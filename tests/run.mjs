@@ -834,6 +834,7 @@ t('ปพ.5 of a subject without credit: pass / fail cover of the guidance offic
   const b = { term: '2/2569', credit: 0, dept: 'กิจกรรมพัฒนาผู้เรียน', code: 'ก21902', course: 'แนะแนว2', name: 'ครู', rooms: ['1/1', '1/9', '1/10', '1/11'], full: { ...full }, students: [...st(1, 39, { flag: 'ผ' }), ...st(1, 1, { flag: 'มผ' }), ...st(9, 1, { pre: 10, mid: 10, post: 15, final: 15 }), ...st(9, 1, { pre: 1, mid: 1, post: 1, final: 1 }), ...st(10, 2, {})] };
   assert.equal(coverData(b, '1').rows.map((r) => [r.c['ผ'], r.c['มผ'], r.all].join()).join(' '), '39,1,40 1,1,2 0,0,0 0,0,0'); const h = cover(b, '1');
   assert.ok(h.includes('ม.1/1,9-11') && h.includes('งานแนะแนว (กิจกรรมพัฒนาผู้เรียน)') && h.includes('หัวหน้างานแนะแนว') && h.includes('<td>97.5</td>') && !h.includes('เกรดเฉลี่ย') && sheet(b, '1/1').includes('ไม่ผ่าน'));
+  assert.ok(cover({ ...b, code: 'ว32112', course: 'คอม', dept: 'คอมพิวเตอร์' }, '1').includes('</b> 1 ชั่วโมง / สัปดาห์'));
   assert.equal(result({ flag: 'ผ' }, full).grade, null); assert.ok(cover({ ...b, credit: 1, full: { ...full } }, '1').includes('เกรดเฉลี่ย'));
 });
 t('ปพ.5 cover: a line per room, sums as in the school file, one cover per class level', () => {

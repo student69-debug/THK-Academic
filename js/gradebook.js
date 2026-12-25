@@ -169,7 +169,7 @@
   const isGuide = (b) => /แนะแนว/.test(b.course) || /^ก/.test(b.code || '');
   const head0 = (b, level) => {   // 9,10,11 reads 9-11
     const n = b.rooms.filter((x) => x.split('/')[0] === level).map((x) => Number(x.split('/')[1])).sort((p, q) => p - q), l = []; n.forEach((x) => { const e = l[l.length - 1]; if (e && e[1] === x - 1) e[1] = x; else l.push([x, x]); }); const g = isGuide(b);
-    return { ...headOf(b, level), rooms: 'ม.' + level + '/' + l.map(([p, q]) => (p === q ? p : p + '-' + q)).join(','), hours: g ? '1' : '.....', dept: g ? 'งานแนะแนว (กิจกรรมพัฒนาผู้เรียน)' : 'กลุ่มสาระการเรียนรู้' + (b.dept || '................................'), sign: SIGN.map(([k, t]) => [k, g && t === 'หัวหน้ากลุ่มสาระการเรียนรู้' ? 'หัวหน้างานแนะแนว' : t]) };
+    return { ...headOf(b, level), rooms: 'ม.' + level + '/' + l.map(([p, q]) => (p === q ? p : p + '-' + q)).join(','), hours: '1', dept: g ? 'งานแนะแนว (กิจกรรมพัฒนาผู้เรียน)' : 'กลุ่มสาระการเรียนรู้' + (b.dept || '................................'), sign: SIGN.map(([k, t]) => [k, g && t === 'หัวหน้ากลุ่มสาระการเรียนรู้' ? 'หัวหน้างานแนะแนว' : t]) };
   };
   const signs = (l) => `<div class="sg">${l.map(([k, t]) => (k === 'h' ? `<div class="h">${t}</div>` : k === 's' ? `<div class="s"><span>ลงชื่อ</span><i></i><span>${t}</span></div>` : `<div>${t}</div>`)).join('')}</div>`;
   const pc0 = (n, all) => (all ? String(r2(n * 100 / all)) : '');
