@@ -798,7 +798,7 @@ t('score book (ปพ.5): grades by the school steps, an empty part is never a z
   assert.equal(r({ pre: 15, mid: 16, post: 25, final: 26 }, { ...full, final: 20 }), '{"kept":56,"total":82,"grade":null}'); assert.equal(result({ pre: 40, final: 41 }, { pre: 50, final: 50 }).grade, 4);
   const l = [{ id: '12345', no: 1, name: 'ก <b>x</b>', grade: 2, room: 1, pre: 15, mid: 16, post: 25, final: 26 }, { id: '12346', no: 2, name: 'ข', grade: 2, room: 1, pre: 10, mid: 10, post: 15, final: 14 }, { id: '12347', no: 3, name: 'ค', grade: 2, room: 1, flag: 'มส.', note: '<i>n</i>' }], s = stats(l, full);
   assert.equal([s.count[4], s.count[0], s.count['มส.'], s.wait, s.max, s.min, s.col.total.avg, s.col.total.sd.toFixed(2), s.col.grade.n].join(), '1,1,1,0,82,49,65.5,23.33,2');
-  const h = sheet({ code: 'ค21102', course: 'x', name: 'ครู', term: '2/2569', full, students: l }, '2/1'); assert.ok(h.includes('&lt;b>x') && !h.includes('<i>n') && h.includes('65.50'));
+  const h = sheet({ code: 'ค21102', course: 'x', credit: 1, name: 'ครู', term: '2/2569', full, students: l }, '2/1'); assert.ok(h.includes('&lt;b>x') && !h.includes('<i>n') && h.includes('65.50'));
   const g = fs.readFileSync(new URL('../js/gradebook.js', import.meta.url), 'utf8'); assert.ok(!g.includes('.from(') && !/\b(alert|prompt)\(/.test(g));
 });
 t('score book list: subjects set in the reports open without choosing them again', () => {
@@ -831,11 +831,12 @@ t('แบบฟอร์มสรุป มส.: only students under 80 %, perio
 });
 t('ปพ.5 of a subject without credit: pass / fail cover of the guidance office, grades elsewhere untouched', () => {
   const { cover, coverData, result, sheet } = ctx.GB._test, st = (room, n, p) => Array.from({ length: n }, (_, i) => ({ id: room + '-' + i, name: 'น', grade: 1, room, ...p })), full = { pre: 20, mid: 20, post: 30, final: 30 };
-  const b = { term: '2/2569', credit: 0, dept: 'กิจกรรมพัฒนาผู้เรียน', code: 'ก21902', course: 'แนะแนว2', name: 'ครู', rooms: ['1/1', '1/9', '1/10', '1/11'], full: { ...full }, students: [...st(1, 39, { flag: 'ผ' }), ...st(1, 1, { flag: 'มผ' }), ...st(9, 1, { pre: 10, mid: 10, post: 15, final: 15 }), ...st(9, 1, { pre: 1, mid: 1, post: 1, final: 1 }), ...st(10, 2, {})] };
-  assert.equal(coverData(b, '1').rows.map((r) => [r.c['ผ'], r.c['มผ'], r.all].join()).join(' '), '39,1,40 1,1,2 0,0,0 0,0,0'); const h = cover(b, '1');
+  const b = { term: '2/2569', credit: 0, dept: 'กิจกรรมพัฒนาผู้เรียน', code: 'ก21902', course: 'แนะแนว2', name: 'ครู', rooms: ['1/1', '1/9', '1/10', '1/11'], full: { ...full }, students: [...st(1, 39, { flag: 'ผ' }), ...st(1, 1, { flag: 'มผ' }), ...st(9, 1, { pre: 10, mid: 10, post: 15, final: 15 }), ...st(9, 1, {}), ...st(10, 2, {})] };
+  assert.equal(coverData(b, '1').rows.map((r) => [r.c['ผ'], r.c['มผ'], r.all].join()).join(' '), '39,1,40 2,0,2 2,0,2 0,0,0'); const h = cover(b, '1');
   assert.ok(h.includes('ม.1/1,9-11') && h.includes('งานแนะแนว (กิจกรรมพัฒนาผู้เรียน)') && h.includes('หัวหน้างานแนะแนว') && h.includes('<td>97.5</td>') && !h.includes('เกรดเฉลี่ย') && sheet(b, '1/1').includes('ไม่ผ่าน'));
   assert.ok(cover({ ...b, code: 'ว32112', course: 'คอม', dept: 'คอมพิวเตอร์' }, '1').includes('</b> 1 ชั่วโมง / สัปดาห์'));
-  assert.equal(result({ flag: 'ผ' }, full).grade, null); assert.ok(cover({ ...b, credit: 1, full: { ...full } }, '1').includes('เกรดเฉลี่ย'));
+  assert.equal(result({}, { zero: true }).grade + result({ flag: 'มผ' }, { zero: true }).grade, 'ผมผ'); assert.equal(result({ flag: 'ผ' }, full).grade, null);
+  const { headCells, cells, below } = ctx.FU._test, r = { kind: 'score', score_type: 'pass', mid_min: 1, mid_full: 1 }; assert.equal([headCells(r), cells(r, { mid: 0 }), below(r, { mid: 0 }), below(r, {})].join(), 'ผล,มผ,true,false'); assert.ok(cover({ ...b, credit: 1, full: { ...full } }, '1').includes('เกรดเฉลี่ย'));
 });
 t('ปพ.5 cover: a line per room, sums as in the school file, one cover per class level', () => {
   const { cover, coverData, levels } = ctx.GB._test, full = { pre: 20, mid: 20, post: 30, final: 30 }, mk = (room, n, p) => Array.from({ length: n }, (_, i) => ({ id: room + '-' + i, grade: 1, room, ...p })), A = { pre: 20, mid: 20, post: 25, final: 25 }, B35 = { pre: 15, mid: 15, post: 23, final: 23 };

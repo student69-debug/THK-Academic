@@ -6,7 +6,9 @@
   const { esc, icon, fmtDate } = UI;
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   // a round follows ก่อนเรียน + กลางภาค, or หลังกลางภาค (part 'post': its reports keep that score in the mid fields, score_type 'post')
-  const post = () => !!H && !!H.rounds && (H.rounds.find((r) => r.id === H.round) || {}).part === 'post', hasPre = (t) => t === 'pre' || t === 'both', midL = (t) => (t === 'post' ? 'หลังกลางภาค' : 'กลางภาค');
+  const post = () => !!H && !!H.rounds && (H.rounds.find((r) => r.id === H.round) || {}).part === 'post', hasPre = (t) => t === 'pre' || t === 'both', midL = (t) => (t === 'post' ? 'หลังกลางภาค' : t === 'pass' ? 'ผล' : 'กลางภาค');
+  // a subject of 0 credit (score_type 'pass'): everybody passes, mid = 0 marks the ones who do not (full 1, criterion 1)
+  const passTxt = (v) => (num(v) === 0 ? 'มผ' : 'ผ');
   const KIND = { get score() { return post() ? 'คะแนนหลังกลางภาค' : 'คะแนนก่อนเรียนและคะแนนกลางภาค'; }, time: 'เวลาเรียน' }, KI = { score: 'award', time: 'clock' };
   const TYPE = { pre: 'ก่อนเรียน', mid: 'กลางภาค', both: 'ทั้งสองรายการ' };
   const ST = { draft: ['b-neutral', 'ยังไม่ส่ง'], sent: ['b-warning', 'ส่งแล้ว รอตรวจ'], passed: ['b-success', 'ตรวจผ่านแล้ว'], returned: ['b-danger', 'ส่งกลับให้แก้'] };
@@ -107,7 +109,7 @@
   function flat(reports) {
     return reports.flatMap((r) => r.rows.map((w) => {
       const t = r.kind === 'time' ? timeOf(w.absent, r.done_periods, r.total_periods) : null;
-      if (r.score_type === 'post') return { r, w, a: lack(r.mid_min, w.mid) > 0, b: false };
+      if (r.score_type === 'post' || (r.score_type === 'pass' && post())) return { r, w, a: lack(r.mid_min, w.mid) > 0, b: false };
       return { r, w, a: t ? t.pct < 80 : lack(r.pre_min, w.pre) > 0, b: t ? t.left != null && t.left < 0 : lack(r.mid_min, w.mid) > 0 };
     }));
   }
@@ -212,14 +214,15 @@
   }
 
   /* ---------- one report, read only ---------- */
-  const headCells = (r) => (r.kind === 'time' ? ['เข้าเรียน', 'ขาดเรียน', 'ร้อยละ', 'สถานะ']
+  const headCells = (r) => (r.kind === 'time' ? ['เข้าเรียน', 'ขาดเรียน', 'ร้อยละ', 'สถานะ'] : r.score_type === 'pass' ? ['ผล']
     : [...(hasPre(r.score_type) ? ['ก่อนเรียน', 'ขาดอีก'] : []), ...(r.score_type !== 'pre' ? [midL(r.score_type), 'ขาดอีก'] : [])]);
   function cells(r, w) {
     if (r.kind === 'time') { const t = timeOf(w.absent, r.done_periods, r.total_periods); return [t ? t.came : '—', w.absent ?? '—', t ? t.pct.toFixed(2) : '—', risk(t)]; }
+    if (r.score_type === 'pass') return [passTxt(w.mid)];
     const two = (got, min) => { const l = lack(min, got); return [got ?? '—', l == null ? '—' : l || 'ถึงเกณฑ์']; };
     return [...(hasPre(r.score_type) ? two(w.pre, r.pre_min) : []), ...(r.score_type !== 'pre' ? two(w.mid, r.mid_min) : [])];
   }
-  const facts = (r) => (r.kind === 'time' ? `คาบเรียนทั้งหมด ${r.total_periods ?? '—'} คาบ · สอนถึงวันติดตาม ${r.done_periods ?? '—'} คาบ`
+  const facts = (r) => (r.kind === 'time' ? `คาบเรียนทั้งหมด ${r.total_periods ?? '—'} คาบ · สอนถึงวันติดตาม ${r.done_periods ?? '—'} คาบ` : r.score_type === 'pass' ? 'วิชาไม่มีหน่วยกิต ใช้ผล ผ / มผ'
     : [hasPre(r.score_type) && `ก่อนเรียน เต็ม ${r.pre_full ?? '—'} เกณฑ์ ${r.pre_min ?? '—'}`, r.score_type !== 'pre' && `${midL(r.score_type)} เต็ม ${r.mid_full ?? '—'} เกณฑ์ ${r.mid_min ?? '—'}`].filter(Boolean).join(' · '));
   const table = (r, cls) => `<table class="${cls}"><thead><tr><th>ที่</th><th>เลขประจำตัว</th><th>ชื่อ-นามสกุล</th><th>ชั้น/ห้อง</th><th>เลขที่</th>${headCells(r).map((x) => `<th>${x}</th>`).join('')}<th>สาเหตุ</th><th>แนวทางแก้ไข</th></tr></thead><tbody>
     ${r.rows.map((w, i) => `<tr><td>${i + 1}</td><td>${esc(w.student_id)}</td><td class="l">${esc(w.name)}</td><td>ม.${w.grade}/${w.room}</td><td>${w.no ?? '—'}</td>${cells(r, w).map((x) => `<td>${esc(x)}</td>`).join('')}<td class="l">${esc(w.cause || '')}</td><td class="l">${esc(w.fix || '')}</td></tr>`).join('')}</tbody></table>`;
@@ -261,16 +264,25 @@
     const rd = H.round, miss = ed.rooms.filter((x) => !ros[rd + '|' + x]); if (!miss.length) return;
     const l = await Store.rpc('fu_roster', { p_round: rd, p_rooms: miss }); miss.forEach((x) => { ros[rd + '|' + x] = l.filter((p) => `${p.grade}/${p.room}` === x); });
   }
-  const crit = () => { const c = H.criteria.find((x) => x.dept === H.dept) || {}; return post() ? { ...c, pre_pct: null, pre_full: null, mid_pct: c.post_pct, mid_full: c.post_full } : c; };
+  const crit = () => { if (ed && ed.score_type === 'pass') return {}; const c = H.criteria.find((x) => x.dept === H.dept) || {}; return post() ? { ...c, pre_pct: null, pre_full: null, mid_pct: c.post_pct, mid_full: c.post_full } : c; };
   const full = () => { const c = crit(); return { pre_min: minOf(ed.pre_full, c.pre_pct, ed.pre_min), mid_min: minOf(ed.mid_full, c.mid_pct, ed.mid_min) }; };
   function calc(w) {
     if (ed.kind === 'time') { const t = timeOf(num(w.absent), num(ed.done_periods), num(ed.total_periods)); return t ? `เข้าเรียน <b>${t.came}</b> คาบ · ร้อยละ <b class="${t.pct < 80 ? 'fu-bad' : ''}">${t.pct.toFixed(2)}</b>${t.left != null ? ` · ${t.left < 0 ? `<b class="fu-bad">${risk(t)}</b>` : `ขาดได้อีก ${t.left} คาบ`}` : ''}` : ''; }
+    if (ed.score_type === 'pass') return num(w.mid) === 0 ? '<b class="fu-bad">ไม่ผ่าน</b>' : '';
     const m = full(), one = (l, min, got) => { const x = lack(min, num(got)); return x == null ? '' : x ? `${l} ขาดอีก <b class="fu-bad">${x}</b>` : `${l} ถึงเกณฑ์แล้ว`; };
     return [hasPre(ed.score_type) && one('ก่อนเรียน', m.pre_min, w.pre), ed.score_type !== 'pre' && one(midL(ed.score_type), m.mid_min, w.mid)].filter(Boolean).join(' · ');
   }
   const nInput = (id, label, v, extra = '') => `<div class="field"><label for="${id}">${label}</label><input class="input" id="${id}" data-f="${id.slice(3)}" type="number" inputmode="decimal" min="0" step="any" value="${esc(v ?? '')}" ${extra}></div>`;
+  // ผ / มผ and scores never mix: another sort of subject gets its own sheet, the first one waits
+  function sortOf(course) {
+    const want = course ? (Number(course.credit) > 0 ? 'num' : 'pass') : ed.mode || 'num', was = ed.mode || (ed.score_type === 'pass' ? 'pass' : 'num'); ed.mode = want;
+    if (was !== want) { ed.sheets = { ...ed.sheets, [was]: ed.sheet }; ed.sheet = ed.sheets[want] || {}; ed.rows.forEach((w) => { ed.stash[w.student_id] = w; }); ed.rows = []; ed.none = false; }
+    if (want === 'pass') Object.assign(ed, { score_type: 'pass', pre_full: '', pre_min: '', mid_full: 1, mid_min: 1 });
+    else if (ed.score_type === 'pass') Object.assign(ed, { score_type: post() ? 'post' : 'both', mid_full: '', mid_min: '' });
+  }
   function editor() {
-    const c = crit(), s = ed.kind === 'score', byGroup = s && (post() ? 'post' : typeOf(c));
+    if (ed.kind === 'score') sortOf(H.courses.find((x) => x.id === ed.course_id));
+    const c = crit(), s = ed.kind === 'score', ps = ed.score_type === 'pass', byGroup = s && !ps && (post() ? 'post' : typeOf(c));
     if (byGroup) { ed.score_type = byGroup; ['pre_full', 'mid_full'].forEach((k) => { if (c[k] != null) ed[k] = Number(c[k]); }); }
     const m = full(), T = ed.score_type;
     const minField = (k, l) => (c[k + '_pct'] ? `<div class="field"><label>เกณฑ์${l} (${Number(c[k + '_pct'])}% ของคะแนนเต็ม)</label><div class="fu-fix" data-min="${k}">${m[k + '_min'] ?? '—'}</div></div>` : nInput('fu-' + k + '_min', 'เกณฑ์' + l, ed[k + '_min']));
@@ -284,15 +296,15 @@
           <button type="button" class="btn secondary" id="fu-addc">${icon('plus', 'i16')}ไม่มีในรายการ เพิ่มวิชา</button></div>
         <div class="muted small" style="margin-top:6px">1 รายงาน = 1 วิชา · สอนหลายวิชาในห้องเดียวกัน ให้บันทึกวิชานี้ก่อน แล้วกด "เพิ่มวิชาอื่น (ห้องเดิม)"</div>
         <div class="field" style="margin-top:10px"><label>ห้องที่สอนวิชานี้ (เลือกได้มากกว่า 1 ห้อง)</label><div class="fu-rooms">${[...H.rooms].sort(byRoom).map((x) => `<label class="ev-opt"><input type="checkbox" data-room="${esc(x)}" ${ed.rooms.includes(x) ? 'checked' : ''}><span>ม.${esc(x)}</span></label>`).join('')}</div></div>
-        <h4 class="ev-side">2. ${s ? (byGroup && typeOf(c) ? 'เกณฑ์ที่กลุ่มสาระตั้งไว้' : byGroup ? 'คะแนนเต็มและเกณฑ์' : 'ประเภทคะแนนและเกณฑ์') : 'จำนวนคาบเรียน'}</h4>
-        ${s ? `${byGroup ? '' : `<div class="ev-opts" style="margin-bottom:10px">${Object.entries(TYPE).map(([k, l]) => `<label class="ev-opt"><input type="radio" name="fu-type" value="${k}" ${T === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`}
+        <h4 class="ev-side">2. ${ps ? 'ผลการเรียน' : s ? (byGroup && typeOf(c) ? 'เกณฑ์ที่กลุ่มสาระตั้งไว้' : byGroup ? 'คะแนนเต็มและเกณฑ์' : 'ประเภทคะแนนและเกณฑ์') : 'จำนวนคาบเรียน'}</h4>
+        ${ps ? '<div>วิชานี้ไม่มีหน่วยกิต <b>ทุกคนผ่านอัตโนมัติ</b> ไม่ต้องกรอกคะแนน · มีคนไม่ผ่าน ให้เลือก มผ เฉพาะคนนั้นในข้อ 3</div>' : s ? `${byGroup ? '' : `<div class="ev-opts" style="margin-bottom:10px">${Object.entries(TYPE).map(([k, l]) => `<label class="ev-opt"><input type="radio" name="fu-type" value="${k}" ${T === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`}
           <div class="fu-parts">${hasPre(T) ? part('pre', 'ก่อนเรียน') : ''}${T !== 'pre' ? part('mid', midL(T)) : ''}</div>`
         : `<div class="fu-row">${nInput('fu-total_periods', 'คาบทั้งหมดตามโครงสร้างรายวิชา', ed.total_periods, 'step="1"')}${nInput('fu-done_periods', `คาบที่สอนถึงวันติดตาม${rnd().ref_date ? ' (' + fmtDate(rnd().ref_date) + ')' : ''}`, ed.done_periods, 'step="1"')}</div><div class="muted small">คาบทั้งหมดเติมให้จากหน่วยกิต (1.0 หน่วยกิต = 40 คาบ · ไม่มีหน่วยกิต = 1 ชั่วโมง / สัปดาห์ 20 คาบ) แก้ได้</div>`}
         ${ed.rooms.length ? '' : `<div class="notice info" style="margin-top:14px">${icon('info', 'i16')}<div>เลือกวิชาและติ๊กห้องในข้อ 1 แล้วรายชื่อนักเรียนจะขึ้นให้กรอก</div></div>`}<div ${ed.rooms.length ? '' : 'hidden'}>
-        <h4 class="ev-side">3. ${s ? 'กรอกคะแนนนักเรียน' : 'กรอกคาบที่ขาดเรียน'} <span class="muted small as-say"></span></h4><div id="fu-sheet"></div>
+        <h4 class="ev-side">3. ${ps ? 'เลือกผลรายคน' : s ? 'กรอกคะแนนนักเรียน' : 'กรอกคาบที่ขาดเรียน'} <span class="muted small as-say"></span></h4><div id="fu-sheet"></div>
         <h4 class="ev-side">4. นักเรียนที่ต้องติดตาม <span class="muted small" id="fu-n"></span></h4>
         <label class="ev-opt" style="max-width:420px"><input type="checkbox" id="fu-none" ${ed.none ? 'checked' : ''}><span>ไม่มีนักเรียนที่ต้องติดตาม</span></label>
-        <div class="muted small" style="margin-top:6px">${s ? 'ระบบนำคนที่คะแนนไม่ถึงเกณฑ์มาไว้ที่นี่ให้เอง ใส่สาเหตุและแนวทางแก้ไขทุกคนก่อนส่ง' : 'ระบบนำคนที่เวลาเรียนต่ำกว่า 80% มาไว้ที่นี่ให้เอง เพิ่มคนที่ต้องเฝ้าระวังได้'}</div>
+        <div class="muted small" style="margin-top:6px">${ps ? 'ระบบนำคนที่เลือก มผ มาไว้ที่นี่ให้เอง ใส่สาเหตุและแนวทางแก้ไขทุกคนก่อนส่ง' : s ? 'ระบบนำคนที่คะแนนไม่ถึงเกณฑ์มาไว้ที่นี่ให้เอง ใส่สาเหตุและแนวทางแก้ไขทุกคนก่อนส่ง' : 'ระบบนำคนที่เวลาเรียนต่ำกว่า 80% มาไว้ที่นี่ให้เอง เพิ่มคนที่ต้องเฝ้าระวังได้'}</div>
         ${s ? '' : `<div class="fu-acts"><button type="button" class="btn blue" id="fu-pick">${icon('list-checks', 'i16')}เพิ่มนักเรียนที่ต้องเฝ้าระวัง</button></div>`}<div id="fu-rows"></div></div>
         <div class="fu-foot"><span class="muted small as-say" id="fu-dirty"></span><span class="fu-id" ${ed.id ? '' : 'hidden'}><button type="button" class="btn ghost" id="fu-del">${icon('trash-2', 'i16')}ลบรายงาน</button><button type="button" class="btn secondary" id="fu-more">${icon('plus', 'i16')}เพิ่มวิชาอื่น (ห้องเดิม)</button></span><button type="button" class="btn secondary" id="fu-save">${icon('save', 'i16')}บันทึก</button><button type="button" class="btn primary" id="fu-send">${icon('send', 'i16')}ส่งรายงาน</button></div>`, 'style="margin-top:12px"')}`);
     // touched = something was really typed. Choosing another subject or room waits for that, or for the button: a wrong choice must not reach the score book by itself
@@ -332,19 +344,19 @@
     function drawFollow() {
       $('#fu-n').textContent = `(${ed.rows.length} คน)`; $('#fu-none').checked = ed.none;
       $('#fu-rows').innerHTML = ed.rows.map((w, i) => `<div class="fu-stu" data-i="${i}"><div class="fu-sh"><div><b>${esc(w.name)}</b><div class="muted small">${esc(w.student_id)} · ม.${w.grade}/${w.room} เลขที่ ${w.no ?? '—'}</div></div>${w.own || !below({ ...ed, ...(s ? full() : {}) }, w) ? `<button type="button" class="icon-btn" data-del="${i}" aria-label="เอา ${esc(w.name)} ออก">${icon('x')}</button>` : ''}</div>
-          <div class="fu-calc">${keys.map(([k, n]) => `${n} <b>${esc(w[k] ?? '—')}</b>`).join(' · ')} · ${calc(w)}</div>
+          <div class="fu-calc">${ps ? calc(w) : `${keys.map(([k, n]) => `${n} <b>${esc(w[k] ?? '—')}</b>`).join(' · ')} · ${calc(w)}`}</div>
           <div class="fu-row"><div class="field" style="flex:1 1 240px"><label for="fu-r${i}c">สาเหตุ</label><textarea class="input" id="fu-r${i}c" data-k="cause" rows="2" maxlength="500">${esc(w.cause || '')}</textarea></div>
             <div class="field" style="flex:1 1 240px"><label for="fu-r${i}f">แนวทางแก้ไข</label><textarea class="input" id="fu-r${i}f" data-k="fix" rows="2" maxlength="500">${esc(w.fix || '')}</textarea></div></div></div>`).join('');
       UI.refreshIcons();
     }
-    const done = (x) => inRoom(x).filter((p) => keys.every(([k]) => num((ed.sheet[p.id] || {})[k]) != null)).length;
+    const done = (x) => inRoom(x).filter((p) => ps || keys.every(([k]) => num((ed.sheet[p.id] || {})[k]) != null)).length;
     function drawTabs() { $$('[data-sr]').forEach((b) => { $('small', b).textContent = `${done(b.dataset.sr)}/${inRoom(b.dataset.sr).length}`; }); }
     function drawSheet() {
       const l = [...ed.rooms].sort(byRoom); if (!l.includes(ed.room)) ed.room = l[0];
       const f = full(), wait = s ? keys.some(([k]) => f[k + '_min'] == null) : !timeOf(0, num(ed.done_periods), 1);
       $('#fu-sheet').innerHTML = !l.length ? '<div class="muted small">เลือกห้องที่สอนในข้อ 1 ก่อน รายชื่อนักเรียนจะขึ้นที่นี่</div>' : `<div class="fu-tabs">${l.map((x) => `<button type="button" class="btn ${x === ed.room ? 'primary' : 'secondary'}" data-sr="${esc(x)}" aria-pressed="${x === ed.room}">ม.${esc(x)} <small></small></button>`).join('')}</div>
-        <div class="muted small" style="margin:8px 0">${s ? 'พิมพ์คะแนนแล้วกด Enter เพื่อไปคนถัดไป' : 'พิมพ์คาบที่ขาดแล้วกด Enter เพื่อไปคนถัดไป · เว้นว่าง = ไม่ขาดเรียน'}</div><div class="fu-acts" style="margin:0 0 8px;align-items:center"><button type="button" class="btn primary" id="fu-fill">${icon('list-checks', 'i16')}${s ? 'ใส่คะแนนทั้งห้อง' : 'ใส่คาบที่ขาดทั้งห้อง'}</button>${undoBtn}<button type="button" class="btn secondary" id="fu-xt">${icon('file-down', 'i16')}ดาวน์โหลดแบบฟอร์ม Excel</button><button type="button" class="btn secondary" id="fu-xu">${icon('file-up', 'i16')}อัปโหลดไฟล์ที่กรอกแล้ว</button><input type="file" id="fu-xf" accept=".xlsx,.xls,.csv" hidden><span class="muted small" style="flex:1 1 260px">มีรหัสและชื่อนักเรียนทุกห้องที่ติ๊กไว้ · กรอกแล้วอัปโหลดกลับ หรือคัดลอกมาวาง (Ctrl+V) ในช่องคะแนนก็ได้</span></div>${wait ? `<div class="notice warn" style="margin-bottom:8px">${icon('triangle-alert', 'i16')}<div>${s ? 'ใส่คะแนนเต็มและเกณฑ์ในข้อ 2 ก่อน ระบบจึงบอกได้ว่าใครไม่ถึงเกณฑ์' : 'ใส่จำนวนคาบในข้อ 2 ก่อน ระบบจึงคิดร้อยละเวลาเรียนได้'}</div></div>` : ''}
-        <div class="fu-sl" style="--n:${keys.length}"><div class="fu-sr head"><span>ที่</span><span>ชื่อ-นามสกุล</span>${keys.map(([, n]) => `<span>${n}</span>`).join('')}</div>${inRoom(ed.room).map((p) => { const v = ed.sheet[p.id] || {}; return `<div class="fu-sr" data-s="${esc(p.id)}"><span>${p.no ?? '—'}</span><div><b>${esc(p.name)}</b><div class="small" data-calc></div></div>${keys.map(([k, n]) => `<input class="input" data-k="${k}" type="number" inputmode="decimal" min="0" step="any" value="${esc(v[k] ?? '')}" aria-label="${n} ${esc(p.name)}">`).join('')}</div>`; }).join('') || UI.empty('ไม่มีรายชื่อในห้องนี้', 'users')}</div>`;
+        <div class="muted small" style="margin:8px 0">${ps ? 'ทุกคนเป็น ผ (ผ่าน) อยู่แล้ว เปลี่ยนเฉพาะคนที่ไม่ผ่านเป็น มผ' : s ? 'พิมพ์คะแนนแล้วกด Enter เพื่อไปคนถัดไป' : 'พิมพ์คาบที่ขาดแล้วกด Enter เพื่อไปคนถัดไป · เว้นว่าง = ไม่ขาดเรียน'}</div>${ps ? '' : `<div class="fu-acts" style="margin:0 0 8px;align-items:center"><button type="button" class="btn primary" id="fu-fill">${icon('list-checks', 'i16')}${s ? 'ใส่คะแนนทั้งห้อง' : 'ใส่คาบที่ขาดทั้งห้อง'}</button>${undoBtn}<button type="button" class="btn secondary" id="fu-xt">${icon('file-down', 'i16')}ดาวน์โหลดแบบฟอร์ม Excel</button><button type="button" class="btn secondary" id="fu-xu">${icon('file-up', 'i16')}อัปโหลดไฟล์ที่กรอกแล้ว</button><input type="file" id="fu-xf" accept=".xlsx,.xls,.csv" hidden><span class="muted small" style="flex:1 1 260px">มีรหัสและชื่อนักเรียนทุกห้องที่ติ๊กไว้ · กรอกแล้วอัปโหลดกลับ หรือคัดลอกมาวาง (Ctrl+V) ในช่องคะแนนก็ได้</span></div>`}${wait ? `<div class="notice warn" style="margin-bottom:8px">${icon('triangle-alert', 'i16')}<div>${s ? 'ใส่คะแนนเต็มและเกณฑ์ในข้อ 2 ก่อน ระบบจึงบอกได้ว่าใครไม่ถึงเกณฑ์' : 'ใส่จำนวนคาบในข้อ 2 ก่อน ระบบจึงคิดร้อยละเวลาเรียนได้'}</div></div>` : ''}
+        <div class="fu-sl" style="--n:${keys.length}"><div class="fu-sr head"><span>ที่</span><span>ชื่อ-นามสกุล</span>${keys.map(([, n]) => `<span>${n}</span>`).join('')}</div>${inRoom(ed.room).map((p) => { const v = ed.sheet[p.id] || {}; return `<div class="fu-sr" data-s="${esc(p.id)}"><span>${p.no ?? '—'}</span><div><b>${esc(p.name)}</b><div class="small" data-calc></div></div>${ps ? `<select class="input" data-k="mid" aria-label="ผล ${esc(p.name)}"><option value="">ผ</option><option value="0" ${num(v.mid) === 0 ? 'selected' : ''}>มผ</option></select>` : keys.map(([k, n]) => `<input class="input" data-k="${k}" type="number" inputmode="decimal" min="0" step="any" value="${esc(v[k] ?? '')}" aria-label="${n} ${esc(p.name)}">`).join('')}</div>`; }).join('') || UI.empty('ไม่มีรายชื่อในห้องนี้', 'users')}</div>`;
       $$('.fu-sr[data-s]').forEach(mark); drawTabs(); UI.refreshIcons(); undoUi(cell().key);
     }
     const cell = () => ({ key: [ed.kind, ed.round_id, ed.course_id].join('|'), get: (i, k) => (ed.sheet[i] || {})[k], put: (i, k, v) => { ed.sheet[i] = { ...ed.sheet[i], [k]: v }; }, done: () => { touch(); fill(); } });
@@ -555,6 +567,7 @@
   function xlRow({ r, w }) {
     const o = { 'เลขประจำตัว': w.student_id, 'ชื่อ-นามสกุล': w.name, 'ชั้น/ห้อง': `ม.${w.grade}/${w.room}`, 'เลขที่': w.no, 'กลุ่มสาระ': r.dept, 'รหัสวิชา': r.code, 'รายวิชา': r.course, 'ครูผู้สอน': r.name, 'สถานะรายงาน': ST[r.status][1] };
     if (r.kind === 'time') { const t = timeOf(w.absent, r.done_periods, r.total_periods); Object.assign(o, { 'คาบถึงวันติดตาม': r.done_periods, 'เข้าเรียน': t && t.came, 'ขาดเรียน': w.absent, 'ร้อยละ': t && t.pct, 'ผล': risk(t) }); }
+    else if (r.score_type === 'pass') o['ผล'] = passTxt(w.mid);
     else if (r.score_type === 'post') Object.assign(o, { 'หลังกลางภาค': w.mid, 'เกณฑ์หลังกลางภาค': r.mid_min, 'หลังกลางภาคขาดอีก': lack(r.mid_min, w.mid) });
     else Object.assign(o, { 'ก่อนเรียน': w.pre, 'เกณฑ์ก่อนเรียน': r.pre_min, 'ก่อนเรียนขาดอีก': lack(r.pre_min, w.pre), 'กลางภาค': w.mid, 'เกณฑ์กลางภาค': r.mid_min, 'กลางภาคขาดอีก': lack(r.mid_min, w.mid) });
     return { ...o, 'สาเหตุ': w.cause, 'แนวทางแก้ไข': w.fix };
@@ -662,7 +675,7 @@
   function memo(list, round) {
     const a = list[0], sc = a.kind === 'score', all = list.reduce((s, r) => s + r.rows.length, 0), ids = new Set(list.flatMap((r) => r.rows.map((w) => w.student_id))).size;
     const subj = `รายงานการติดตาม${KIND[a.kind]}ของนักเรียน ${roundName(round)}`, sg = (name, role, op = '') => `<div>${op ? `<div class="l">${op}</div>` : ''}<div class="ln">ลงชื่อ ................................................</div><div>( ${name ? esc(name) : '................................................'} )</div><div>${role}</div></div>`;
-    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226m" alt=""><h2>บันทึกข้อความ</h2></div>
+    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226n" alt=""><h2>บันทึกข้อความ</h2></div>
       <p><b>ส่วนราชการ</b> ${a.dept ? 'กลุ่มสาระการเรียนรู้' + esc(a.dept) : ''} โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p><p class="two"><span><b>ที่</b> ........................................</span><span><b>วันที่</b> ${thDate(Date.now())}</span></p><p><b>เรื่อง</b> ${esc(subj)}</p><hr>
       <p><b>เรียน</b> ผู้อำนวยการโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p>
       <p class="in">ตามที่งานวัดผล กลุ่มบริหารวิชาการ ได้กำหนดให้ครูผู้สอนติดตาม${KIND[a.kind]}ของนักเรียน ${esc(roundName(round))}${round.ref_date ? ` ข้อมูล ณ วันที่ ${thDate(round.ref_date)}` : ''} นั้น ข้าพเจ้า ${esc(a.name)} ครูผู้สอน${a.dept ? 'กลุ่มสาระการเรียนรู้' + esc(a.dept) : ''} ขอรายงานผลการติดตาม จำนวน ${list.length} รายวิชา ${all ? `พบนักเรียน${sc ? 'ที่มีคะแนนไม่ถึงเกณฑ์การประกันคะแนนระหว่างเรียน' : 'ที่คาดว่าจะมีเวลาเรียนไม่ครบตามเกณฑ์การมีสิทธิ์เข้าสอบปลายภาค'} จำนวน ${ids} คน${all !== ids ? ` (${all} รายการ)` : ''}` : 'ไม่พบนักเรียนที่ต้องติดตาม'} ดังนี้</p>
@@ -673,7 +686,7 @@
   }
   function groupMemo(list, round, dept, head, late, comment) {
     const kind = list[0].kind, l = flat(list), by = tally(l, gradeOf).sort((a, b) => a.name.localeCompare(b.name)), sg = (name, role, op) => `<div>${op ? `<div class="l">${op}</div>` : ''}<div class="ln">ลงชื่อ ................................................</div><div>( ${name ? esc(name) : '................................................'} )</div><div>${role}</div></div>`;
-    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226m" alt=""><h2>บันทึกข้อความ</h2></div>
+    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226n" alt=""><h2>บันทึกข้อความ</h2></div>
       <p><b>ส่วนราชการ</b> กลุ่มสาระการเรียนรู้${esc(dept)} โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p><p class="two"><span><b>ที่</b> ........................................</span><span><b>วันที่</b> ${thDate(Date.now())}</span></p><p><b>เรื่อง</b> สรุปผลการติดตาม${KIND[kind]}ของนักเรียน ระดับกลุ่มสาระการเรียนรู้ ${esc(roundName(round))}</p><hr>
       <p><b>เรียน</b> ผู้อำนวยการโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p>
       <p class="in">ตามที่งานวัดผล กลุ่มบริหารวิชาการ ได้กำหนดให้ติดตาม${KIND[kind]}ของนักเรียน ${esc(roundName(round))}${round.ref_date ? ` ข้อมูล ณ วันที่ ${thDate(round.ref_date)}` : ''} นั้น กลุ่มสาระการเรียนรู้${esc(dept)} ได้รวบรวมและตรวจสอบรายงานของครูผู้สอน ${new Set(list.map((r) => r.user)).size} คน จำนวน ${list.length} รายวิชา ${l.length ? `พบนักเรียนที่ต้องติดตาม ${uniq(l)} คน (${l.length} รายการ)` : 'ไม่พบนักเรียนที่ต้องติดตาม'}${late ? ` และมีครูที่ยังส่งรายงานไม่ครบ ${late} คน` : ''} ดังนี้</p>
@@ -686,7 +699,7 @@
   function schoolMemo(l, reps, round, scope, g) {
     const c = counts(l), sg = (role, op) => `<div>${op ? `<div class="l">${op}</div>` : ''}<div class="ln">ลงชื่อ ................................................</div><div>( ................................................ )</div><div>${role}</div></div>`;
     const tb = (t, v) => `<table class="c"><thead><tr><th>${t}</th><th>เสี่ยงด้านคะแนน</th><th>เสี่ยงด้านเวลาเรียน</th><th>ทั้งสองด้าน</th><th>รวม (ไม่นับซ้ำ)</th><th>รายการ (นับซ้ำ)</th></tr></thead><tbody>${v.map((x) => `<tr><td class="l">${esc(x.name)}</td><td>${x.score}</td><td>${x.time}</td><td>${x.both}</td><td>${x.any}</td><td>${x.n}</td></tr>`).join('')}<tr><td><b>ทั้งหมด (ไม่นับซ้ำ)</b></td><td><b>${c.score}</b></td><td><b>${c.time}</b></td><td><b>${c.both}</b></td><td><b>${c.any}</b></td><td><b>${c.n}</b></td></tr></tbody></table>`;
-    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226m" alt=""><h2>บันทึกข้อความ</h2></div>
+    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226n" alt=""><h2>บันทึกข้อความ</h2></div>
       <p><b>ส่วนราชการ</b> งานวัดผล กลุ่มบริหารวิชาการ โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p><p class="two"><span><b>ที่</b> ........................................</span><span><b>วันที่</b> ${thDate(Date.now())}</span></p><p><b>เรื่อง</b> สรุปผลการติดตามคะแนนและเวลาเรียนของนักเรียน ${esc(roundName(round))}</p><hr>
       <p><b>เรียน</b> ผู้อำนวยการโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p>
       <p class="in">ตามที่งานวัดผลได้ติดตามคะแนนระหว่างเรียนและเวลาเรียนของนักเรียน ${esc(roundName(round))}${round.ref_date ? ` ข้อมูล ณ วันที่ ${thDate(round.ref_date)}` : ''} (${esc(scope)}) จากรายงานของครูผู้สอน ${new Set(reps.map((r) => r.user)).size} คน จำนวน ${reps.length} ฉบับ งานวัดผลรับรายงานกลุ่มสาระแล้ว ${g.got} จาก ${g.all} รายการ ${c.any ? `พบนักเรียนกลุ่มเสี่ยง ${c.any} คน เป็นด้านคะแนน ${c.score} คน ด้านเวลาเรียน ${c.time} คน และทั้งสองด้าน ${c.both} คน` : 'ไม่พบนักเรียนกลุ่มเสี่ยง'} ดังนี้</p>
@@ -699,5 +712,5 @@
       return `<div class="svq evq fuq"><h2 style="text-align:center;font-size:18px">รายชื่อนักเรียน${title} ชั้นมัธยมศึกษาปีที่ ${g}</h2><p style="text-align:center">${esc(roundName(round))} · ${esc(scope)} · ${v.length} คน</p>
         <table class="c"><thead><tr><th>ที่</th><th>เลขประจำตัว</th><th>ชื่อ-นามสกุล</th><th>ชั้น/ห้อง</th><th>เลขที่</th><th>วิชาที่คะแนนไม่ถึง</th><th>วิชาที่เวลาเรียนไม่พอ</th></tr></thead><tbody>${v.map((p, i) => `<tr><td>${i + 1}</td><td>${esc(p.w.student_id)}</td><td class="l">${esc(p.w.name)}</td><td>ม.${p.w.grade}/${p.w.room}</td><td>${p.w.no ?? '—'}</td><td class="l">${esc(subj(p.score))}</td><td class="l">${esc(subj(p.time))}</td></tr>`).join('')}</tbody></table></div>`; }).join('');
   }
-  window.FU = { page, _test: { msRows, msBook, applyScores, undoFill, parseFile, typeOf, parsePaste, below, counts, by, people, schoolMemo, riskSheet, flat, uniq, tally, missingOf, groupMemo, minOf, lack, timeOf, risk, parseRooms, badRooms, byRoom, memo } };
+  window.FU = { page, _test: { headCells, cells, msRows, msBook, applyScores, undoFill, parseFile, typeOf, parsePaste, below, counts, by, people, schoolMemo, riskSheet, flat, uniq, tally, missingOf, groupMemo, minOf, lack, timeOf, risk, parseRooms, badRooms, byRoom, memo } };
 })();
