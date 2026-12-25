@@ -234,7 +234,10 @@
   }
   async function excel(rooms) {
     const X = await loadExcel(), wb = new X.Workbook(); fillBook(wb, B, rooms);
-    const u = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })), a = document.createElement('a'); a.href = u; a.download = fileName(B).replace('คะแนน', 'ปพ5') + '.xlsx'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 1000);
+    saveBook(wb, fileName(B).replace('คะแนน', 'ปพ5') + '.xlsx', await wb.xlsx.writeBuffer());
+  }
+  function saveBook(wb, name, data) {
+    const u = URL.createObjectURL(new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 1000);
   }
 
   function fillBook(wb, b, rooms) {   // covers first, as in the school's file
@@ -242,5 +245,5 @@
     rooms.forEach((x) => roomSheet(wb, b, x)); wb.worksheets.slice(cs.length).forEach((ws) => ws.eachRow((r) => r.eachCell((c) => { c.font = { ...c.font, name: 'TH Sarabun New', size: 14 }; }))); cs.forEach(([g, ws]) => coverSheet(ws, b, g));
   }
 
-  window.GB = { page, _test: { gradeOf, result, stats, sheet, cover, coverData, levels, fillBook } };
+  window.GB = { page, loadExcel, saveBook, _test: { gradeOf, result, stats, sheet, cover, coverData, levels, fillBook } };
 })();

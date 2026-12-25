@@ -824,6 +824,11 @@ t('scores save by themselves: every save by hand or delete settles first, a page
   const f = fs.readFileSync(new URL('../js/followup.js', import.meta.url), 'utf8'), g = fs.readFileSync(new URL('../js/gradebook.js', import.meta.url), 'utf8');
   assert.equal(f.split('await settle();').length, 3); assert.equal(g.split('await L.settle();').length, 3); assert.ok(/async function page\(q\)[\s\S]{0,200}await flush\(\)/.test(f)); assert.ok(!/fu_report_save[\s\S]*fu_report_save/.test(f));
 });
+t('แบบฟอร์มสรุป มส.: only students under 80 %, periods over the criterion, never score reports', () => {
+  const w = (student_id, absent) => ({ student_id, name: 'น', grade: 1, room: 2, no: 1, absent, cause: 'ป่วย' }), r = { kind: 'time', name: 'ครู', code: 'ค1', course: 'x', total_periods: 60, done_periods: 42, rows: [w('1', 12), w('2', 8), w('3', 9)] };
+  assert.equal(ctx.FU._test.msRows([r]).map((x) => [x.id, x.absent, x.over, x.room, x.course].join(':')).join(' '), '1:12:4:ม.1/2:ค1 x 3:9:1:ม.1/2:ค1 x');
+  assert.ok(fs.existsSync(new URL('../files/followup/memo-ms-2-2569.docx', import.meta.url)));
+});
 t('ปพ.5 cover: a line per room, sums as in the school file, one cover per class level', () => {
   const { cover, coverData, levels } = ctx.GB._test, full = { pre: 20, mid: 20, post: 30, final: 30 }, mk = (room, n, p) => Array.from({ length: n }, (_, i) => ({ id: room + '-' + i, grade: 1, room, ...p })), A = { pre: 20, mid: 20, post: 25, final: 25 }, B35 = { pre: 15, mid: 15, post: 23, final: 23 };
   const b = { term: '1/2569', credit: 0.5, dept: 'การงานอาชีพ', code: 'ง21101', course: 'x <b>', name: 'ครู', rooms: ['1/9', '1/1'], full, students: [...mk(1, 38, A), ...mk(1, 1, B35), ...mk(1, 1, { flag: 'ร' }), ...mk(9, 34, A), ...mk(9, 5, B35), ...mk(9, 1, { pre: 15, mid: 15, post: 20, final: 21 })] }, d = coverData(b, '1');
