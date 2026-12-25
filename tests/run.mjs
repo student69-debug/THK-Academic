@@ -745,6 +745,9 @@ t('TK Follow Up: criterion, missing score, class time, rooms, memo escaped and w
   assert.equal(lack(10, 7.5), 2.5); assert.equal(lack(10, 10), 0); assert.equal(lack(null, 3), null); assert.equal(lack(10, null), null);
   assert.deepEqual({ ...timeOf(9, 30, 60) }, { came: 21, pct: 70, left: 3 }); assert.equal(timeOf(31, 30, 60), null);
   assert.equal(risk(timeOf(13, 30, 60)).startsWith('หมดสิทธิ์สอบ'), true); assert.equal(risk(timeOf(9, 30, 60)), 'ต่ำกว่า 80%'); assert.equal(risk(timeOf(6, 30, 60)), 'เฝ้าระวัง');
+  const { below } = ctx.FU._test, sc = { kind: 'score', score_type: 'both', pre_min: 4, mid_min: 6 }, tm = { kind: 'time', done_periods: 40, total_periods: 60 };
+  assert.equal(below(sc, { pre: '3.5', mid: 9 }), true); assert.equal(below(sc, { pre: 4, mid: 6 }), false); assert.equal(below(sc, { pre: 5 }), false); assert.equal(below({ ...sc, score_type: 'mid' }, { pre: 0, mid: 6 }), false); assert.equal(below({ ...sc, pre_min: null }, { pre: 0 }), false);
+  assert.equal(below(tm, { absent: 8 }), false); assert.equal(below(tm, { absent: 9 }), true); assert.equal(below(tm, { absent: '' }), false);
   assert.deepEqual([...parseRooms('ม.4/12, 1/1 1/1')], ['4/12', '1/1']); assert.deepEqual([...badRooms(['7/1', '1/1', 'x'])], ['7/1', 'x']); assert.deepEqual(['4/12', '4/2', '1/1'].sort(byRoom), ['1/1', '4/2', '4/12']);
   const w = { student_id: '1', name: '<b>x', grade: 1, room: 1, no: 1, absent: 9, cause: '<i>c', fix: 'f' }, r = { kind: 'time', name: 'ครู<u>', dept: 'ไทย', head: 'ห', code: 'ค', course: '<s>v', credit: 1, rooms: ['1/1'], total_periods: 60, done_periods: 30, rows: [w] };
   const h = memo([r, { ...r, code: 'ท' }], { no: 1, term: '2/2569' }); assert.ok(!/<b>x|<i>c|<u>|<s>v/.test(h) && h.includes('จำนวน 1 คน (2 รายการ)') && h.includes('70.00'));
