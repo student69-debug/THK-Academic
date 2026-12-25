@@ -738,6 +738,7 @@ t('ประเมินการจัดสอบ: anonymous in the database, 
   const sum = m.slice(m.indexOf('create function public.ev_summary'), m.indexOf('create function public.ev_who')); assert.ok(!sum.includes('ev_links') && sum.includes('if n < 3'));
   assert.ok(!j.includes('.from(') && /revoke all on public\.ev_forms, public\.ev_answers, public\.ev_links/.test(m));
 });
+ctx.addEventListener = ctx.addEventListener || (() => {}); vm.runInContext(fs.readFileSync(new URL('../js/gradebook.js', import.meta.url), 'utf8'), ctx);
 vm.runInContext(fs.readFileSync(new URL('../js/followup.js', import.meta.url), 'utf8'), ctx);
 t('TK Follow Up: criterion, missing score, class time, rooms, memo escaped and without repeats', () => {
   const { minOf, lack, timeOf, risk, parseRooms, badRooms, byRoom, memo } = ctx.FU._test;
@@ -754,6 +755,7 @@ t('TK Follow Up: criterion, missing score, class time, rooms, memo escaped and w
   const back = parsePaste('ห้อง\tเลขที่\tรหัสนักเรียน\tชื่อ-นามสกุล\tก่อนเรียน เต็ม 20\tกลางภาค\nม.2/1\t1\t12345\tก ข\t15\t\nม.2/6\t1\t12346\tค ง\t0\t7', 2, ids); assert.equal(J([back.byId, back.other, back.rows]), '[true,0,[{"id":"12345","v":[15,null]},{"id":"12346","v":[0,7]}]]');   // the downloaded form pasted back whole
   const { parseFile } = ctx.FU._test, K = [['pre', 'ก่อนเรียน'], ['mid', 'กลางภาค']], pf = parseFile([['ม.2'], ['กลางภาค เต็ม 20', 'ชื่อ', 'รหัสนักเรียน', 'ก่อนเรียน เต็ม 20', 'หมายเหตุ'], [7, 'ก', 12345, '', 99], ['ขาด', 'ข', '12346', 0], [1, 'ค', 99999, 1], []], K, ids);
   assert.equal(J([pf.other, pf.rows]), '[1,[{"id":"12345","v":[null,7]},{"id":"12346","v":[0,null]}]]'); assert.equal(parseFile([['ชื่อ', 'คะแนน'], ['ก', 5]], K, ids), null); assert.equal(parseFile([['รหัสนักเรียน', 'รวม'], ['12345', 5]], K, ids), null);
+  const own = parseFile([['รายวิชา', '', '', '', '', 'กลางภาค'], ['ม.6/14', '', '', '', 'ก่อน', 'กลางภาค', 'หลัง', 'คะแนนเก็บ', 'ปลายภาค'], ['เลขที่', 'เลขประจำตัว', 'ชื่อ - สกุล', '', 20, 20, 30, 70, 30], [1, 12345, 'ก', 'ข', 15, 16, 25, 56, 26]], [['pre', 'ก่อนเรียน'], ['mid', 'กลางภาค'], ['post', 'หลังกลางภาค'], ['final', 'ปลายภาค'], ['transfer', 'เทียบโอน']], ids); assert.equal(J(own.rows), '[{"id":"12345","v":[15,16,25,26,null]}]');   // the teachers' own file
   const { below } = ctx.FU._test, sc = { kind: 'score', score_type: 'both', pre_min: 4, mid_min: 6 }, tm = { kind: 'time', done_periods: 40, total_periods: 60 };
   assert.equal(below(sc, { pre: '3.5', mid: 9 }), true); assert.equal(below(sc, { pre: 4, mid: 6 }), false); assert.equal(below(sc, { pre: 5 }), false); assert.equal(below({ ...sc, score_type: 'mid' }, { pre: 0, mid: 6 }), false); assert.equal(below({ ...sc, pre_min: null }, { pre: 0 }), false);
   assert.equal(below(tm, { absent: 8 }), false); assert.equal(below(tm, { absent: 9 }), true); assert.equal(below(tm, { absent: '' }), false);
@@ -786,6 +788,18 @@ t('TK Follow Up part 3: students at risk by score / time / both, counted once an
   const h = schoolMemo(l, reps, { term: '2/2569', no: 1 }, 'x<s>', { got: 1, all: 4 }) + riskSheet(people(l), { term: '2/2569', no: 1 }, 'กลุ่มเสี่ยง', 'x<s>');
   for (const x of ['ก<b>', 'คณิต<i>', 'ค<u>', '<s>']) assert.ok(!h.includes(x), x);
   assert.equal(h.split('class="svq').length - 1, 3);   // memo + one sheet per grade
+});
+t('score book (ปพ.5): grades by the school steps, an empty part is never a zero, room sheet escaped', () => {
+  const { gradeOf, result, stats, sheet } = ctx.GB._test, full = { pre: 20, mid: 20, post: 30, final: 30 };
+  assert.equal([80, 79.5, 79, 74, 69, 64, 59, 54, 49.5, 49, 0].map(gradeOf).join(), '4,4,3.5,3,2.5,2,1.5,1,1,0,0');
+  const r = (p, f = full) => JSON.stringify(result(p, f));
+  assert.equal(r({ pre: '15', mid: 16, post: 25, final: 26 }), '{"kept":56,"total":82,"grade":4}'); assert.equal(r({ pre: 15, mid: 16, post: 25 }), '{"kept":56,"total":56,"grade":null}');
+  assert.equal(r({ pre: 0, mid: 0, post: 0, final: 0 }), '{"kept":0,"total":0,"grade":0}'); assert.equal(r({}), '{"kept":null,"total":null,"grade":null}'); assert.equal(r({ pre: 10, flag: 'ร' }), '{"kept":10,"total":10,"grade":"ร"}');
+  assert.equal(r({ pre: 15, mid: 16, post: 25, final: 26 }, { ...full, final: 20 }), '{"kept":56,"total":82,"grade":null}'); assert.equal(result({ pre: 40, final: 41 }, { pre: 50, final: 50 }).grade, 4);
+  const l = [{ id: '12345', no: 1, name: 'ก <b>x</b>', grade: 2, room: 1, pre: 15, mid: 16, post: 25, final: 26 }, { id: '12346', no: 2, name: 'ข', grade: 2, room: 1, pre: 10, mid: 10, post: 15, final: 14 }, { id: '12347', no: 3, name: 'ค', grade: 2, room: 1, flag: 'มส.', note: '<i>n</i>' }], s = stats(l, full);
+  assert.equal([s.count[4], s.count[0], s.count['มส.'], s.wait, s.max, s.min, s.col.total.avg, s.col.total.sd.toFixed(2), s.col.grade.n].join(), '1,1,1,0,82,49,65.5,23.33,2');
+  const h = sheet({ code: 'ค21102', course: 'x', name: 'ครู', term: '2/2569', full, students: l }, '2/1'); assert.ok(h.includes('&lt;b>x') && !h.includes('<i>n') && h.includes('65.50'));
+  const g = fs.readFileSync(new URL('../js/gradebook.js', import.meta.url), 'utf8'); assert.ok(!g.includes('.from(') && !/\b(alert|prompt)\(/.test(g));
 });
 t('TK Follow Up: the page never reads the tables, the database keeps them closed', () => {
   const m = fs.readFileSync(new URL('../db/migrations/20261224120000_follow_up.sql', import.meta.url), 'utf8'), j = fs.readFileSync(new URL('../js/followup.js', import.meta.url), 'utf8');
