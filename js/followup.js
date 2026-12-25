@@ -163,7 +163,7 @@
       H = await Store.rpc('fu_home', { p_round: q.get('r') || null });
       if (!H.round) return out(tab, card(UI.empty('งานวัดผลยังไม่เปิดรอบการติดตาม', 'calendar')));
       if (q.get('e')) return await open(q.get('e'));
-      const k = q.get('new'); if (KIND[k] && isOpen(k) && !H.locked[k] && H.rooms.length) return blank(k, (q.get('rooms') || '').split(','));
+      const k = q.get('new'); if (KIND[k] && isOpen(k) && !H.locked[k] && H.rooms.length) return blank(k, (q.get('rooms') || '').split(','), q.get('c'));
       if (tab === 'book') return await GB.page(q, H, { out, card, err, cSort, cText, byRoom, roomsText, parsePaste, applyScores, readScores, autosave, flush, settle, fillRoom, undoBtn, undoUi, undoFill });
       if (tab === 'status' && reader()) return await status(q);
       if (tab === 'group' && reader()) return await group(q);
@@ -177,11 +177,12 @@
   function mine() {
     ed = null;
     const r = rnd(), box = (k) => {
-      const l = H.reports.filter((x) => x.kind === k), lock = H.locked[k], on = isOpen(k) && !lock, sent = l.filter((x) => x.status === 'sent' || x.status === 'passed'), miss = H.loads.filter((c) => !l.some((x) => x.course_id === c)).map((c) => H.courses.find((x) => x.id === c)).filter(Boolean);
+      const l = H.reports.filter((x) => x.kind === k), lock = H.locked[k], on = isOpen(k) && !lock, sent = l.filter((x) => x.status === 'sent' || x.status === 'passed'), ready = k === 'time' && on ? H.reports.filter((x) => x.kind === 'score' && !l.some((y) => y.course_id === x.course_id)) : [], miss = H.loads.filter((c) => ![...l, ...ready].some((x) => x.course_id === c)).map((c) => H.courses.find((x) => x.id === c)).filter(Boolean);
       return card(`<div class="lp-head"><h3 style="margin:0;display:flex;gap:8px;align-items:center">${icon(KI[k])}การติดตาม${KIND[k]}</h3><span class="badge ${on ? 'b-success' : 'b-neutral'}">${on ? 'เปิดรับ' : lock ? 'กลุ่มสาระส่งงานวัดผลแล้ว' : 'ปิดรับ'}</span></div>
         ${miss.length ? `<div class="notice warn" style="margin-top:8px">${icon('triangle-alert', 'i16')}<div>ยังไม่มีรายงานของวิชา: ${esc(miss.map((x) => x.code + ' ' + x.name).join(', '))}</div></div>` : ''}
         <div class="rs-list" style="margin-top:12px">${l.map((x) => `<div class="rs-item"><div class="rs-main"><b>${esc(x.code)} ${esc(x.course)}</b><div class="small">${esc(roomsText(x.rooms))}</div><div class="muted small">${x.none ? 'ไม่มีนักเรียนที่ต้องติดตาม' : x.n + ' คน'}${x.sent_at ? ' · ส่งเมื่อ ' + fmtDate(x.sent_at, true) : ''}</div>${x.status === 'returned' ? `<div class="notice danger" style="margin-top:6px">${icon('undo-2', 'i16')}<div>${esc(x.note || '')}</div></div>` : ''}</div>
-          <div class="rs-act">${badge(x.status)}<a class="btn secondary" href="#/fu?e=${esc(x.id)}">${x.status === 'sent' || x.status === 'passed' || !on ? 'ดู' : 'แก้ไข / ส่ง'}</a></div></div>`).join('') || `<div class="muted small">ยังไม่มีรายงาน · ทำ 1 รายงานต่อ 1 วิชา (รวมได้หลายห้อง)</div>`}</div>
+          <div class="rs-act">${badge(x.status)}<a class="btn secondary" href="#/fu?e=${esc(x.id)}">${x.status === 'sent' || x.status === 'passed' || !on ? 'ดู' : 'แก้ไข / ส่ง'}</a></div></div>`).join('') || (ready.length ? '' : `<div class="muted small">ยังไม่มีรายงาน · ทำ 1 รายงานต่อ 1 วิชา (รวมได้หลายห้อง)</div>`)}
+          ${ready.length ? `<div class="muted small">วิชาและห้องจากการติดตามคะแนน กดกรอกได้เลย</div>${ready.map((x) => `<div class="rs-item"><div class="rs-main"><b>${esc(x.code)} ${esc(x.course)}</b><div class="small">${esc(roomsText(x.rooms))}</div></div><div class="rs-act"><span class="badge b-neutral">ยังไม่ได้กรอก</span><a class="btn primary" href="${esc('#/fu?' + new URLSearchParams({ new: 'time', r: H.round, c: x.course_id, rooms: x.rooms.join(',') }))}">${icon('clock', 'i16')}กรอกเวลาเรียน</a></div></div>`).join('')}` : ''}</div>
         <div class="fu-acts">${on && H.rooms.length ? `<button class="btn primary" data-new="${k}">${icon('plus', 'i16')}เพิ่มรายงานวิชา</button>` : ''}${sent.length ? `<button class="btn blue" data-print="${k}">${icon('printer', 'i16')}พิมพ์บันทึกข้อความ (${sent.length} วิชา)</button>` : ''}</div>`);
     };
     out('mine', `<div class="toolbar">${roundSel('mine')}</div>
@@ -196,8 +197,9 @@
       try { const l = await Promise.all(H.reports.filter((x) => x.kind === b.dataset.print && (x.status === 'sent' || x.status === 'passed')).map((x) => Store.rpc('fu_report', { p_id: x.id }))); SUB.printSheet(memo(l, rnd()), 'บันทึกข้อความ_ติดตาม' + (b.dataset.print === 'score' ? 'คะแนน' : 'เวลาเรียน')); } catch (e) { err(e); } finally { b.disabled = false; }
     }));
   }
-  function blank(kind, rooms) {
-    ed = { id: null, round_id: H.round, kind, course_id: '', rooms: H.rooms.length === 1 ? [...H.rooms] : H.rooms.filter((x) => rooms.includes(x)), score_type: post() ? 'post' : 'both', pre_full: '', pre_min: '', mid_full: '', mid_min: '', total_periods: '', done_periods: '', none: false, rows: [], sheet: {}, stash: {}, status: 'draft' };
+  function blank(kind, rooms, course) {
+    const c = H.courses.find((x) => x.id === course);
+    ed = { id: null, round_id: H.round, kind, course_id: c ? c.id : '', rooms: H.rooms.length === 1 ? [...H.rooms] : H.rooms.filter((x) => rooms.includes(x)), score_type: post() ? 'post' : 'both', pre_full: '', pre_min: '', mid_full: '', mid_min: '', total_periods: c && kind === 'time' ? periods(c) : '', done_periods: '', none: false, rows: [], sheet: {}, stash: {}, status: 'draft' };
     editor();
   }
   const moreUrl = (r) => '#/fu?' + new URLSearchParams({ new: r.kind, r: H.round, rooms: r.rooms.join(',') });
@@ -317,7 +319,7 @@
     const setNote = (id, v) => { let i = ed.rows.findIndex((w) => w.student_id === id); if (i < 0) { sync(); drawFollow(); i = ed.rows.findIndex((w) => w.student_id === id); } if (i < 0) return; ed.rows[i].fix = v; $(`#fu-r${i}f`).value = v; touch(); };
     const waits = () => { const f = full(); return s ? keys.some(([k]) => f[k + '_min'] == null) : !timeOf(0, num(ed.done_periods), 1); };
     const recalc = () => { const f = full(); if ($('#fu-wait')) $('#fu-wait').style.display = waits() ? '' : 'none'; $$('[data-min]').forEach((x) => { x.textContent = f[x.dataset.min + '_min'] ?? '—'; }); $$('.fu-sr[data-s]').forEach(mark); };
-    $('#fu-course').addEventListener('change', async (e) => { const v = e.target.value; await flush(); ed.touched = false; ed.course_id = v; const x = H.courses.find((y) => y.id === ed.course_id); if (x && ed.kind === 'time') ed.total_periods = periods(x); if (s) ed.loading = fromBook(ed); redraw(); });
+    $('#fu-course').addEventListener('change', async (e) => { const v = e.target.value; await flush(); ed.touched = false; ed.course_id = v; const x = H.courses.find((y) => y.id === ed.course_id); if (x && ed.kind === 'time') { ed.total_periods = periods(x); const o = H.reports.find((y) => y.kind === 'score' && y.course_id === v); if (o && !ed.rooms.length) ed.rooms = o.rooms.filter((y) => H.rooms.includes(y)); } if (s) ed.loading = fromBook(ed); redraw(); });
     $('#fu-addc').addEventListener('click', () => addCourse());
     $$('[data-room]').forEach((b) => b.addEventListener('change', async () => {
       const x = b.dataset.room, ids = new Set([...inRoom(x).map((w) => w.id), ...ed.rows.filter((w) => `${w.grade}/${w.room}` === x).map((w) => w.student_id)]), l = [...ids].filter((i) => typed(i) || ed.rows.some((w) => w.student_id === i));
@@ -677,7 +679,7 @@
   function memo(list, round) {
     const a = list[0], sc = a.kind === 'score', all = list.reduce((s, r) => s + r.rows.length, 0), ids = new Set(list.flatMap((r) => r.rows.map((w) => w.student_id))).size;
     const subj = `รายงานการติดตาม${KIND[a.kind]}ของนักเรียน ${roundName(round)}`, sg = (name, role, op = '') => `<div>${op ? `<div class="l">${op}</div>` : ''}<div class="ln">ลงชื่อ ................................................</div><div>( ${name ? esc(name) : '................................................'} )</div><div>${role}</div></div>`;
-    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226p" alt=""><h2>บันทึกข้อความ</h2></div>
+    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226q" alt=""><h2>บันทึกข้อความ</h2></div>
       <p><b>ส่วนราชการ</b> ${a.dept ? 'กลุ่มสาระการเรียนรู้' + esc(a.dept) : ''} โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p><p class="two"><span><b>ที่</b> ........................................</span><span><b>วันที่</b> ${thDate(Date.now())}</span></p><p><b>เรื่อง</b> ${esc(subj)}</p><hr>
       <p><b>เรียน</b> ผู้อำนวยการโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p>
       <p class="in">ตามที่งานวัดผล กลุ่มบริหารวิชาการ ได้กำหนดให้ครูผู้สอนติดตาม${KIND[a.kind]}ของนักเรียน ${esc(roundName(round))}${round.ref_date ? ` ข้อมูล ณ วันที่ ${thDate(round.ref_date)}` : ''} นั้น ข้าพเจ้า ${esc(a.name)} ครูผู้สอน${a.dept ? 'กลุ่มสาระการเรียนรู้' + esc(a.dept) : ''} ขอรายงานผลการติดตาม จำนวน ${list.length} รายวิชา ${all ? `พบนักเรียน${sc ? 'ที่มีคะแนนไม่ถึงเกณฑ์การประกันคะแนนระหว่างเรียน' : 'ที่คาดว่าจะมีเวลาเรียนไม่ครบตามเกณฑ์การมีสิทธิ์เข้าสอบปลายภาค'} จำนวน ${ids} คน${all !== ids ? ` (${all} รายการ)` : ''}` : 'ไม่พบนักเรียนที่ต้องติดตาม'} ดังนี้</p>
@@ -688,7 +690,7 @@
   }
   function groupMemo(list, round, dept, head, late, comment) {
     const kind = list[0].kind, l = flat(list), by = tally(l, gradeOf).sort((a, b) => a.name.localeCompare(b.name)), sg = (name, role, op) => `<div>${op ? `<div class="l">${op}</div>` : ''}<div class="ln">ลงชื่อ ................................................</div><div>( ${name ? esc(name) : '................................................'} )</div><div>${role}</div></div>`;
-    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226p" alt=""><h2>บันทึกข้อความ</h2></div>
+    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226q" alt=""><h2>บันทึกข้อความ</h2></div>
       <p><b>ส่วนราชการ</b> กลุ่มสาระการเรียนรู้${esc(dept)} โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p><p class="two"><span><b>ที่</b> ........................................</span><span><b>วันที่</b> ${thDate(Date.now())}</span></p><p><b>เรื่อง</b> สรุปผลการติดตาม${KIND[kind]}ของนักเรียน ระดับกลุ่มสาระการเรียนรู้ ${esc(roundName(round))}</p><hr>
       <p><b>เรียน</b> ผู้อำนวยการโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p>
       <p class="in">ตามที่งานวัดผล กลุ่มบริหารวิชาการ ได้กำหนดให้ติดตาม${KIND[kind]}ของนักเรียน ${esc(roundName(round))}${round.ref_date ? ` ข้อมูล ณ วันที่ ${thDate(round.ref_date)}` : ''} นั้น กลุ่มสาระการเรียนรู้${esc(dept)} ได้รวบรวมและตรวจสอบรายงานของครูผู้สอน ${new Set(list.map((r) => r.user)).size} คน จำนวน ${list.length} รายวิชา ${l.length ? `พบนักเรียนที่ต้องติดตาม ${uniq(l)} คน (${l.length} รายการ)` : 'ไม่พบนักเรียนที่ต้องติดตาม'}${late ? ` และมีครูที่ยังส่งรายงานไม่ครบ ${late} คน` : ''} ดังนี้</p>
@@ -701,7 +703,7 @@
   function schoolMemo(l, reps, round, scope, g) {
     const c = counts(l), sg = (role, op) => `<div>${op ? `<div class="l">${op}</div>` : ''}<div class="ln">ลงชื่อ ................................................</div><div>( ................................................ )</div><div>${role}</div></div>`;
     const tb = (t, v) => `<table class="c"><thead><tr><th>${t}</th><th>เสี่ยงด้านคะแนน</th><th>เสี่ยงด้านเวลาเรียน</th><th>ทั้งสองด้าน</th><th>รวม (ไม่นับซ้ำ)</th><th>รายการ (นับซ้ำ)</th></tr></thead><tbody>${v.map((x) => `<tr><td class="l">${esc(x.name)}</td><td>${x.score}</td><td>${x.time}</td><td>${x.both}</td><td>${x.any}</td><td>${x.n}</td></tr>`).join('')}<tr><td><b>ทั้งหมด (ไม่นับซ้ำ)</b></td><td><b>${c.score}</b></td><td><b>${c.time}</b></td><td><b>${c.both}</b></td><td><b>${c.any}</b></td><td><b>${c.n}</b></td></tr></tbody></table>`;
-    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226p" alt=""><h2>บันทึกข้อความ</h2></div>
+    return `<div class="svq evq fuq"><div class="mh"><img src="img/garuda.png?v=20261226q" alt=""><h2>บันทึกข้อความ</h2></div>
       <p><b>ส่วนราชการ</b> งานวัดผล กลุ่มบริหารวิชาการ โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p><p class="two"><span><b>ที่</b> ........................................</span><span><b>วันที่</b> ${thDate(Date.now())}</span></p><p><b>เรื่อง</b> สรุปผลการติดตามคะแนนและเวลาเรียนของนักเรียน ${esc(roundName(round))}</p><hr>
       <p><b>เรียน</b> ผู้อำนวยการโรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p>
       <p class="in">ตามที่งานวัดผลได้ติดตามคะแนนระหว่างเรียนและเวลาเรียนของนักเรียน ${esc(roundName(round))}${round.ref_date ? ` ข้อมูล ณ วันที่ ${thDate(round.ref_date)}` : ''} (${esc(scope)}) จากรายงานของครูผู้สอน ${new Set(reps.map((r) => r.user)).size} คน จำนวน ${reps.length} ฉบับ งานวัดผลรับรายงานกลุ่มสาระแล้ว ${g.got} จาก ${g.all} รายการ ${c.any ? `พบนักเรียนกลุ่มเสี่ยง ${c.any} คน เป็นด้านคะแนน ${c.score} คน ด้านเวลาเรียน ${c.time} คน และทั้งสองด้าน ${c.both} คน` : 'ไม่พบนักเรียนกลุ่มเสี่ยง'} ดังนี้</p>
