@@ -705,6 +705,7 @@ textarea.input[id^="fu-"]{height:auto;padding:10px 12px;line-height:1.5}
 .fu-sr{display:grid;grid-template-columns:28px minmax(0,1fr) repeat(var(--n),minmax(68px,110px));gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--ink-100,#eef1f6)}
 .fu-sr.head{border-top:0;font-size:13px;font-weight:600;background:var(--navy-50,#eaf1f8)}.fu-sr b{font-weight:500;overflow-wrap:anywhere}.fu-sr .input{min-width:0;min-height:44px;padding:0 8px;text-align:center}
 .fu-sr.low{background:rgba(180,35,24,.07)}html.dark .fu-sr.head{background:rgba(143,193,238,.16)}
+.fu-note{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.fu-note[hidden]{display:none}.fu-note label{font-size:14px;font-weight:600}.fu-note .input{flex:1 1 180px;text-align:left}
 .fu-stu>.fu-calc{flex:none;align-self:stretch}
 @media (max-width:640px){.fu-sr{grid-template-columns:20px minmax(0,1fr) repeat(var(--n),62px);gap:6px;padding:8px}.fu-sr.head{font-size:12px}}
 /* score book: the class as one table inside its own scroll box; number + name stay in sight */
