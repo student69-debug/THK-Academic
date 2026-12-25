@@ -808,6 +808,11 @@ t('ปพ.5: asks before the Excel file too, prints in TH Sarabun New from our o
   const s = fs.readFileSync(new URL('../js/gradebook.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../css/academic.css', import.meta.url), 'utf8');
   assert.equal(s.split('await complete(').length, 3); for (const f of ['THSarabunNew.ttf', 'THSarabunNew-Bold.ttf']) assert.ok(css.includes('../fonts/' + f) && fs.existsSync(new URL('../fonts/' + f, import.meta.url)));
 });
+t('TK Follow Up: a หลังกลางภาค report uses the mid fields, one column, its own name', () => {
+  const { below, flat, memo } = ctx.FU._test, r = { kind: 'score', score_type: 'post', pre_min: null, mid_full: 30, mid_min: 21, code: 'ก1', course: 'x', credit: 1, name: 'ครู', dept: 'ศ', rooms: ['1/1'], rows: [{ student_id: '1', name: 'น', grade: 1, room: 1, no: 1, mid: 20 }] };
+  assert.equal([below(r, { mid: 20 }), below(r, { mid: 21 }), below(r, { pre: 0, mid: 25 })].join(), 'true,false,false');
+  const f = flat([r])[0]; assert.equal(f.a + ',' + f.b, 'true,false'); const h = memo([r], { term: '2/2569', no: 2 }); assert.ok(h.includes('หลังกลางภาค เต็ม 30 เกณฑ์ 21') && !h.includes('<th>ก่อนเรียน</th>'));
+});
 t('ปพ.5 cover: a line per room, sums as in the school file, one cover per class level', () => {
   const { cover, coverData, levels } = ctx.GB._test, full = { pre: 20, mid: 20, post: 30, final: 30 }, mk = (room, n, p) => Array.from({ length: n }, (_, i) => ({ id: room + '-' + i, grade: 1, room, ...p })), A = { pre: 20, mid: 20, post: 25, final: 25 }, B35 = { pre: 15, mid: 15, post: 23, final: 23 };
   const b = { term: '1/2569', credit: 0.5, dept: 'การงานอาชีพ', code: 'ง21101', course: 'x <b>', name: 'ครู', rooms: ['1/9', '1/1'], full, students: [...mk(1, 38, A), ...mk(1, 1, B35), ...mk(1, 1, { flag: 'ร' }), ...mk(9, 34, A), ...mk(9, 5, B35), ...mk(9, 1, { pre: 15, mid: 15, post: 20, final: 21 })] }, d = coverData(b, '1');

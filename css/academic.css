@@ -732,3 +732,5 @@ textarea.input[id^="fu-"]{height:auto;padding:10px 12px;line-height:1.5}
 .svq.gbq{font-family:'ThkSarabunNew','Sarabun',sans-serif;font-size:16px;line-height:1.05}.svq.gbq h2{font-family:inherit;font-weight:700;font-size:21px}.svq.gbq th,.svq.gbq .st td{font-weight:700}.svq.gbq table.c th,.svq.gbq table.c td{padding:0 2px}.svq.gbq td.nm{font-size:16px}.svq.gbq table.sm{font-size:16px}
 .svq.gbq.gbc{font-size:19px;line-height:1.2}.svq.gbc h2{font-size:21px;line-height:1.25}.svq.gbc .in{line-height:1.45}.svq.gbq.gbc table.c{table-layout:fixed}.svq.gbq.gbc table.c th,.svq.gbq.gbc table.c td{font-size:18px;padding:3px 2px}.svq.gbc .sg{line-height:1.5}
 .svq.gbq.gbc.many table.c th,.svq.gbq.gbc.many table.c td{padding:0 2px}.svq.gbc.many .sg{line-height:1.32}.svq.gbc.many .in{line-height:1.25}
+/* round select: long names shrink on phones */
+#fu-round{width:100%;max-width:100%}.toolbar .field:has(>#fu-round){min-width:0;max-width:100%}
