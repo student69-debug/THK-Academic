@@ -871,4 +871,17 @@ t('นิเทศการจัดการเรียนรู้: 20 items 
   assert.ok(!/\.from\('ns_/.test(js) && !/(^|[^.\w])(confirm|alert|prompt)\(/m.test(js)); assert.ok(sql.includes('enable row level security') && sql.includes('zz_readonly_guard') && !/'40001'/.test(sql));
 });
 
+vm.runInContext(fs.readFileSync(new URL('../js/coachreport.js', import.meta.url), 'utf8'), ctx);
+t('นิเทศการจัดการเรียนรู้ report: level first per person and side, group = mean of the supervised, a year needs both terms, escaped', () => {
+  const R = ctx.NSR._test; R.use(ctx.NS._test.KIT);
+  const v = (user_id, level, total, s1) => ({ user_id, name: user_id, dept: 'ก', level, total, sums: { s1, s2: 20, s3: 16, s4: 20 }, by_name: '<b>x', course: '<i>c', code: '', grade: 1, room: 2, day: '2026-12-25', starts: '08:30:00', ends: '09:20:00' });
+  const S = { people: [{ id: 'a', name: '<u>a', dept: 'ก', plan: 1, media: 1 }, { id: 'b', name: 'b', dept: 'ก', plan: 1, media: 0 }, { id: 'c', name: 'c', dept: 'ข', plan: 0, media: 0 }], visits: [v('a', 'peer', 80, 20), v('a', 'peer', 90, 30), v('a', 'head', 95, 27), v('b', 'exec', 70, 21), v('z', 'peer', 60, 15)] };
+  const l = R.people(S), a = l[0], g = R.group(l); assert.equal([a.s.avg, a.side.s1, a.s.pass].join(), '90,26,true'); assert.equal(l.length, 4);   // z has left the school
+  assert.equal([g.n, g.some, g.pass, g.docs, g.visits, g.avg, g.side.s1, g.lv.peer.n, g.lv.peer.avg].join(), '4,3,1,1,5,73.33,20.67,2,72.5'); assert.equal(R.byDept(l).map((x) => x.dept + x.n).join(), 'ก3,ข1');
+  const pr = R.progress([{ term: '2/2569', l }, { term: '1/2569', l: l.slice(0, 2) }, { term: '2/2568', l }]); assert.equal(pr.map((x) => x.label + ':' + x.pass).join(), 'ปีการศึกษา 2569:1,ภาคเรียน 2/2569:1,ภาคเรียน 1/2569:1,ภาคเรียน 2/2568:1');
+  const none = R.group([]); assert.equal(none.avg, null);
+  const h = R.summary('2/2569', '<s>', g, R.byDept(l), l) + R.one('2/2569', a); assert.ok(!/<u>a|<b>x|<i>c|<s>|NaN|undefined/.test(h)); assert.ok(h.includes('75') || h.includes('3 คน (75%)'));
+  const x = R.excel(l, R.byDept(l), [{ dept: 'ก', name: 'a', by_name: 'b', level: 'head', day: '', starts: '', ends: '', course: '', grade: 1, room: 1, status: 'waiting' }], pr); assert.equal(Object.values(x).map((r) => r.length).join(), '2,4,5,1,4'); assert.equal(x['รายบุคคล'][0]['เพื่อนครู (เฉลี่ย)'], 85);
+});
+
 console.log(`${n} pass`);

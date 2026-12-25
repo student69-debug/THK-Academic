@@ -758,3 +758,13 @@ html.dark .ns-lv>.on{background:rgba(143,193,238,.16)}
 .nw-ev.ns-waiting{background:#ffe9b0}.nw-ev.ns-proposed{background:#cfe3fb}.nw-ev.ns-accepted{background:#bfe8cf}.nw-ev.ns-done{background:#dfe3ea}a.nw-dn{color:inherit;text-decoration:none;min-width:26px}.ns-week .nw-ev{font-size:13px;min-height:32px}
 @media (max-width:640px){.nw-day .nw-ev[data-see]{padding:1px 2px;text-align:center;text-overflow:clip}.nw-day .nw-ev[data-see] span{display:none}}
 @media (max-width:900px){.ns-week{grid-template-columns:minmax(0,1fr)}.ns-week .nw-ev{min-height:44px;font-size:14px}}
+/* สรุปและรายงาน (js/coachreport.js) */
+.ns-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:0 12px;align-items:start}.ns-big{font:600 38px/1.3 var(--font-display)}.ns-big small{font-size:16px;font-weight:400;color:var(--ink-500,#64707e)}
+@media (min-width:1200px){.ns-six{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.ns-two .ev-bar .tr{display:block}
+@media (max-width:640px){.ns-two .ev-bar>span:first-child{grid-column:1/-1}.ns-two .ev-bar{gap:4px 10px}}
+.ns-prog{padding:8px 0;border-bottom:1px solid var(--ink-100,#e3e7ef)}.ns-prog.year{background:var(--navy-50,#eaf1f8);border-radius:10px;padding:8px 10px}html.dark .ns-prog.year{background:rgba(143,193,238,.16)}.ns-prog .ev-bar{margin:4px 0 0}.ns-next{padding:6px 0;border-bottom:1px solid var(--ink-100,#e3e7ef);overflow-wrap:anywhere}
+.svq.nsr h3{font-size:14px;margin:10px 0 2px}.svq.nsr p{margin:6px 0}.svq.nsr .c{text-align:center}.svq.nsr th{text-align:center}.svq.nsr .sm{font-size:11.5px}.svq.nsr .w th:first-child{width:52%}.svq.nsr .g th:first-child{width:25%}.svq.nsr .g{font-size:11.5px}.svq.nsr .g th,.svq.nsr .g td{padding:2px 4px}.svq.nsr .n th:first-child{width:7%}.svq.nsr .n th:nth-child(2){width:29%}.svq.nsr .n th:nth-child(3){width:21%}.svq.nsr .v th:nth-child(4){width:32%}.svq.nsr .v th:last-child{width:12%}.svq.nsr .signs{break-inside:avoid;margin-top:20px}
+.sv-preview .nsr+.nsr{border-top:8px solid #e3e7ef;padding-top:8mm;margin-top:8mm}
+@media (max-width:760px){.sv-preview .svq.nsr{width:190mm;max-width:none}}
+@media print{.nsr+.nsr{break-before:page}}

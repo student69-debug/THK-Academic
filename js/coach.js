@@ -50,10 +50,10 @@
   const url = (o) => '#/ns?' + new URLSearchParams({ ...(H ? { term: H.term } : {}), ...o });
   const lvBadge = (k) => `<span class="badge ${{ exec: 'b-info', head: 'b-warning', peer: 'b-neutral' }[k]}">${LEVEL[k]}</span>`;
   const passBadge = (s) => `<span class="badge ${s.pass ? 'b-success' : 'b-neutral'}">${s.done}/3 ระดับ · ${s.pass ? 'ผ่านเงื่อนไข' : 'ยังไม่ผ่าน'}</span>`;
-  const bar = (cur) => `<div class="tabs">${[].concat(teacher() ? [['mine', 'ผลและเอกสารของฉัน']] : [], [['visit', 'นิเทศครู'], ['plan', 'คำขอและนัดหมาย']], reader() ? [['status', 'ติดตามการนิเทศ']] : [], admin() ? [['settings', 'ตั้งค่า']] : [])
+  const bar = (cur) => `<div class="tabs">${[].concat(teacher() ? [['mine', 'ผลและเอกสารของฉัน']] : [], [['visit', 'นิเทศครู'], ['plan', 'คำขอและนัดหมาย']], reader() ? [['status', 'ติดตามการนิเทศ'], ['report', 'สรุปและรายงาน']] : [], admin() ? [['settings', 'ตั้งค่า']] : [])
     .map(([k, l]) => `<a href="${esc(url({ tab: k }))}" class="${k === cur ? 'on' : ''}">${l}</a>`).join('')}${CL.tab('#/ns?tab=history', cur === 'history')}</div>`;
   function out(cur, html, one) {   // one = a single form / result: no term picker
-    const sel = !one && H && H.rounds.length > 1 && ['mine', 'visit', 'plan', 'status'].includes(cur) ? `<div class="toolbar"><div class="field"><label for="ns-term">ภาคเรียน</label><select class="input" id="ns-term">${H.rounds.map((r) => `<option ${r.term === H.term ? 'selected' : ''}>${esc(r.term)}</option>`).join('')}</select></div></div>` : '';
+    const sel = !one && H && H.rounds.length > 1 && ['mine', 'visit', 'plan', 'status', 'report'].includes(cur) ? `<div class="toolbar"><div class="field"><label for="ns-term">ภาคเรียน</label><select class="input" id="ns-term">${H.rounds.map((r) => `<option ${r.term === H.term ? 'selected' : ''}>${esc(r.term)}</option>`).join('')}</select></div></div>` : '';
     App.setPage('นิเทศการจัดการเรียนรู้', `${bar(cur)}<div style="margin-top:12px">${sel}${html}</div>`);
     if ($('#ns-term')) $('#ns-term').addEventListener('change', (e) => App.go('#/ns?' + new URLSearchParams({ tab: cur, term: e.target.value })));
   }
@@ -70,11 +70,15 @@
       if (q.get('new')) return await newVisit(q.get('new'), q.get('rq'));
       if (tab === 'settings' && admin()) return settings();
       if (tab === 'plan') return await planTab(q);
+      if (tab === 'report' && reader()) return await NSR.tab(q, KIT);
       if (tab === 'status' && reader()) return await status(q);
       if (tab === 'mine' && teacher()) return mine();
       visitTab(q);
     } catch (e) { out(tab, card(UI.empty('โหลดไม่สำเร็จ: ' + (e.message || e), 'triangle-alert'))); }
   }
+
+  // what js/coachreport.js uses of this file
+  const KIT = { H: () => H, out, url, card, sumUp, gradeOf, num2, LEVEL, LV, SIDES, get RS() { return RS; }, today, roundLine: () => roundLine(), whole: () => admin() || Store.isExec() };
 
   /* ---------- files ---------- */
   const signed = async (path) => { const u = (await Store.signedUrls(BUCKET, [path])).get(path); if (!u) throw new Error('เปิดไฟล์ไม่สำเร็จ'); return u; };
@@ -100,10 +104,11 @@
     out('mine', `${roundLine()}
       ${card(`<div class="lp-head"><h3 style="margin:0">ผลการนิเทศของฉัน ภาคเรียน ${esc(H.term)}</h3>${passBadge(s)}</div>
         <div class="muted small">ต้องได้รับการนิเทศอย่างน้อย 2 ใน 3 ระดับ · ระดับที่ยังไม่ได้รับไม่นำมาคิดเป็น 0</div>${levelBoxes(s)}
-        <div class="rs-list" style="margin-top:12px">${H.got.map((v) => visitItem(v, 'by')).join('') || '<div class="muted small">ยังไม่มีผลที่ยืนยันแล้ว</div>'}</div>${H.on && !s.pass ? `<div class="fu-acts"><a class="btn blue" href="${esc(url({ tab: 'plan' }))}">${icon('calendar-plus', 'i16')}ขอรับการนิเทศ</a></div>` : ''}`)}
+        <div class="rs-list" style="margin-top:12px">${H.got.map((v) => visitItem(v, 'by')).join('') || '<div class="muted small">ยังไม่มีผลที่ยืนยันแล้ว</div>'}</div><div class="fu-acts">${H.on && !s.pass ? `<a class="btn blue" href="${esc(url({ tab: 'plan' }))}">${icon('calendar-plus', 'i16')}ขอรับการนิเทศ</a>` : ''}${s.done ? `<button type="button" class="btn secondary" id="ns-own">${icon('printer', 'i16')}สรุปผลของฉัน (A4)</button>` : ''}</div>`)}
       ${card(`<div class="lp-head"><h3 style="margin:0">เอกสารประกอบการนิเทศ</h3></div><div class="muted small">ผู้นิเทศเปิดดูได้ก่อนเข้านิเทศ · ไฟล์ละไม่เกิน ${MAX_MB} MB หรือวางลิงก์แทน</div>
         ${H.on ? `<div class="fu-acts"><button type="button" class="btn primary" data-add="plan">${icon('file-up', 'i16')}เพิ่มแผน</button><button class="btn blue" data-add="media">${icon('presentation', 'i16')}เพิ่มสื่อ</button></div>` : ''}${docList(H.docs, H.on)}`)}`);
     const c = $('#content') || document; bindFiles(c);
+    if ($('#ns-own')) $('#ns-own').addEventListener('click', () => NSR.printOne(KIT, H.term, { id: Store.profile.id, name: Store.profile.name, dept: H.me.dept || '' }, H.got));
     $$('[data-add]', c).forEach((b) => b.addEventListener('click', () => docDialog(b.dataset.add).catch(err)));
     $$('[data-del]', c).forEach((b) => b.addEventListener('click', async () => {
       if (!(await UI.confirm('ลบเอกสารนี้? ผู้นิเทศจะเปิดดูไม่ได้อีก', { title: 'ลบเอกสาร', tone: 'danger', ok: 'ลบ' }))) return;
@@ -188,7 +193,7 @@
   async function planTab(q, fresh = true) {
     if (fresh || !P) P = await Store.rpc('ns_plan', { p_term: H.term });
     const wide = P.items.some((r) => !r.side) || reader(), all = wide && q.get('who') !== 'me', view = ['day', 'week', 'month'].includes(q.get('view')) ? q.get('view') : 'list', d = /^\d{4}-\d{2}-\d{2}$/.test(q.get('d') || '') ? q.get('d') : today(), st = RS[q.get('st')] ? q.get('st') : '';
-    const mineOnly = P.items.filter((r) => all || r.side), shown = mineOnly.filter((r) => !['rejected', 'cancelled'].includes(r.status)), go = (o) => url({ tab: 'plan', ...(view !== 'list' ? { view, d } : {}), ...(st ? { st } : {}), ...(wide && !all ? { who: 'me' } : {}), ...o });
+    const dq = P.items.some((r) => r.dept === q.get('dept')) ? q.get('dept') : '', mineOnly = P.items.filter((r) => (all || r.side) && (!dq || r.dept === dq)), shown = mineOnly.filter((r) => !['rejected', 'cancelled'].includes(r.status)), go = (o) => url({ tab: 'plan', ...(view !== 'list' ? { view, d } : {}), ...(st ? { st } : {}), ...(dq ? { dept: dq } : {}), ...(wide && !all ? { who: 'me' } : {}), ...o });
     const seg = (list, cur, key) => `<div class="ns-seg">${list.map(([k, l]) => `<a class="btn ${k === cur ? 'primary' : 'secondary'}" ${k === cur ? 'aria-current="true"' : ''} href="${esc(go({ [key]: k, ...(key === 'view' ? { d } : {}) }))}">${l}</a>`).join('')}</div>`;
     const onDay = (x) => shown.filter((r) => r.day === x), chip = (r) => `<button type="button" class="nw-ev ns-${r.status}" data-see="${esc(r.id)}" title="${esc(r.name + ' – ' + r.by_name)}">${hm(r.starts)} <span>${esc(r.side === 'to' ? r.by_name : r.name)}</span></button>`;
     const head = (label, a, z) => `<div class="nw-month"><a class="btn secondary" href="${esc(go({ d: a }))}" aria-label="ก่อนหน้า">${icon('chevron-left', 'i16')}</a><h3>${label}</h3><a class="btn secondary" href="${esc(go({ d: z }))}" aria-label="ถัดไป">${icon('chevron-right', 'i16')}</a>${d === today() ? '' : `<a class="btn ghost" href="${esc(go({ d: today() }))}">วันนี้</a>`}</div>`;
@@ -205,10 +210,10 @@
       body = `<div class="field" style="max-width:260px"><label for="np-st">สถานะ</label><select class="input" id="np-st"><option value="">ทุกสถานะ (${mineOnly.length})</option>${Object.entries(RS).map(([k, [t]]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${t} (${mineOnly.filter((r) => r.status === k).length})</option>`).join('')}</select></div>` + (sec('รอคุณตอบ', turn) + sec('คำขอและนัดที่ยังไม่จบ', next) + sec('จบแล้ว', past) || UI.empty('ยังไม่มีคำขอหรือนัดหมาย', 'calendar'));
     }
     out('plan', `${roundLine()}<div class="nw-bar" style="margin-top:12px">${seg([['list', 'รายการ'], ['day', 'วัน'], ['week', 'สัปดาห์'], ['month', 'เดือน']], view, 'view')}${wide ? seg([['all', Store.isExec() || admin() ? 'ทั้งโรงเรียน' : 'ทั้งกลุ่มสาระ'], ['me', 'ของฉัน']], all ? 'all' : 'me', 'who') : ''}${teacher() && H.on ? `<button type="button" class="btn primary" id="np-new">${icon('calendar-plus', 'i16')}ขอรับการนิเทศ</button>` : ''}</div>
-      <div class="muted small">คำขอและนัดหมายไม่นับเป็นการนิเทศ จนกว่าผู้นิเทศจะยืนยันผล · ไม่บังคับต้องขอก่อน · เตือนก่อนถึงนัด 1 วัน และ 1 ชั่วโมง</div>${card(body)}`);
+      <div class="muted small">คำขอและนัดหมายไม่นับเป็นการนิเทศ จนกว่าผู้นิเทศจะยืนยันผล · ไม่บังคับต้องขอก่อน · เตือนก่อนถึงนัด 1 วัน และ 1 ชั่วโมง</div>${dq ? `<div class="small" style="margin-top:6px">เฉพาะกลุ่มสาระ <b>${esc(dq)}</b> · <a href="${esc(url({ tab: 'plan' }))}">ดูทั้งหมด</a></div>` : ''}${card(body)}`);
     const c = $('#content') || document;
     if ($('#np-new')) $('#np-new').addEventListener('click', () => askDialog(q).catch(err));
-    if ($('#np-st')) $('#np-st').addEventListener('change', (e) => App.go(url({ tab: 'plan', ...(e.target.value ? { st: e.target.value } : {}), ...(wide && !all ? { who: 'me' } : {}) })));
+    if ($('#np-st')) $('#np-st').addEventListener('change', (e) => App.go(url({ tab: 'plan', ...(e.target.value ? { st: e.target.value } : {}), ...(dq ? { dept: dq } : {}), ...(wide && !all ? { who: 'me' } : {}) })));
     bindActs(c, q);
     $$('[data-see]', c).forEach((x) => x.addEventListener('click', () => { const d1 = UI.dialog({ title: 'นัดนิเทศ', body: `<div class="rs-list">${reqCard(P.items.find((r) => r.id === x.dataset.see))}</div>`, footer: '<button type="button" class="btn ghost" data-close>ปิด</button>' }); UI.refreshIcons(); bindActs(d1.form, q); $$('a[href^="#/ns"]', d1.form).forEach((a) => a.addEventListener('click', () => $('[data-close]', d1.form).click())); }));
   }
@@ -388,7 +393,8 @@
       const b = e.target.closest('[data-who]'); if (!b) return; const p = all.find((x) => x.id === b.dataset.who);
       try {
         const t = await Store.rpc('ns_teacher', { p_term: H.term, p_user: p.id });
-        const d = UI.dialog({ title: p.name, size: 'lg', body: `<div class="lp-head"><span class="muted small">${esc(p.dept)} · ภาคเรียน ${esc(H.term)}</span>${passBadge(p.s)}</div>${levelBoxes(p.s)}<div class="rs-list" style="margin-top:12px">${p.v.map((v) => visitItem(v, 'by')).join('') || '<div class="muted small">ยังไม่มีผลที่ยืนยันแล้ว</div>'}</div><h4 class="ev-side">เอกสารที่ส่ง</h4>${docList(t.docs, false)}`, footer: '<button type="button" class="btn ghost" data-close>ปิด</button>' });
+        const d = UI.dialog({ title: p.name, size: 'lg', body: `<div class="lp-head"><span class="muted small">${esc(p.dept)} · ภาคเรียน ${esc(H.term)}</span>${passBadge(p.s)}</div>${levelBoxes(p.s)}<div class="rs-list" style="margin-top:12px">${p.v.map((v) => visitItem(v, 'by')).join('') || '<div class="muted small">ยังไม่มีผลที่ยืนยันแล้ว</div>'}</div><h4 class="ev-side">เอกสารที่ส่ง</h4>${docList(t.docs, false)}`, footer: '<button type="button" class="btn ghost" data-close>ปิด</button>' + (p.v.length ? `<button type="button" class="btn blue" id="nw-one">${icon('printer', 'i16')}รายงานรายบุคคล</button>` : '') });
+        if ($('#nw-one', d.form)) $('#nw-one', d.form).addEventListener('click', () => NSR.printOne(KIT, H.term, p, p.v));
         UI.refreshIcons(); bindFiles(d.form); $$('a[href^="#/ns"]', d.form).forEach((a) => a.addEventListener('click', () => $('[data-close]', d.form).click()));
       } catch (x) { err(x); }
     });
@@ -408,5 +414,5 @@
     }));
   }
 
-  window.NS = { page, _test: { sumUp, gradeOf, missing, sheet, totalOf, sideSum, ITEMS, SIDES, overlaps, actsOf, nextDow } };
+  window.NS = { page, _test: { sumUp, gradeOf, missing, sheet, totalOf, sideSum, ITEMS, SIDES, overlaps, actsOf, nextDow, KIT } };
 })();
