@@ -745,6 +745,11 @@ t('TK Follow Up: criterion, missing score, class time, rooms, memo escaped and w
   assert.equal(lack(10, 7.5), 2.5); assert.equal(lack(10, 10), 0); assert.equal(lack(null, 3), null); assert.equal(lack(10, null), null);
   assert.deepEqual({ ...timeOf(9, 30, 60) }, { came: 21, pct: 70, left: 3 }); assert.equal(timeOf(31, 30, 60), null);
   assert.equal(risk(timeOf(13, 30, 60)).startsWith('หมดสิทธิ์สอบ'), true); assert.equal(risk(timeOf(9, 30, 60)), 'ต่ำกว่า 80%'); assert.equal(risk(timeOf(6, 30, 60)), 'เฝ้าระวัง');
+  const { parsePaste } = ctx.FU._test, J = (x) => JSON.stringify(x), ids = new Set(['12345', '12346', '12347']);
+  assert.equal(J(parsePaste('5\r\n\r\n7.5\r\n', 2, ids).rows.map((r) => r.v)), '[[5],[null],[7.5]]');   // a blank cell keeps the places
+  assert.equal(J(parsePaste('ก่อนเรียน\tกลางภาค\n5\t6\n-\t8', 2, ids).rows.map((r) => r.v)), '[[5,6],[null,8]]');
+  const pi = parsePaste('ที่\tรหัส\tชื่อ\tก่อน\tกลาง\n1\t12347\tก\t3\t4\n2\t99999\tข\t1\t1\n3\t12345\tค\t\t9', 2, ids); assert.equal(J([pi.byId, pi.other, pi.rows]), '[true,1,[{"id":"12347","v":[3,4]},{"id":"12345","v":[null,9]}]]');
+  assert.equal(J(parsePaste('12345\t8\n12346\t9', 2, ids).rows), '[{"id":"12345","v":[8]},{"id":"12346","v":[9]}]');
   const { below } = ctx.FU._test, sc = { kind: 'score', score_type: 'both', pre_min: 4, mid_min: 6 }, tm = { kind: 'time', done_periods: 40, total_periods: 60 };
   assert.equal(below(sc, { pre: '3.5', mid: 9 }), true); assert.equal(below(sc, { pre: 4, mid: 6 }), false); assert.equal(below(sc, { pre: 5 }), false); assert.equal(below({ ...sc, score_type: 'mid' }, { pre: 0, mid: 6 }), false); assert.equal(below({ ...sc, pre_min: null }, { pre: 0 }), false);
   assert.equal(below(tm, { absent: 8 }), false); assert.equal(below(tm, { absent: 9 }), true); assert.equal(below(tm, { absent: '' }), false);
