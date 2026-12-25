@@ -863,6 +863,7 @@ t('นิเทศการจัดการเรียนรู้: 20 items 
   const x = { items: { ...items, q1: 5 }, notes: { q1: '<i>n' }, info: { rank: '<b>r' }, name: '<u>a', by_name: 'ข', dept: 'ไทย', level: 'peer', term: '2/2569', code: 'ท1', course: '<s>c', grade: 1, room: 2, starts: '08:30:00', ends: '09:20:00', day: '2026-12-25', found: '<img src=x>' };
   assert.equal(missing(x).length, 0); const h = sheet(x); assert.ok(!/<i>n|<b>r|<u>a|<s>c|<img src=x>/.test(h) && h.includes('81 / 100 คะแนน') && h.includes('08.30 – 09.20 น.')); assert.equal((h.match(/✓/g) || []).length, 21);
   const js = fs.readFileSync(new URL('../js/coach.js', import.meta.url), 'utf8'), sql = fs.readFileSync(new URL('../db/migrations/20261227100000_teaching_supervision.sql', import.meta.url), 'utf8');
+  assert.ok(!/esc\(p\.name\)\}<\/b> \$\{lvBadge/.test(js) && js.includes('นิเทศในฐานะ'));   // a role badge beside a teacher's name is the supervisor's
   const { overlaps, actsOf, nextDow } = ctx.NS._test, a = { id: 'a', status: 'accepted', day: '2026-12-28', starts: '10:00:00', ends: '10:50:00', user_id: 't', by_user: 's' };
   assert.equal(overlaps([a, { ...a, id: 'b', starts: '10:30:00', ends: '11:00:00', user_id: 'x' }, { ...a, id: 'c', starts: '10:50:00', ends: '11:40:00' }, { ...a, id: 'd', user_id: 'x', by_user: 'y' }, { ...a, id: 'e', status: 'waiting' }], a).map((r) => r.id).join(), 'b');
   assert.equal(actsOf({ status: 'waiting', side: 'by', turn: true }, '', true).join(), 'accept,propose,reject'); assert.equal(actsOf({ status: 'waiting', side: 'to' }, '', true).join(), 'cancel');

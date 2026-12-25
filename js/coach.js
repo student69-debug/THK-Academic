@@ -49,6 +49,8 @@
   const admin = () => Store.isAdmin('ns'), reader = () => admin() || Store.isExec() || !!(H && H.me.heads.length), teacher = () => !Store.isExec();
   const url = (o) => '#/ns?' + new URLSearchParams({ ...(H ? { term: H.term } : {}), ...o });
   const lvBadge = (k) => `<span class="badge ${{ exec: 'b-info', head: 'b-warning', peer: 'b-neutral' }[k]}">${LEVEL[k]}</span>`;
+  // beside a TEACHER's name the badge must say that it is the supervisor's role, not the teacher's (owner, 25 Dec 2026)
+  const asBadge = (k) => lvBadge(k).replace('>' + LEVEL[k], '>นิเทศในฐานะ' + LEVEL[k]);
   const passBadge = (s) => `<span class="badge ${s.pass ? 'b-success' : 'b-neutral'}">${s.done}/3 ระดับ · ${s.pass ? 'ผ่านเงื่อนไข' : 'ยังไม่ผ่าน'}</span>`;
   const bar = (cur) => `<div class="tabs">${[].concat(teacher() ? [['mine', 'ผลและเอกสารของฉัน']] : [], [['visit', 'นิเทศครู'], ['plan', 'คำขอและนัดหมาย']], reader() ? [['status', 'ติดตามการนิเทศ'], ['report', 'สรุปและรายงาน']] : [], admin() ? [['settings', 'ตั้งค่า']] : [])
     .map(([k, l]) => `<a href="${esc(url({ tab: k }))}" class="${k === cur ? 'on' : ''}">${l}</a>`).join('')}${CL.tab('#/ns?tab=history', cur === 'history')}</div>`;
@@ -97,7 +99,7 @@
 
   /* ---------- ผลและเอกสารของฉัน ---------- */
   const levelBoxes = (s) => `<div class="ns-lv">${LV.map((k) => `<div class="${s.lv[k].n ? 'on' : ''}"><span>${LEVEL[k]}</span><b>${s.lv[k].n ? num2(s.lv[k].avg) : '—'}</b><small>${s.lv[k].n ? (s.lv[k].n > 1 ? `เฉลี่ยจาก ${s.lv[k].n} ครั้ง` : '1 ครั้ง') : 'ยังไม่ได้รับการนิเทศ'}</small></div>`).join('')}<div class="sum"><span>คะแนนเฉลี่ย</span><b>${num2(s.avg)}</b><small>${s.avg == null ? 'ยังไม่มีผล' : gradeOf(s.avg)}</small></div></div>`;
-  const visitItem = (v, who) => `<div class="rs-item"><div class="rs-main"><b>${esc(who === 'by' ? v.by_name : v.name)}</b> ${lvBadge(v.level)}<div class="small">${esc([v.code, v.course].filter(Boolean).join(' ') || 'ยังไม่ได้เลือกวิชา')}${v.grade ? ` · ม.${v.grade}/${v.room}` : ''}</div><div class="muted small">${v.day ? fmtDate(v.day) + (v.starts ? ` ${hm(v.starts)}–${hm(v.ends)} น.` : '') : 'ยังไม่ระบุวันที่'}</div></div>
+  const visitItem = (v, who) => `<div class="rs-item"><div class="rs-main"><b>${esc(who === 'by' ? v.by_name : v.name)}</b> ${who === 'by' ? lvBadge(v.level) : asBadge(v.level)}<div class="small">${esc([v.code, v.course].filter(Boolean).join(' ') || 'ยังไม่ได้เลือกวิชา')}${v.grade ? ` · ม.${v.grade}/${v.room}` : ''}</div><div class="muted small">${v.day ? fmtDate(v.day) + (v.starts ? ` ${hm(v.starts)}–${hm(v.ends)} น.` : '') : 'ยังไม่ระบุวันที่'}</div></div>
     <div class="rs-act">${v.status === 'draft' ? '<span class="badge b-warning">ร่าง</span>' : `<b>${v.total}/100</b><span class="badge b-success">${gradeOf(v.total)}</span>`}<a class="btn ${v.status === 'draft' ? 'primary' : 'secondary'}" href="${esc(url({ v: v.id }))}">${v.status === 'draft' ? 'ทำต่อ' : 'ดูผล / PDF'}</a></div></div>`;
   function mine() {
     const s = sumUp(H.got);
@@ -147,12 +149,13 @@
     const depts = [...new Set(H.people.map((p) => p.dept))].sort((a, b) => a.localeCompare(b, 'th')), st = { q: '', dept: depts.includes(q.get('dept')) ? q.get('dept') : '' };
     const draft = new Map(H.made.filter((v) => v.status === 'draft').map((v) => [v.user_id, v])), cnt = (id) => H.made.filter((v) => v.user_id === id && v.status === 'confirmed').length;
     out('visit', `${roundLine()}${H.made.length ? card(`<h3 style="margin:0">รายการที่ฉันนิเทศ (${H.made.length})</h3><div class="rs-list" style="margin-top:10px">${H.made.map((v) => visitItem(v, 'to')).join('')}</div>`) : ''}
-      ${card(`<h3 style="margin:0">เลือกครูผู้รับการนิเทศ</h3><div class="muted small">${H.me.exec ? 'ผู้บริหารนิเทศได้ทุกกลุ่มสาระ' : 'ครูในกลุ่มสาระของคุณ' + (H.me.dept ? ' (' + esc(H.me.dept) + ')' : '')} · นิเทศตนเองไม่ได้</div>
+      ${card(`<h3 style="margin:0">เลือกครูผู้รับการนิเทศ</h3><div class="muted small">${H.me.exec ? 'ผู้บริหารนิเทศได้ทุกกลุ่มสาระ' : 'ครูในกลุ่มสาระของคุณ' + (H.me.dept ? ' (' + esc(H.me.dept) + ')' : '')} · นิเทศตนเองไม่ได้</div>${H.people.length && new Set(H.people.map((p) => p.level)).size === 1 ? `<div class="small" style="margin-top:4px">คุณนิเทศครูเหล่านี้ในฐานะ <b>${LEVEL[H.people[0].level]}</b></div>` : ''}
         <div class="fu-row" style="margin-top:10px">${depts.length > 1 ? `<div class="field" style="flex:1 1 220px"><label for="ns-d">กลุ่มสาระ</label><select class="input" id="ns-d"><option value="">ทุกกลุ่มสาระ</option>${depts.map((x) => `<option ${x === st.dept ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>` : ''}<div class="field" style="flex:1 1 240px"><label for="ns-q">ค้นหาชื่อครู</label><input class="input" id="ns-q" type="search"></div></div>
         <div class="rs-list" id="ns-people" style="margin-top:10px"></div>`)}`);
+    const mixed = new Set(H.people.map((p) => p.level)).size > 1;   // one role for everybody = said once above the list
     const draw = () => {
       const l = H.people.filter((p) => (!st.dept || p.dept === st.dept) && (!st.q || p.name.toLowerCase().includes(st.q))), top = l.slice(0, 30);
-      $('#ns-people').innerHTML = (top.map((p) => { const dr = draft.get(p.id), n = cnt(p.id); return `<div class="rs-item"><div class="rs-main"><b>${esc(p.name)}</b> ${lvBadge(p.level)}<div class="muted small">${esc(p.dept)} · แผน ${p.plan} · สื่อ ${p.media}${n ? ` · ฉันนิเทศแล้ว ${n} ครั้ง` : ''}</div></div><div class="rs-act">${dr ? `<a class="btn primary" href="${esc(url({ v: dr.id }))}">ทำร่างต่อ</a>` : H.on ? `<a class="btn ${n ? 'secondary' : 'primary'}" href="${esc(url({ new: p.id }))}">${icon('clipboard-check', 'i16')}${n ? 'นิเทศอีกครั้ง' : 'เริ่มนิเทศ'}</a>` : ''}</div></div>`; }).join('') || UI.empty(H.people.length ? 'ไม่พบชื่อนี้' : 'ยังไม่มีครูที่คุณนิเทศได้ · ตรวจว่าระบุกลุ่มสาระของคุณแล้ว', 'users'))
+      $('#ns-people').innerHTML = (top.map((p) => { const dr = draft.get(p.id), n = cnt(p.id); return `<div class="rs-item"><div class="rs-main"><b>${esc(p.name)}</b>${mixed ? ' ' + asBadge(p.level) : ''}<div class="muted small">${esc(p.dept)} · แผน ${p.plan} · สื่อ ${p.media}${n ? ` · ฉันนิเทศแล้ว ${n} ครั้ง` : ''}</div></div><div class="rs-act">${dr ? `<a class="btn primary" href="${esc(url({ v: dr.id }))}">ทำร่างต่อ</a>` : H.on ? `<a class="btn ${n ? 'secondary' : 'primary'}" href="${esc(url({ new: p.id }))}">${icon('clipboard-check', 'i16')}${n ? 'นิเทศอีกครั้ง' : 'เริ่มนิเทศ'}</a>` : ''}</div></div>`; }).join('') || UI.empty(H.people.length ? 'ไม่พบชื่อนี้' : 'ยังไม่มีครูที่คุณนิเทศได้ · ตรวจว่าระบุกลุ่มสาระของคุณแล้ว', 'users'))
         + (l.length > top.length ? `<div class="muted small">แสดง ${top.length} จาก ${l.length} คน · พิมพ์ชื่อเพื่อค้นหา</div>` : '');
       UI.refreshIcons();
     };
@@ -182,7 +185,7 @@
   let P = null;
   function reqCard(r) {
     const [l, c] = RS[r.status], ov = overlaps(P.items, r);
-    return `<div class="rs-item ns-req ${r.turn ? 'turn' : ''}"><div class="rs-main"><span class="badge ${c}">${l}</span> ${lvBadge(r.level)}
+    return `<div class="rs-item ns-req ${r.turn ? 'turn' : ''}"><div class="rs-main"><span class="badge ${c}">${l}</span> ${asBadge(r.level)}
       <div><b>${timeOf(r)}</b>${r.place ? ' · ' + esc(r.place) : ''}</div>
       <div class="small">ผู้รับการนิเทศ <b>${esc(r.name)}</b>${r.side === 'to' ? ' (ฉัน)' : ''} · ผู้นิเทศ <b>${esc(r.by_name)}</b>${r.side === 'by' ? ' (ฉัน)' : ''}</div>
       <div class="muted small">${esc([r.code, r.course].filter(Boolean).join(' '))} · ม.${r.grade}/${r.room}${r.note ? ' · ' + esc(r.note) : ''}</div>
@@ -292,7 +295,7 @@
     live = v; const f = (id, label, val, x = '') => `<div class="field"><label for="nf-${id}">${label}</label><input class="input" id="nf-${id}" data-v="${id}" value="${esc(val ?? '')}" ${x}></div>`;
     const inf = (k, label, list) => `<div class="field"><label for="nf-${k}">${label}</label><input class="input" id="nf-${k}" data-i="${k}" maxlength="80" ${list ? 'list="nf-ranks"' : ''} value="${esc(v.info[k] || '')}"></div>`;
     out('visit', `<a class="btn ghost" href="${esc(url({ tab: 'visit' }))}">${icon('arrow-left', 'i16')}กลับ</a>${H.on ? '' : roundLine()}
-      ${card(`<div class="lp-head"><div><h3 style="margin:0">${esc(v.name)}</h3><div class="muted small">${esc(v.dept)} · ภาคเรียน ${esc(v.term)}</div></div>${lvBadge(v.level)}</div><h4 class="ev-side">เอกสารที่ครูส่งไว้</h4>${docList(t.docs, false)}`)}
+      ${card(`<div class="lp-head"><div><h3 style="margin:0">${esc(v.name)}</h3><div class="muted small">${esc(v.dept)} · ภาคเรียน ${esc(v.term)}</div></div>${asBadge(v.level)}</div><h4 class="ev-side">เอกสารที่ครูส่งไว้</h4>${docList(t.docs, false)}`)}
       ${card(`<h4 class="ev-side" style="margin-top:0">ตอนที่ 1 ข้อมูลทั่วไป</h4>
         ${t.slots.length ? `<div class="field"><label for="nf-slot">เลือกจากตารางสอน (เติมชั้น ห้อง สถานที่ และเวลาให้)</label><select class="input" id="nf-slot"><option value="">+ เลือกคาบ</option>${t.slots.map((s, i) => `<option value="${i}">${DAY[s.day] || ''} คาบ ${s.period} ${s.starts || ''}–${s.ends || ''} · ${esc(s.subject || '')} · ม.${s.grade}/${s.room}${s.place ? ' · ' + esc(s.place) : ''}</option>`).join('')}</select></div>` : ''}
         ${coursePick(t.courses, 'nf-c')}

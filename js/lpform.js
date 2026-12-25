@@ -130,7 +130,7 @@
       <td class="c">${tick(it[k] === true)}</td><td class="c">${tick(it[k] === false)}</td><td>${esc(nt[k] || '')}</td></tr>`).join('')).join('');
     const date = r.at || p.checked_at;
     return `<div class="svq lpq">
-      <div class="lpq-hd"><img src="img/school.png?v=20261227b" alt=""><h2>แบบบันทึกผลการตรวจสอบแผนการจัดการเรียนรู้</h2>${p.kind === 'post' ? '<div><b>เอกสารที่ตรวจ: บันทึกหลังแผน</b></div>' : ''}
+      <div class="lpq-hd"><img src="img/school.png?v=20261227c" alt=""><h2>แบบบันทึกผลการตรวจสอบแผนการจัดการเรียนรู้</h2>${p.kind === 'post' ? '<div><b>เอกสารที่ตรวจ: บันทึกหลังแผน</b></div>' : ''}
         <div>กลุ่มสาระการเรียนรู้ ${u(p.dept, '60mm')}</div>
         <div>รายวิชา ${u(i.subject, '45mm')} รหัสวิชา ${u(i.code, '20mm')} ${termText(p.term)}</div>
         <div>ครูผู้สอน ${u(p.name, '50mm')} ตำแหน่ง ${u(i.position, '20mm')} วิทยฐานะ ${u(i.rank, '30mm')}</div></div>
