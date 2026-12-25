@@ -801,6 +801,13 @@ t('score book (ปพ.5): grades by the school steps, an empty part is never a z
   const h = sheet({ code: 'ค21102', course: 'x', name: 'ครู', term: '2/2569', full, students: l }, '2/1'); assert.ok(h.includes('&lt;b>x') && !h.includes('<i>n') && h.includes('65.50'));
   const g = fs.readFileSync(new URL('../js/gradebook.js', import.meta.url), 'utf8'); assert.ok(!g.includes('.from(') && !/\b(alert|prompt)\(/.test(g));
 });
+t('ปพ.5 cover: a line per room, sums as in the school file, one cover per class level', () => {
+  const { cover, coverData, levels } = ctx.GB._test, full = { pre: 20, mid: 20, post: 30, final: 30 }, mk = (room, n, p) => Array.from({ length: n }, (_, i) => ({ id: room + '-' + i, grade: 1, room, ...p })), A = { pre: 20, mid: 20, post: 25, final: 25 }, B35 = { pre: 15, mid: 15, post: 23, final: 23 };
+  const b = { term: '1/2569', credit: 0.5, dept: 'การงานอาชีพ', code: 'ง21101', course: 'x <b>', name: 'ครู', rooms: ['1/9', '1/1'], full, students: [...mk(1, 38, A), ...mk(1, 1, B35), ...mk(1, 1, { flag: 'ร' }), ...mk(9, 34, A), ...mk(9, 5, B35), ...mk(9, 1, { pre: 15, mid: 15, post: 20, final: 21 })] }, d = coverData(b, '1');
+  assert.equal(d.rows.map((r) => [r.x, r.all, r.sat, r.avg.toFixed(4)].join()).join(' '), '1/1,40,39,3.9872 1/9,40,40,3.9125');   // the first two lines of ตย.ปพ.5
+  assert.equal([d.sum.all, d.sum.sat, d.sum.c[4], d.sum.c['ร']].join(), '80,79,72,1'); const h = cover(b, '1');
+  assert.ok(h.includes('ม.1/1,9') && h.includes('1 ชั่วโมง') && h.includes('90.00') && h.includes('&lt;b>') && (h.match(/ลงชื่อ/g) || []).length === 6); assert.equal(levels({ rooms: ['2/1', '6/3', '2/9'] }).join(), '2,6');
+});
 t('TK Follow Up: the page never reads the tables, the database keeps them closed', () => {
   const m = fs.readFileSync(new URL('../db/migrations/20261224120000_follow_up.sql', import.meta.url), 'utf8'), j = fs.readFileSync(new URL('../js/followup.js', import.meta.url), 'utf8');
   assert.ok(!j.includes('.from(') && !/create policy/.test(m) && /revoke all on public\.%I from public, anon, authenticated/.test(m) && !/'40001'/.test(m));

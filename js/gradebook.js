@@ -62,7 +62,7 @@
         <div class="gb-full">${PART.map(([k, n]) => (own && !f.set[k] ? `<label>${n} เต็ม<input class="input" data-full="${k}" type="number" inputmode="decimal" min="1" max="500" step="0.01" value="${num(f[k]) ?? ''}"></label>` : `<span>${n} เต็ม <b>${num(f[k]) ?? '—'}</b></span>`)).join('')}<span id="gb-sum"></span></div>
         <div class="muted small" id="gb-hint"></div>
         <div class="fu-tabs" style="margin-top:14px">${rooms.map((x) => `<button type="button" class="btn ${x === B.room ? 'primary' : 'secondary'}" data-gr="${esc(x)}" aria-pressed="${x === B.room}">ม.${esc(x)} <small></small></button>`).join('')}</div>
-        <div class="fu-acts">${own ? `<button type="button" class="btn secondary" id="gb-up">${icon('file-up', 'i16')}อัปโหลด Excel</button><input type="file" id="gb-f" accept=".xlsx,.xls,.csv" hidden>` : ''}<button type="button" class="btn secondary" id="gb-x">${icon('file-down', 'i16')}ส่งออก Excel ทุกห้อง</button><button type="button" class="btn blue" id="gb-p">${icon('printer', 'i16')}พิมพ์ห้องนี้</button>${rooms.length > 1 ? `<button type="button" class="btn secondary" id="gb-pa">${icon('printer', 'i16')}พิมพ์ทุกห้อง</button>` : ''}</div>
+        <div class="fu-acts">${own ? `<button type="button" class="btn secondary" id="gb-up">${icon('file-up', 'i16')}อัปโหลด Excel</button><input type="file" id="gb-f" accept=".xlsx,.xls,.csv" hidden>` : ''}<button type="button" class="btn secondary" id="gb-x">${icon('file-down', 'i16')}ส่งออก ปพ.5 (Excel)</button><button type="button" class="btn blue" id="gb-p">${icon('printer', 'i16')}พิมพ์ห้องนี้</button><button type="button" class="btn secondary" id="gb-pc">${icon('printer', 'i16')}พิมพ์ปก ปพ.5</button><button type="button" class="btn secondary" id="gb-pa">${icon('printer', 'i16')}พิมพ์ทั้งเล่ม (ปก + ทุกห้อง)</button></div>
         ${own ? '<div class="muted small" style="margin-top:6px">พิมพ์แล้วกด Enter ไปคนถัดไป · วางจาก Excel ได้ (Ctrl+V) · ไฟล์ที่ส่งออก กรอกแล้วอัปโหลดกลับได้</div>' : ''}
         <div class="gb-box" id="gb-box"></div>
         ${own ? `<div class="fu-foot"><span class="muted small" id="fu-dirty"></span><button type="button" class="btn ghost" id="gb-del">${icon('trash-2', 'i16')}ลบสมุดคะแนน</button><button type="button" class="btn primary" id="gb-save">${icon('save', 'i16')}บันทึกคะแนน</button></div>` : ''}`, 'style="margin-top:12px"')}`);
@@ -89,7 +89,7 @@
     $('#gb-box').insertAdjacentHTML('afterend', '<div class="gb-cnt" id="gb-cnt"></div>');
     const all = () => { head(); grid(); UI.refreshIcons(); }; all();
     $$('[data-gr]').forEach((b) => b.addEventListener('click', () => { B.room = b.dataset.gr; $$('[data-gr]').forEach((x) => { const on = x === b; x.className = 'btn ' + (on ? 'primary' : 'secondary'); x.setAttribute('aria-pressed', on); }); grid(); }));
-    $('#gb-p').addEventListener('click', () => print([B.room])); if ($('#gb-pa')) $('#gb-pa').addEventListener('click', () => print(rooms));
+    $('#gb-p').addEventListener('click', () => print([B.room], false)); $('#gb-pc').addEventListener('click', () => print([], true)); $('#gb-pa').addEventListener('click', () => print(rooms, true));
     $('#gb-x').addEventListener('click', async (e) => { const b = e.currentTarget; b.disabled = true; try { await excel(rooms); } catch (x) { L.err(x); } finally { b.disabled = false; } });
     if (!own) return;
     $$('[data-full]').forEach((i) => { i.addEventListener('input', () => { f[i.dataset.full] = num(i.value); dirty(); head(); }); i.addEventListener('change', grid); });
@@ -140,11 +140,36 @@
         ${g('รวม', (v) => show(v.sum))}${g('ค่าเฉลี่ย', (v) => f2(v.avg))}${g('S.D.', (v) => f2(v.sd))}${g('ร้อยละ', (v) => f2(v.pct))}</tbody></table>
       <table class="c sm"><tr><th>เกรด</th>${GRADES.map((x1) => `<th>${x1}</th>`).join('')}<th>ยังไม่มีเกรด</th><th>ทั้งหมด</th><th>สูงสุด</th><th>ต่ำสุด</th></tr><tr><td>จำนวน</td>${GRADES.map((x1) => `<td>${s.count[x1]}</td>`).join('')}<td>${s.wait}</td><td>${s.all}</td><td>${show(s.max)}</td><td>${show(s.min)}</td></tr><tr><td>ร้อยละ</td>${GRADES.map((x1) => `<td>${s.all ? f2(s.count[x1] * 100 / s.all) : ''}</td>`).join('')}<td>${s.all ? f2(s.wait * 100 / s.all) : ''}</td><td>${s.all ? '100' : ''}</td><td></td><td></td></tr></table></div>`;
   }
+  /* ---------- the cover (ปก): one per subject and class level, a line per room ---------- */
+  const mean = (c) => { const n = GRADES.slice(0, 8).reduce((a, g) => a + c[g], 0); return n ? GRADES.slice(0, 8).reduce((a, g) => a + g * c[g], 0) / n : null; };
+  function coverData(b, level) {
+    const line = (x, c) => ({ x, c, all: GRADES.reduce((a, g) => a + c[g], 0), sat: GRADES.slice(0, 8).reduce((a, g) => a + c[g], 0), avg: mean(c) });
+    const rows = b.rooms.filter((x) => x.split('/')[0] === level).sort((x, y) => x.split('/')[1] - y.split('/')[1]).map((x) => line(x, stats(b.students.filter((p) => roomOf(p) === x), b.full).count));
+    return { rows, sum: line('รวม', Object.fromEntries(GRADES.map((g) => [g, rows.reduce((a, r) => a + r.c[g], 0)]))) };
+  }
+  const levels = (b) => [...new Set(b.rooms.map((x) => x.split('/')[0]))].sort();
+  const headOf = (b, level) => { const [t, y] = b.term.split('/'), cr = Number(b.credit); return { t, y, cr: cr ? cr.toFixed(1) : '-', hours: cr ? String(cr * 2) : '.....', rooms: 'ม.' + level + '/' + b.rooms.filter((x) => x.split('/')[0] === level).map((x) => Number(x.split('/')[1])).sort((p, q) => p - q).join(',') }; };
+  const DOTS = '.................................................................................';
+  const SIGN = [['h', 'การตรวจสอบความถูกต้อง'], ['s', 'ครูผู้สอน'], ['s', 'ครูผู้ตรวจสอบความถูกต้องระหว่างข้อมูลจาก Excel กับ SGS'], ['s', 'หัวหน้ากลุ่มสาระการเรียนรู้'], ['s', 'หัวหน้างานวัดผล'], ['h', 'การอนุมัติผลการเรียน'],
+    ['t', '□  เห็นควรอนุมัติ ทั้งหมด    □  เห็นควรอนุมัติ เฉพาะ .................................................................'], ['t', '□  ไม่ควรอนุมัติ เพราะ ...............................................................................................'], ['s', 'รองผู้อำนวยการ กลุ่มบริหารวิชาการ'],
+    ['t', '□  อนุมัติ ทั้งหมด     □  อนุมัติ เฉพาะ ..........................................................................................'], ['t', '□  ไม่อนุมัติ เพราะ ......................................................................................'], ['s', 'ผู้อำนวยการโรงเรียน'], ['t', '............ / .............. /......................']];
+  function cover(b, level) {
+    const { rows, sum } = coverData(b, level), h = headOf(b, level), pc = (n) => (sum.all ? (n * 100 / sum.all).toFixed(2) : ''), grp = (l) => l.reduce((a, g) => a + sum.c[g], 0);
+    const tr = (r, cls = '') => `<tr class="${cls}"><th class="nm">${r.x === 'รวม' ? 'รวม' : 'ม.' + esc(r.x)}</th>${GRADES.map((g) => `<td>${r.c[g]}</td>`).join('')}<td class="y">${r.all}</td><td class="y">${r.sat}</td><td class="y">${r.avg == null ? '' : r.avg.toFixed(2)}</td></tr>`;
+    return `<div class="svq gbq gbc${rows.length > 8 ? ' many' : ''}"><div class="no">ปพ.5</div><h2>แบบบันทึกผลการพัฒนาคุณภาพผู้เรียน</h2><h2>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม  อำเภอคลองหลวง  จังหวัดปทุมธานี</h2><h2>ภาคเรียนที่ ${esc(h.t)}  ปีการศึกษา ${esc(h.y)}</h2>
+      <div class="in"><div><b>กลุ่มสาระการเรียนรู้</b> ${esc(b.dept || '................................')}</div><div><b>รายวิชา</b> ${esc(b.course)} <span><b>รหัสวิชา</b> ${esc(b.code || '................')}</span> <span><b>ระดับชั้น</b> ${esc(h.rooms)}</span></div><div><b>จำนวน</b> ${h.cr} หน่วยกิต <span><b>เวลาเรียน</b> ${h.hours} ชั่วโมง / สัปดาห์</span></div><div><b>ชื่อครูผู้สอน</b> ${esc(b.name)}</div></div>
+      <p class="l"><b>สรุปผลการประเมิน</b></p>
+      <table class="c"><thead><tr><th rowspan="2">ชั้น</th><th colspan="11">ระดับผลการเรียน (จำนวนคน)</th><th rowspan="2" class="y">รวมเข้าสอบ</th><th rowspan="2" class="y">เกรดเฉลี่ย</th></tr><tr>${GRADES.map((g) => `<th>${g}</th>`).join('')}<th class="y">รวมทั้งหมด</th></tr></thead>
+      <tbody>${rows.map((r) => tr(r)).join('')}${tr(sum, 'y')}<tr class="y"><th class="nm">ร้อยละ</th>${GRADES.map((g) => `<td>${pc(sum.c[g])}</td>`).join('')}<td>${sum.all ? '100.00' : ''}</td><td>${pc(sum.sat)}</td><td class="n"></td></tr>
+        <tr class="y"><th class="nm">รวมร้อยละ</th><td colspan="3">${pc(grp([4, 3.5, 3]))}</td><td colspan="4">${pc(grp([2.5, 2, 1.5, 1]))}</td><td colspan="3">${pc(grp([0, 'ร', 'มส.']))}</td><td>${sum.all ? '100.00' : ''}</td><td class="n" colspan="2"></td></tr></tbody></table>
+      <div class="sg">${SIGN.map(([k, t]) => (k === 'h' ? `<div class="h">${t}</div>` : k === 's' ? `<div class="s"><span>ลงชื่อ</span><i></i><span>${t}</span></div>` : `<div>${t}</div>`)).join('')}</div></div>`;
+  }
   const fileName = (b, x) => `คะแนน_${(b.code || b.course).replace(/[\\/:*?"<>|]/g, '-')}${x ? '_ม' + x.replace('/', '-') : ''}`;
-  function print(l) {
-    const w = stats(B.students.filter((p) => l.includes(roomOf(p))), B.full).wait;
-    if (B.dirty) UI.toast('พิมพ์จากคะแนนบนหน้าจอ ซึ่งยังไม่ได้บันทึก', 'warn'); else if (w) UI.toast(`ยังไม่มีเกรด ${w} คน`, 'info');
-    SUB.printSheet(l.map((x) => sheet(B, x)).join(''), fileName(B, l.length === 1 ? l[0] : ''));
+  async function print(l, withCover) {
+    const w = stats(B.students.filter((p) => withCover || l.includes(roomOf(p))), B.full).wait;
+    if (w && withCover && !(await UI.confirm(`ยังไม่มีเกรด ${w} คน จำนวนคนบนปกจะยังไม่ครบ`, { title: 'พิมพ์ปก ปพ.5', tone: 'warn', ok: 'พิมพ์เลย' }))) return;
+    if (B.dirty) UI.toast('พิมพ์จากคะแนนบนหน้าจอ ซึ่งยังไม่ได้บันทึก', 'warn'); else if (w && !withCover) UI.toast(`ยังไม่มีเกรด ${w} คน`, 'info');
+    SUB.printSheet((withCover ? levels(B).map((g) => cover(B, g)).join('') : '') + l.map((x) => sheet(B, x)).join(''), withCover ? fileName(B).replace('คะแนน', l.length ? 'ปพ5' : 'ปก_ปพ5') : fileName(B, l[0]));
   }
 
   /* ---------- Excel like the school's file: one sheet per room, with live formulas ---------- */
@@ -174,10 +199,41 @@
     ws.getCell(h, 7).value = 'คะแนนสูงสุด'; ws.getCell(h, 9).value = fx(`MAX(J${a}:J${z})`, s.max); ws.getCell(h + 1, 7).value = 'คะแนนต่ำสุด'; ws.getCell(h + 1, 9).value = fx(`MIN(J${a}:J${z})`, s.min);
     return ws;
   }
+  // the school's cover, cell for cell; the counts read the room sheets, so a score corrected in Excel changes the cover too
+  function coverSheet(ws, b, level) {
+    const { rows, sum } = coverData(b, level), h = headOf(b, level), thin = { style: 'thin' }, edge = { top: thin, left: thin, bottom: thin, right: thin }, Y = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFF00' } }, font = (o = {}) => ({ name: 'TH Sarabun New', size: 14, ...o }), blue = { argb: 'FF0000FF' };
+    const C = 'CDEFGHIJKL'.split(''), a = 11, z = a + rows.length - 1, S = z + 1, P = z + 2, Q = z + 3, fx = (formula, result) => ({ formula, result: result == null ? '' : result }), put = (c, v, f, center) => { const q = ws.getCell(c); q.value = v; q.font = font(f); q.alignment = { vertical: 'middle', ...(center ? { horizontal: 'center' } : {}) }; return q; };
+    ws.columns = [7.4, 13.9, ...Array(10).fill(5.7), 8.4, 8.4, 8.4].map((width) => ({ width }));
+    [['B1:N1', 'แบบบันทึกผลการพัฒนาคุณภาพผู้เรียน'], ['B2:N2', 'โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม  อำเภอคลองหลวง  จังหวัดปทุมธานี'], ['B3:M3', `ภาคเรียนที่  ${h.t}   ปีการศึกษา ${h.y}`]].forEach(([m, v], i) => { ws.mergeCells(m); put(m.split(':')[0], v, { bold: true, ...(i === 2 ? { color: blue } : {}) }, true); });
+    put('O1', 'ปพ.5'); put('A4', 'กลุ่มสาระการเรียนรู้', { bold: true }); put('C4', b.dept || '', { bold: true, color: blue }); put('A5', 'รายวิชา ' + b.course, { bold: true }); put('H5', 'รหัสวิชา ' + (b.code || '................')); put('K5', 'ระดับชั้น ' + h.rooms, { bold: true, color: blue });
+    put('A6', `จำนวน ${h.cr} หน่วยกิต`, { bold: true }); put('D6', `เวลาเรียน ${h.hours} ชั่วโมง / สัปดาห์`); put('A7', 'ชื่อครูผู้สอน  ' + b.name, { bold: true }); put('B8', 'สรุปผลการประเมิน', { bold: true });
+    ['B9:B10', 'C9:M9', 'N9:N10', 'O9:O10'].forEach((m) => ws.mergeCells(m)); put('B9', 'ชั้น', { bold: true }, true); put('C9', 'ระดับผลการเรียน (จำนวนคน)', { bold: true }, true); put('N9', 'รวมเข้าสอบ', { size: 12 }, true); put('O9', 'เกรดเฉลี่ย', { bold: true, size: 12, color: blue }, true);
+    GRADES.forEach((g, i) => put(C[i] + 10, g, {}, true)); put('M10', 'รวมทั้งหมด', { bold: true, size: 12, color: blue }, true);
+    const avg = (r) => `IFERROR((${GRADES.slice(0, 7).map((g, i) => `(${C[i]}${r}*${g})`).join('+')})/N${r},"")`;
+    rows.forEach((r, i) => {
+      const n = a + i, last = 4 + Math.max(1, b.students.filter((p) => roomOf(p) === r.x).length); put('B' + n, 'ม.' + r.x, { bold: true });
+      GRADES.forEach((g, j) => put(C[j] + n, fx(`COUNTIF('ม.${r.x.replace('/', '-')}'!K5:K${last},${typeof g === 'number' ? g : `"${g}"`})`, r.c[g]), {}, true));
+      put('M' + n, fx(`SUM(C${n}:L${n})`, r.all), { bold: true, color: blue }, true); put('N' + n, fx(`SUM(C${n}:J${n})`, r.sat), {}, true); put('O' + n, fx(avg(n), r.avg), { bold: true, color: blue }, true);
+    });
+    put('B' + S, 'รวม', { bold: true }); put('B' + P, 'ร้อยละ', { bold: true, color: blue }); put('B' + Q, 'รวมร้อยละ', { bold: true });
+    const pct = (n) => (sum.all ? n * 100 / sum.all : null);
+    [...C, 'M'].forEach((c, i) => { put(c + S, fx(`SUM(${c}${a}:${c}${z})`, i < 10 ? sum.c[GRADES[i]] : sum.all), { bold: true, ...(i === 10 ? { color: blue } : {}) }, true); put(c + P, i < 10 ? fx(`IFERROR(${c}${S}*100/M${S},"")`, pct(sum.c[GRADES[i]])) : fx(`SUM(C${P}:L${P})`, sum.all ? 100 : 0), { bold: true, color: blue }, true); });
+    put('N' + S, fx(`SUM(C${S}:J${S})`, sum.sat), { bold: true }, true); put('O' + S, fx(avg(S), sum.avg), { bold: true, color: blue }, true); put('N' + P, fx(`IFERROR(N${S}*100/M${S},"")`, pct(sum.sat)), { bold: true }, true);
+    [['C', 'E'], ['F', 'I'], ['J', 'L']].forEach(([x, y]) => { ws.mergeCells(`${x}${Q}:${y}${Q}`); const l = GRADES.slice(C.indexOf(x), C.indexOf(y) + 1); put(x + Q, fx(`SUM(${x}${P}:${y}${P})`, pct(l.reduce((t, g) => t + sum.c[g], 0))), { bold: true }, true); }); put('M' + Q, fx(`SUM(C${Q}:L${Q})`, sum.all ? 100 : 0), { bold: true }, true);
+    for (let r = 9; r <= Q; r++) for (let c = 2; c <= 15; c++) { if ((r === P && c > 14) || (r === Q && c > 13)) continue; const q = ws.getCell(r, c); q.border = edge; if (r >= S || c >= 14 || (c === 13 && r >= 10)) q.fill = Y; if (c === 15 && r >= a || (r >= P && c > 2)) q.numFmt = '0.00'; }
+    let r = Q + 2; SIGN.forEach(([k, t]) => { put((k === 'h' ? 'A' : 'B') + r, k === 's' ? `ลงชื่อ ${DOTS} ${t}` : (t.startsWith('.') ? '              ' : k === 't' ? '   ' : '') + t, { bold: k === 'h' }); ws.getRow(r).height = 29; r++; });
+    for (let i = 1; i <= Q; i++) ws.getRow(i).height = 27; ws.getRow(Q + 1).height = 14;
+    Object.assign(ws.pageSetup, { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 1, printArea: `A1:O${r - 1}`, margins: { left: 0.24, right: 0.04, top: 0.35, bottom: 0.35, header: 0, footer: 0 } });
+  }
   async function excel(rooms) {
-    const X = await loadExcel(), wb = new X.Workbook(); wb.calcProperties.fullCalcOnLoad = true; rooms.forEach((x) => roomSheet(wb, B, x));
-    const u = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })), a = document.createElement('a'); a.href = u; a.download = fileName(B) + '.xlsx'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 1000);
+    const X = await loadExcel(), wb = new X.Workbook(); fillBook(wb, B, rooms);
+    const u = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })), a = document.createElement('a'); a.href = u; a.download = fileName(B).replace('คะแนน', 'ปพ5') + '.xlsx'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 1000);
   }
 
-  window.GB = { page, _test: { gradeOf, result, stats, sheet, roomSheet } };
+  function fillBook(wb, b, rooms) {   // covers first, as in the school's file
+    wb.calcProperties.fullCalcOnLoad = true; const L2 = levels(b), cs = L2.map((g) => [g, wb.addWorksheet(L2.length > 1 ? 'ปก ม.' + g : 'ปก')]);
+    rooms.forEach((x) => roomSheet(wb, b, x)); cs.forEach(([g, ws]) => coverSheet(ws, b, g));
+  }
+
+  window.GB = { page, _test: { gradeOf, result, stats, sheet, cover, coverData, levels, fillBook } };
 })();
