@@ -9,8 +9,8 @@
     if (!sel || sel.disabled || document.querySelector('.fsel')) return;
     const title = sel.getAttribute('aria-label') || (sel.closest('.field') && sel.closest('.field').querySelector('label') || {}).textContent || 'เลือกครู';
     const d = document.createElement('dialog'); d.className = 'fsel'; d.setAttribute('aria-label', title);
-    d.innerHTML = '<div class="fsel-head"><b></b><button type="button" class="icon-btn" data-x aria-label="ปิด">✕</button></div><input class="input" type="search" placeholder="พิมพ์ชื่อครูเพื่อค้นหา" aria-label="ค้นหา" autocomplete="off"><div class="fsel-list"></div><div class="fsel-none muted" hidden>ไม่พบชื่อที่ค้นหา</div>';
-    d.querySelector('b').textContent = title;
+    d.innerHTML = '<div class="fsel-head"><b></b><button type="button" class="icon-btn" data-x aria-label="ปิด">✕</button></div><input class="input" type="search" placeholder="พิมพ์เพื่อค้นหา" aria-label="ค้นหา" autocomplete="off"><div class="fsel-list"></div><div class="fsel-none muted" hidden>ไม่พบรายการที่ค้นหา</div>';
+    d.querySelector('b').textContent = title; d.querySelector('input').placeholder = sel.dataset.find || 'พิมพ์ชื่อครูเพื่อค้นหา';
     const list = d.querySelector('.fsel-list'), q = d.querySelector('input');
     [...sel.options].forEach((o, i) => {
       if (o.disabled || (!o.value && o.text.trim().startsWith('+'))) return;
@@ -18,6 +18,7 @@
       if (i === sel.selectedIndex) b.setAttribute('aria-current', 'true');
       list.append(b);
     });
+    if (!list.children.length) { const n = d.querySelector('.fsel-none'); n.textContent = 'ยังไม่มีรายการให้เลือก'; n.hidden = false; }
     const shown = () => [...list.children].filter((b) => !b.hidden);
     const pick = (b) => {
       d.close();
