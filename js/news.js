@@ -303,7 +303,8 @@
           <div class="field"><label>เวลาสิ้นสุด (ไม่บังคับ)</label><input class="input" type="time" name="end_time" value="${esc((v0.end_time || '').slice(0, 5))}"></div>
           <div class="field"><label>ประเภท</label><select class="input" name="kind">${Object.entries(KIND).map(([k, l]) => `<option value="${k}"${v0.kind === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
           <div class="field"><label>สถานที่ (ไม่บังคับ)</label><input class="input" name="place" maxlength="150" value="${esc(v0.place || '')}"></div></div>
-        <div class="field"><label>รายละเอียด (ไม่บังคับ)</label><textarea class="input" name="detail" rows="4" maxlength="2000">${esc(v0.detail || '')}</textarea></div>`,
+        <div class="field"><label>รายละเอียด (ไม่บังคับ)</label><textarea class="input" name="detail" rows="4" maxlength="2000">${esc(v0.detail || '')}</textarea></div>
+        <div class="notice info">${icon('bell', 'i16')}<div>ระบบแจ้งเตือนครูทุกคนให้เอง ก่อนเริ่ม 1 วัน และก่อนเริ่ม 1 ชั่วโมง · ไม่ใส่เวลาเริ่ม นับจาก 08:00 น.</div></div>`,
       onSubmit: async (v) => {
         if (v.end_date < v.start_date) { UI.toast('วันสิ้นสุดต้องไม่ก่อนวันเริ่ม'); return false; }
         await Store.rpc('acad_event_save', { p: { ...v, id: e ? e.id : null } });
