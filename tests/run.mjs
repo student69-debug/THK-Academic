@@ -804,6 +804,10 @@ t('score book (ปพ.5): grades by the school steps, an empty part is never a z
 t('score book list: subjects set in the reports open without choosing them again', () => {
   const s = fs.readFileSync(new URL('../js/gradebook.js', import.meta.url), 'utf8'); assert.ok(s.includes("'fu_book_open'") && s.includes('data-gb-src="${esc(x.course_id)}"') && s.includes('!mine.some((x) => x.course_id === c.id)'));
 });
+t('ปพ.5: asks before the Excel file too, prints in TH Sarabun New from our own copy', () => {
+  const s = fs.readFileSync(new URL('../js/gradebook.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../css/academic.css', import.meta.url), 'utf8');
+  assert.equal(s.split('await complete(').length, 3); for (const f of ['THSarabunNew.ttf', 'THSarabunNew-Bold.ttf']) assert.ok(css.includes('../fonts/' + f) && fs.existsSync(new URL('../fonts/' + f, import.meta.url)));
+});
 t('ปพ.5 cover: a line per room, sums as in the school file, one cover per class level', () => {
   const { cover, coverData, levels } = ctx.GB._test, full = { pre: 20, mid: 20, post: 30, final: 30 }, mk = (room, n, p) => Array.from({ length: n }, (_, i) => ({ id: room + '-' + i, grade: 1, room, ...p })), A = { pre: 20, mid: 20, post: 25, final: 25 }, B35 = { pre: 15, mid: 15, post: 23, final: 23 };
   const b = { term: '1/2569', credit: 0.5, dept: 'การงานอาชีพ', code: 'ง21101', course: 'x <b>', name: 'ครู', rooms: ['1/9', '1/1'], full, students: [...mk(1, 38, A), ...mk(1, 1, B35), ...mk(1, 1, { flag: 'ร' }), ...mk(9, 34, A), ...mk(9, 5, B35), ...mk(9, 1, { pre: 15, mid: 15, post: 20, final: 21 })] }, d = coverData(b, '1');

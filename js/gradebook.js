@@ -91,7 +91,7 @@
     const all = () => { head(); grid(); UI.refreshIcons(); }; all();
     $$('[data-gr]').forEach((b) => b.addEventListener('click', () => { B.room = b.dataset.gr; $$('[data-gr]').forEach((x) => { const on = x === b; x.className = 'btn ' + (on ? 'primary' : 'secondary'); x.setAttribute('aria-pressed', on); }); grid(); }));
     $('#gb-p').addEventListener('click', () => print([B.room], false)); $('#gb-pc').addEventListener('click', () => print([], true)); $('#gb-pa').addEventListener('click', () => print(rooms, true));
-    $('#gb-x').addEventListener('click', async (e) => { const b = e.currentTarget; b.disabled = true; try { await excel(rooms); } catch (x) { L.err(x); } finally { b.disabled = false; } });
+    $('#gb-x').addEventListener('click', async (e) => { const b = e.currentTarget; if (!(await complete('ส่งออก ปพ.5 (Excel)', 'ส่งออกเลย'))) return; if (B.dirty) UI.toast('ส่งออกจากคะแนนบนหน้าจอ ซึ่งยังไม่ได้บันทึก', 'warn'); b.disabled = true; try { await excel(rooms); } catch (x) { L.err(x); } finally { b.disabled = false; } });
     if (!own) return;
     $$('[data-full]').forEach((i) => { i.addEventListener('input', () => { f[i.dataset.full] = num(i.value); dirty(); head(); }); i.addEventListener('change', grid); });
     const box = $('#gb-box'), set = (el) => { const tr = el.closest('tr[data-s]'); if (!tr || !el.dataset.k) return null; B.students.find((x) => x.id === tr.dataset.s)[el.dataset.k] = el.value; dirty(); line(tr); return tr; };
@@ -160,15 +160,17 @@
     return `<div class="svq gbq gbc${rows.length > 8 ? ' many' : ''}"><div class="no">ปพ.5</div><h2>แบบบันทึกผลการพัฒนาคุณภาพผู้เรียน</h2><h2>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม  อำเภอคลองหลวง  จังหวัดปทุมธานี</h2><h2>ภาคเรียนที่ ${esc(h.t)}  ปีการศึกษา ${esc(h.y)}</h2>
       <div class="in"><div><b>กลุ่มสาระการเรียนรู้</b> ${esc(b.dept || '................................')}</div><div><b>รายวิชา</b> ${esc(b.course)} <span><b>รหัสวิชา</b> ${esc(b.code || '................')}</span> <span><b>ระดับชั้น</b> ${esc(h.rooms)}</span></div><div><b>จำนวน</b> ${h.cr} หน่วยกิต <span><b>เวลาเรียน</b> ${h.hours} ชั่วโมง / สัปดาห์</span></div><div><b>ชื่อครูผู้สอน</b> ${esc(b.name)}</div></div>
       <p class="l"><b>สรุปผลการประเมิน</b></p>
-      <table class="c"><thead><tr><th rowspan="2">ชั้น</th><th colspan="11">ระดับผลการเรียน (จำนวนคน)</th><th rowspan="2" class="y">รวมเข้าสอบ</th><th rowspan="2" class="y">เกรดเฉลี่ย</th></tr><tr>${GRADES.map((g) => `<th>${g}</th>`).join('')}<th class="y">รวมทั้งหมด</th></tr></thead>
+      <table class="c"><colgroup><col style="width:12%">${GRADES.map(() => '<col style="width:5.6%">').join('')}<col style="width:11%"><col style="width:11%"><col style="width:10%"></colgroup><thead><tr><th rowspan="2">ชั้น</th><th colspan="11">ระดับผลการเรียน (จำนวนคน)</th><th rowspan="2" class="y">รวมเข้าสอบ</th><th rowspan="2" class="y">เกรดเฉลี่ย</th></tr><tr>${GRADES.map((g) => `<th>${g}</th>`).join('')}<th class="y">รวมทั้งหมด</th></tr></thead>
       <tbody>${rows.map((r) => tr(r)).join('')}${tr(sum, 'y')}<tr class="y"><th class="nm">ร้อยละ</th>${GRADES.map((g) => `<td>${pc(sum.c[g])}</td>`).join('')}<td>${sum.all ? '100.00' : ''}</td><td>${pc(sum.sat)}</td><td class="n"></td></tr>
         <tr class="y"><th class="nm">รวมร้อยละ</th><td colspan="3">${pc(grp([4, 3.5, 3]))}</td><td colspan="4">${pc(grp([2.5, 2, 1.5, 1]))}</td><td colspan="3">${pc(grp([0, 'ร', 'มส.']))}</td><td>${sum.all ? '100.00' : ''}</td><td class="n" colspan="2"></td></tr></tbody></table>
       <div class="sg">${SIGN.map(([k, t]) => (k === 'h' ? `<div class="h">${t}</div>` : k === 's' ? `<div class="s"><span>ลงชื่อ</span><i></i><span>${t}</span></div>` : `<div>${t}</div>`)).join('')}</div></div>`;
   }
   const fileName = (b, x) => `คะแนน_${(b.code || b.course).replace(/[\\/:*?"<>|]/g, '-')}${x ? '_ม' + x.replace('/', '-') : ''}`;
+  // the cover counts grades only: say how many students would be missing before it leaves the page
+  async function complete(title, ok) { const w = stats(B.students, B.full).wait; return !w || UI.confirm(`นักเรียนยังไม่มีเกรด ${w} จาก ${B.students.length} คน จำนวนคนบนปกจะยังไม่ครบ`, { title, tone: 'warn', ok }); }
   async function print(l, withCover) {
-    const w = stats(B.students.filter((p) => withCover || l.includes(roomOf(p))), B.full).wait;
-    if (w && withCover && !(await UI.confirm(`ยังไม่มีเกรด ${w} คน จำนวนคนบนปกจะยังไม่ครบ`, { title: 'พิมพ์ปก ปพ.5', tone: 'warn', ok: 'พิมพ์เลย' }))) return;
+    const w = stats(B.students.filter((p) => l.includes(roomOf(p))), B.full).wait;
+    if (withCover && !(await complete('พิมพ์ปก ปพ.5', 'พิมพ์เลย'))) return;
     if (B.dirty) UI.toast('พิมพ์จากคะแนนบนหน้าจอ ซึ่งยังไม่ได้บันทึก', 'warn'); else if (w && !withCover) UI.toast(`ยังไม่มีเกรด ${w} คน`, 'info');
     SUB.printSheet((withCover ? levels(B).map((g) => cover(B, g)).join('') : '') + l.map((x) => sheet(B, x)).join(''), withCover ? fileName(B).replace('คะแนน', l.length ? 'ปพ5' : 'ปก_ปพ5') : fileName(B, l[0]));
   }
@@ -233,7 +235,7 @@
 
   function fillBook(wb, b, rooms) {   // covers first, as in the school's file
     wb.calcProperties.fullCalcOnLoad = true; const L2 = levels(b), cs = L2.map((g) => [g, wb.addWorksheet(L2.length > 1 ? 'ปก ม.' + g : 'ปก')]);
-    rooms.forEach((x) => roomSheet(wb, b, x)); cs.forEach(([g, ws]) => coverSheet(ws, b, g));
+    rooms.forEach((x) => roomSheet(wb, b, x)); wb.worksheets.slice(cs.length).forEach((ws) => ws.eachRow((r) => r.eachCell((c) => { c.font = { ...c.font, name: 'TH Sarabun New', size: 14 }; }))); cs.forEach(([g, ws]) => coverSheet(ws, b, g));
   }
 
   window.GB = { page, _test: { gradeOf, result, stats, sheet, cover, coverData, levels, fillBook } };
