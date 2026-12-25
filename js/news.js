@@ -325,5 +325,5 @@
     } catch (e) { return missing(e) ? null : { news: [], events: [], week: 0, pinned: 0, soon: 0 }; }
   }
 
-  window.News = { newsPage, calPage, homeData, when, audText, _test: { onDay, monthGrid, shiftMonth, monthTh, when, newsCard, norm, audText, gradesText } };
+  window.News = { monthGrid, shiftMonth, monthTh, newsPage, calPage, homeData, when, audText, _test: { onDay, monthGrid, shiftMonth, monthTh, when, newsCard, norm, audText, gradesText } };
 })();

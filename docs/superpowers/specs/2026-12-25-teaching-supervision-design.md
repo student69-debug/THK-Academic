@@ -12,7 +12,7 @@ Source: the brief of งานนิเทศภายใน sent by the owner. 
 
 ## Rounds
 1. **Built:** open / close a round, documents (plan, media; file or link), direct supervision with one photo, draft, confirm, PDF of the school's form, copy to Drive, 0/3–3/3 status, history.
-2. **Next:** requests from teachers to any level, accept / other time / reject, calendar day / week / month, clash warning, reminders, "เริ่มการนิเทศ" from an appointment.
+2. **Built the same day:** requests from teachers to any level, accept / other time / reject, calendar day / week / month, clash warning, reminders, "เริ่มการนิเทศ" from an appointment.
 3. **Later:** PDF by e-mail with status and resend (the Apps Script must be allowed to send mail; about a fifth of the staff do not use a school address), dashboard, Excel / PDF reports per person / group / school.
 
 ## Open

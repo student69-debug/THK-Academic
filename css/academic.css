@@ -752,3 +752,9 @@ html.dark .ns-lv>.on{background:rgba(143,193,238,.16)}
 .sv-preview .nsq+.nsq{border-top:8px solid #e3e7ef;padding-top:8mm;margin-top:8mm}
 @media (max-width:760px){.sv-preview .svq.nsq{width:190mm;max-width:none}}
 @media print{.nsq+.nsq{break-before:page}.sv-preview .nsq+.nsq{border:0}}
+/* คำขอและนัดหมาย */
+.ns-seg{display:flex;flex-wrap:wrap;gap:6px}.ns-req.turn{border-color:var(--gold-500);border-left-width:4px}.ns-req .notice{margin-top:6px}.ns-req .rs-act{flex-wrap:wrap}
+.ns-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:10px}.ns-week>div{border:1px solid var(--ink-100,#e3e7ef);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:0}.ns-week>.today{border-color:var(--navy-800);border-width:2px}
+.nw-ev.ns-waiting{background:#ffe9b0}.nw-ev.ns-proposed{background:#cfe3fb}.nw-ev.ns-accepted{background:#bfe8cf}.nw-ev.ns-done{background:#dfe3ea}a.nw-dn{color:inherit;text-decoration:none;min-width:26px}.ns-week .nw-ev{font-size:13px;min-height:32px}
+@media (max-width:640px){.nw-day .nw-ev[data-see]{padding:1px 2px;text-align:center;text-overflow:clip}.nw-day .nw-ev[data-see] span{display:none}}
+@media (max-width:900px){.ns-week{grid-template-columns:minmax(0,1fr)}.ns-week .nw-ev{min-height:44px;font-size:14px}}

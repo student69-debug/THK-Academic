@@ -1,4 +1,4 @@
-/* TK-Academic: นิเทศการจัดการเรียนรู้ (owner, 25 Dec 2026), round 1: the teacher's documents, direct supervision on the school's 20-item form,
+/* TK-Academic: นิเทศการจัดการเรียนรู้ (owner, 25 Dec 2026), round 1 + 2 (requests and appointments): the teacher's documents, direct supervision on the school's 20-item form,
    one photo, PDF, 2 of 3 levels per term. A level supervised several times = the average of that level first, then the average of the levels (owner chose ก).
    Everything goes through the ns_* functions: rights, level and scores are decided in the database; the averages over several visits are computed here. */
 (function () {
@@ -50,10 +50,10 @@
   const url = (o) => '#/ns?' + new URLSearchParams({ ...(H ? { term: H.term } : {}), ...o });
   const lvBadge = (k) => `<span class="badge ${{ exec: 'b-info', head: 'b-warning', peer: 'b-neutral' }[k]}">${LEVEL[k]}</span>`;
   const passBadge = (s) => `<span class="badge ${s.pass ? 'b-success' : 'b-neutral'}">${s.done}/3 ระดับ · ${s.pass ? 'ผ่านเงื่อนไข' : 'ยังไม่ผ่าน'}</span>`;
-  const bar = (cur) => `<div class="tabs">${[].concat(teacher() ? [['mine', 'ผลและเอกสารของฉัน']] : [], [['visit', 'นิเทศครู']], reader() ? [['status', 'ติดตามการนิเทศ']] : [], admin() ? [['settings', 'ตั้งค่า']] : [])
+  const bar = (cur) => `<div class="tabs">${[].concat(teacher() ? [['mine', 'ผลและเอกสารของฉัน']] : [], [['visit', 'นิเทศครู'], ['plan', 'คำขอและนัดหมาย']], reader() ? [['status', 'ติดตามการนิเทศ']] : [], admin() ? [['settings', 'ตั้งค่า']] : [])
     .map(([k, l]) => `<a href="${esc(url({ tab: k }))}" class="${k === cur ? 'on' : ''}">${l}</a>`).join('')}${CL.tab('#/ns?tab=history', cur === 'history')}</div>`;
   function out(cur, html, one) {   // one = a single form / result: no term picker
-    const sel = !one && H && H.rounds.length > 1 && ['mine', 'visit', 'status'].includes(cur) ? `<div class="toolbar"><div class="field"><label for="ns-term">ภาคเรียน</label><select class="input" id="ns-term">${H.rounds.map((r) => `<option ${r.term === H.term ? 'selected' : ''}>${esc(r.term)}</option>`).join('')}</select></div></div>` : '';
+    const sel = !one && H && H.rounds.length > 1 && ['mine', 'visit', 'plan', 'status'].includes(cur) ? `<div class="toolbar"><div class="field"><label for="ns-term">ภาคเรียน</label><select class="input" id="ns-term">${H.rounds.map((r) => `<option ${r.term === H.term ? 'selected' : ''}>${esc(r.term)}</option>`).join('')}</select></div></div>` : '';
     App.setPage('นิเทศการจัดการเรียนรู้', `${bar(cur)}<div style="margin-top:12px">${sel}${html}</div>`);
     if ($('#ns-term')) $('#ns-term').addEventListener('change', (e) => App.go('#/ns?' + new URLSearchParams({ tab: cur, term: e.target.value })));
   }
@@ -67,8 +67,9 @@
       if (live) { const v = live; live = null; if (v.dirty) await save(v); }   // left the form inside the 3 seconds
       await saving; H = await Store.rpc('ns_home', { p_term: q.get('term') || null });
       if (q.get('v')) return await openVisit(q.get('v'));
-      if (q.get('new')) return await newVisit(q.get('new'));
+      if (q.get('new')) return await newVisit(q.get('new'), q.get('rq'));
       if (tab === 'settings' && admin()) return settings();
+      if (tab === 'plan') return await planTab(q);
       if (tab === 'status' && reader()) return await status(q);
       if (tab === 'mine' && teacher()) return mine();
       visitTab(q);
@@ -99,9 +100,9 @@
     out('mine', `${roundLine()}
       ${card(`<div class="lp-head"><h3 style="margin:0">ผลการนิเทศของฉัน ภาคเรียน ${esc(H.term)}</h3>${passBadge(s)}</div>
         <div class="muted small">ต้องได้รับการนิเทศอย่างน้อย 2 ใน 3 ระดับ · ระดับที่ยังไม่ได้รับไม่นำมาคิดเป็น 0</div>${levelBoxes(s)}
-        <div class="rs-list" style="margin-top:12px">${H.got.map((v) => visitItem(v, 'by')).join('') || '<div class="muted small">ยังไม่มีผลที่ยืนยันแล้ว</div>'}</div>`)}
+        <div class="rs-list" style="margin-top:12px">${H.got.map((v) => visitItem(v, 'by')).join('') || '<div class="muted small">ยังไม่มีผลที่ยืนยันแล้ว</div>'}</div>${H.on && !s.pass ? `<div class="fu-acts"><a class="btn blue" href="${esc(url({ tab: 'plan' }))}">${icon('calendar-plus', 'i16')}ขอรับการนิเทศ</a></div>` : ''}`)}
       ${card(`<div class="lp-head"><h3 style="margin:0">เอกสารประกอบการนิเทศ</h3></div><div class="muted small">ผู้นิเทศเปิดดูได้ก่อนเข้านิเทศ · ไฟล์ละไม่เกิน ${MAX_MB} MB หรือวางลิงก์แทน</div>
-        ${H.on ? `<div class="fu-acts"><button class="btn primary" data-add="plan">${icon('file-up', 'i16')}เพิ่มแผน</button><button class="btn blue" data-add="media">${icon('presentation', 'i16')}เพิ่มสื่อ</button></div>` : ''}${docList(H.docs, H.on)}`)}`);
+        ${H.on ? `<div class="fu-acts"><button type="button" class="btn primary" data-add="plan">${icon('file-up', 'i16')}เพิ่มแผน</button><button class="btn blue" data-add="media">${icon('presentation', 'i16')}เพิ่มสื่อ</button></div>` : ''}${docList(H.docs, H.on)}`)}`);
     const c = $('#content') || document; bindFiles(c);
     $$('[data-add]', c).forEach((b) => b.addEventListener('click', () => docDialog(b.dataset.add).catch(err)));
     $$('[data-del]', c).forEach((b) => b.addEventListener('click', async () => {
@@ -155,16 +156,116 @@
     draw();
   }
 
+  /* ---------- คำขอและนัดหมาย (round 2) ---------- */
+  const RS = { waiting: ['รอการตอบรับ', 'b-warning'], proposed: ['เสนอเวลาใหม่', 'b-info'], accepted: ['ตอบรับแล้ว', 'b-success'], rejected: ['ปฏิเสธ', 'b-danger'], cancelled: ['ยกเลิก', 'b-neutral'], done: ['นิเทศเสร็จสิ้น', 'b-success'] };
+  const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10), dow = (d) => new Date(d + 'T00:00:00Z').getUTCDay() || 7;   // 1 = Monday
+  const nextDow = (from, w) => { let d = addDays(from, 1); while (dow(d) !== w) d = addDays(d, 1); return d; };
+  const DAYS = ['', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์', 'อาทิตย์'];
+  const timeOf = (x) => fmtDate(x.day) + ' ' + hm(x.starts) + '–' + hm(x.ends) + ' น.';
+  // agreed appointments that overlap r and share a person with it
+  const overlaps = (items, r) => (r.status !== 'accepted' ? [] : items.filter((x) => x.id !== r.id && x.status === 'accepted' && x.day === r.day && x.starts < r.ends && x.ends > r.starts && [x.user_id, x.by_user].some((u) => u === r.user_id || u === r.by_user)));
+  // the buttons one person gets on one request; the database checks the same again
+  function actsOf(r, day, on) {
+    const o = [], s = r.side; if (!s) return o;
+    if (r.turn && on) o.push('accept', 'propose');
+    if (r.turn && s === 'by') o.push('reject');
+    if (r.status === 'accepted') { if (s === 'by' && on && r.day <= day) o.push('start'); if (on) o.push('move'); }
+    if (r.status === 'accepted' || (s === 'to' && ['waiting', 'proposed'].includes(r.status)) || (r.status === 'proposed' && !r.turn)) o.push('cancel');
+    return o;
+  }
+  const ACT = { accept: ['ตอบรับ', 'green', 'check'], propose: ['เสนอเวลาอื่น', 'blue', 'calendar-clock'], reject: ['ปฏิเสธ', 'accent', 'x'], start: ['เริ่มการนิเทศ', 'primary', 'clipboard-check'], move: ['เลื่อนนัด', 'secondary', 'calendar-clock'], cancel: ['ยกเลิก', 'ghost', 'ban'] };
+  let P = null;
+  function reqCard(r) {
+    const [l, c] = RS[r.status], ov = overlaps(P.items, r);
+    return `<div class="rs-item ns-req ${r.turn ? 'turn' : ''}"><div class="rs-main"><span class="badge ${c}">${l}</span> ${lvBadge(r.level)}
+      <div><b>${timeOf(r)}</b>${r.place ? ' · ' + esc(r.place) : ''}</div>
+      <div class="small">ผู้รับการนิเทศ <b>${esc(r.name)}</b>${r.side === 'to' ? ' (ฉัน)' : ''} · ผู้นิเทศ <b>${esc(r.by_name)}</b>${r.side === 'by' ? ' (ฉัน)' : ''}</div>
+      <div class="muted small">${esc([r.code, r.course].filter(Boolean).join(' '))} · ม.${r.grade}/${r.room}${r.note ? ' · ' + esc(r.note) : ''}</div>
+      ${r.alt ? `<div class="notice info">${icon('calendar-clock', 'i16')}<div><b>${esc(r.alt_from)}</b> เสนอเวลาใหม่: <b>${timeOf(r.alt)}</b>${r.alt.place ? ' · ' + esc(r.alt.place) : ''}${r.alt.note ? ' · ' + esc(r.alt.note) : ''}</div></div>` : ''}
+      ${r.reason ? `<div class="small">เหตุผล: ${esc(r.reason)}</div>` : ''}${ov.length ? `<div class="notice warn">${icon('triangle-alert', 'i16')}<div>เวลาชนกับนัดอื่น: ${ov.map((x) => esc(x.name + ' – ' + x.by_name) + ' ' + hm(x.starts) + '–' + hm(x.ends)).join(' · ')}</div></div>` : ''}</div>
+      <div class="rs-act">${actsOf(r, today(), H.on).map((a) => a === 'start' ? `<a class="btn primary" href="${esc(url({ new: r.user_id, rq: r.id }))}">${icon(ACT.start[2], 'i16')}${ACT.start[0]}</a>` : `<button type="button" class="btn ${ACT[a][1]}" data-act="${a}" data-id="${esc(r.id)}">${icon(ACT[a][2], 'i16')}${a === 'accept' && r.status === 'proposed' ? 'ยืนยันเวลาใหม่' : a === 'cancel' && r.status === 'accepted' ? 'ยกเลิกนัด' : ACT[a][0]}</button>`).join('')}${r.visit_id && r.side ? `<a class="btn secondary" href="${esc(url({ v: r.visit_id }))}">ดูผล</a>` : ''}</div></div>`;
+  }
+  async function planTab(q, fresh = true) {
+    if (fresh || !P) P = await Store.rpc('ns_plan', { p_term: H.term });
+    const wide = P.items.some((r) => !r.side) || reader(), all = wide && q.get('who') !== 'me', view = ['day', 'week', 'month'].includes(q.get('view')) ? q.get('view') : 'list', d = /^\d{4}-\d{2}-\d{2}$/.test(q.get('d') || '') ? q.get('d') : today(), st = RS[q.get('st')] ? q.get('st') : '';
+    const mineOnly = P.items.filter((r) => all || r.side), shown = mineOnly.filter((r) => !['rejected', 'cancelled'].includes(r.status)), go = (o) => url({ tab: 'plan', ...(view !== 'list' ? { view, d } : {}), ...(st ? { st } : {}), ...(wide && !all ? { who: 'me' } : {}), ...o });
+    const seg = (list, cur, key) => `<div class="ns-seg">${list.map(([k, l]) => `<a class="btn ${k === cur ? 'primary' : 'secondary'}" ${k === cur ? 'aria-current="true"' : ''} href="${esc(go({ [key]: k, ...(key === 'view' ? { d } : {}) }))}">${l}</a>`).join('')}</div>`;
+    const onDay = (x) => shown.filter((r) => r.day === x), chip = (r) => `<button type="button" class="nw-ev ns-${r.status}" data-see="${esc(r.id)}" title="${esc(r.name + ' – ' + r.by_name)}">${hm(r.starts)} <span>${esc(r.side === 'to' ? r.by_name : r.name)}</span></button>`;
+    const head = (label, a, z) => `<div class="nw-month"><a class="btn secondary" href="${esc(go({ d: a }))}" aria-label="ก่อนหน้า">${icon('chevron-left', 'i16')}</a><h3>${label}</h3><a class="btn secondary" href="${esc(go({ d: z }))}" aria-label="ถัดไป">${icon('chevron-right', 'i16')}</a>${d === today() ? '' : `<a class="btn ghost" href="${esc(go({ d: today() }))}">วันนี้</a>`}</div>`;
+    let body;
+    if (view === 'month') {
+      const ym = d.slice(0, 7), t = today();
+      body = head(esc(News.monthTh(ym)), News.shiftMonth(ym, -1) + '-01', News.shiftMonth(ym, 1) + '-01') + `<div class="nw-cal" role="table" aria-label="ปฏิทินนัดนิเทศ"><div class="nw-wk" role="row">${['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'].map((x) => `<div role="columnheader">${x}</div>`).join('')}</div>${News.monthGrid(ym).map((w) => `<div class="nw-wk" role="row">${w.map((x) => { const l = x ? onDay(x) : []; return x ? `<div role="cell" class="nw-day${x === t ? ' today' : ''}"><a class="nw-dn" href="${esc(go({ view: 'day', d: x }))}" aria-label="ดูวันที่ ${Number(x.slice(8))}">${Number(x.slice(8))}</a>${l.slice(0, 3).map(chip).join('')}${l.length > 3 ? `<span class="muted small">+${l.length - 3}</span>` : ''}</div>` : '<div role="cell" class="nw-day off"></div>'; }).join('')}</div>`).join('')}</div>`;
+    } else if (view === 'week') {
+      const m = addDays(d, 1 - dow(d)); body = head(`${fmtDate(m)} – ${fmtDate(addDays(m, 6))}`, addDays(m, -7), addDays(m, 7)) + `<div class="ns-week">${[0, 1, 2, 3, 4, 5, 6].map((i) => { const x = addDays(m, i), l = onDay(x); return `<div class="${x === today() ? 'today' : ''}"><b>${DAYS[i + 1]}</b> <span class="muted small">${fmtDate(x)}</span>${l.map(chip).join('') || '<div class="muted small">—</div>'}</div>`; }).join('')}</div>`;
+    } else if (view === 'day') body = head(DAYS[dow(d)] + ' ' + fmtDate(d), addDays(d, -1), addDays(d, 1)) + `<div class="rs-list">${onDay(d).map(reqCard).join('') || UI.empty('วันนี้ไม่มีนัดนิเทศ', 'calendar')}</div>`;
+    else {
+      const l = mineOnly.filter((r) => !st || r.status === st), turn = l.filter((r) => r.turn), old = ['rejected', 'cancelled', 'done'], next = l.filter((r) => !r.turn && !old.includes(r.status)), past = l.filter((r) => old.includes(r.status)).reverse();
+      const sec = (t, x) => (x.length ? `<h4 class="ev-side">${t} (${x.length})</h4><div class="rs-list">${x.map(reqCard).join('')}</div>` : '');
+      body = `<div class="field" style="max-width:260px"><label for="np-st">สถานะ</label><select class="input" id="np-st"><option value="">ทุกสถานะ (${mineOnly.length})</option>${Object.entries(RS).map(([k, [t]]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${t} (${mineOnly.filter((r) => r.status === k).length})</option>`).join('')}</select></div>` + (sec('รอคุณตอบ', turn) + sec('คำขอและนัดที่ยังไม่จบ', next) + sec('จบแล้ว', past) || UI.empty('ยังไม่มีคำขอหรือนัดหมาย', 'calendar'));
+    }
+    out('plan', `${roundLine()}<div class="nw-bar" style="margin-top:12px">${seg([['list', 'รายการ'], ['day', 'วัน'], ['week', 'สัปดาห์'], ['month', 'เดือน']], view, 'view')}${wide ? seg([['all', Store.isExec() || admin() ? 'ทั้งโรงเรียน' : 'ทั้งกลุ่มสาระ'], ['me', 'ของฉัน']], all ? 'all' : 'me', 'who') : ''}${teacher() && H.on ? `<button type="button" class="btn primary" id="np-new">${icon('calendar-plus', 'i16')}ขอรับการนิเทศ</button>` : ''}</div>
+      <div class="muted small">คำขอและนัดหมายไม่นับเป็นการนิเทศ จนกว่าผู้นิเทศจะยืนยันผล · ไม่บังคับต้องขอก่อน · เตือนก่อนถึงนัด 1 วัน และ 1 ชั่วโมง</div>${card(body)}`);
+    const c = $('#content') || document;
+    if ($('#np-new')) $('#np-new').addEventListener('click', () => askDialog(q).catch(err));
+    if ($('#np-st')) $('#np-st').addEventListener('change', (e) => App.go(url({ tab: 'plan', ...(e.target.value ? { st: e.target.value } : {}), ...(wide && !all ? { who: 'me' } : {}) })));
+    bindActs(c, q);
+    $$('[data-see]', c).forEach((x) => x.addEventListener('click', () => { const d1 = UI.dialog({ title: 'นัดนิเทศ', body: `<div class="rs-list">${reqCard(P.items.find((r) => r.id === x.dataset.see))}</div>`, footer: '<button type="button" class="btn ghost" data-close>ปิด</button>' }); UI.refreshIcons(); bindActs(d1.form, q); $$('a[href^="#/ns"]', d1.form).forEach((a) => a.addEventListener('click', () => $('[data-close]', d1.form).click())); }));
+  }
+  const bindActs = (root, q) => $$('[data-act]', root).forEach((x) => x.addEventListener('click', async () => { x.disabled = true; try { await act(P.items.find((r) => r.id === x.dataset.id), x.dataset.act, q); } catch (e) { err(e); } finally { if (x.isConnected) x.disabled = false; } }));
+  const other = (r) => (r.side === 'to' ? r.by_user : r.user_id);
+  const clash = (who, t, skip, sup) => (t.day && t.starts && t.ends && t.ends > t.starts ? Store.rpc('ns_clash', { p_other: who, p_day: t.day, p_starts: t.starts, p_ends: t.ends, p_skip: skip || null, p_i_supervise: !!sup }) : Promise.resolve([]));
+  async function send2(r, action, p, q) {
+    try { const n = await Store.rpc('ns_request_act', { p_id: r.id, p_action: action, p_seen: r.updated_at, p: p || {} }); P.items = P.items.map((x) => (x.id === n.id ? n : x)); }
+    catch (e) { if (e.code === 'PT409') { UI.toast(e.message, 'warn'); return planTab(q); } throw e; }
+    UI.toast('บันทึกแล้ว อีกฝ่ายได้รับแจ้งเตือน', 'success'); return planTab(q, false);
+  }
+  async function act(r, a, q) {
+    if (a === 'accept') {
+      const t = r.alt || r, w = await clash(other(r), t, r.id, r.side === 'by').catch(() => []);
+      if (await UI.confirm(`นัดนิเทศ ${timeOf(t)}${w.length ? ' · เวลาชน: ' + w.join(' · ') : ''}`, { title: w.length ? 'เวลานี้ชนกับรายการอื่น ยืนยันนัดไหม' : 'ยืนยันนัดนี้', ok: 'ยืนยันนัด', tone: w.length ? 'warn' : 'info' })) await send2(r, 'accept', null, q);
+      return;
+    }
+    if (a === 'propose' || a === 'move') {
+      const t = r.alt || r, dl = UI.dialog({ title: a === 'move' ? 'เลื่อนนัดนิเทศ' : 'เสนอเวลาอื่น', submitLabel: 'ส่งเวลาใหม่', body: `<div class="muted small">อีกฝ่ายต้องยืนยันก่อน เวลาใหม่จึงเป็นนัด</div>${timeFields(t, r.place)}<div class="field"><label for="nt-n">ข้อความถึงอีกฝ่าย</label><input class="input" id="nt-n" name="note" maxlength="300"></div>`, onSubmit: (v) => send2(r, 'propose', v, q) });
+      return watchClash(dl.form, () => other(r), r.id, r.side === 'by');
+    }
+    const need = a === 'reject' || r.status === 'accepted';
+    UI.dialog({ title: a === 'reject' ? 'ปฏิเสธคำขอ' : r.status === 'accepted' ? 'ยกเลิกนัดนิเทศ' : 'ยกเลิกคำขอ', submitLabel: a === 'reject' ? 'ปฏิเสธคำขอ' : 'ยืนยันการยกเลิก', body: `<div>${esc(r.name)} – ${esc(r.by_name)} · ${timeOf(r)}</div><div class="field" style="margin-top:10px"><label for="nx-n">เหตุผล${need ? '' : ' (ไม่บังคับ)'}</label><textarea class="input" id="nx-n" name="note" rows="3" maxlength="300" ${need ? 'required minlength="3"' : ''}></textarea></div>`, onSubmit: (v) => send2(r, a, v, q) });
+  }
+  const timeFields = (t, place) => `<div class="form-grid"><div class="field"><label for="nt-d">วันที่</label><input class="input" id="nt-d" type="date" name="day" required min="${today()}" value="${esc(t.day || '')}"></div><div class="field"><label for="nt-p">สถานที่</label><input class="input" id="nt-p" name="place" maxlength="100" value="${esc(t.place || place || '')}"></div>
+    <div class="field"><label for="nt-s">เวลาเริ่ม</label><input class="input" id="nt-s" type="time" name="starts" required value="${hm(t.starts)}"></div><div class="field"><label for="nt-e">เวลาสิ้นสุด</label><input class="input" id="nt-e" type="time" name="ends" required value="${hm(t.ends)}"></div></div><div id="nt-w" aria-live="polite"></div>`;
+  // the clash warning follows the date / time while it is typed; it never blocks
+  function watchClash(form, who, skip, sup) {
+    let no = 0, tm; const run = () => { clearTimeout(tm); tm = setTimeout(async () => { const n = ++no, g = (k) => $('#nt-' + k, form).value, box = $('#nt-w', form); let w = []; try { if (who()) w = await clash(who(), { day: g('d'), starts: g('s'), ends: g('e') }, skip, sup); } catch (e) { /* only a hint */ } if (n === no && box.isConnected) { box.innerHTML = w.length ? `<div class="notice warn">${icon('triangle-alert', 'i16')}<div>เวลาชน: ${w.map(esc).join(' · ')} · ยังส่งได้ถ้าตกลงกันแล้ว</div></div>` : ''; UI.refreshIcons(); } }, 400); };
+    ['d', 's', 'e'].forEach((k) => $('#nt-' + k, form).addEventListener('change', run)); run(); return run;
+  }
+  async function askDialog(q) {
+    const t = await Store.rpc('ns_teacher', { p_term: H.term, p_user: Store.profile.id }), busy = new Set(P.items.filter((r) => r.side === 'to' && ['waiting', 'proposed', 'accepted'].includes(r.status)).map((r) => r.by_user));
+    const opt = (k) => { const l = P.sup.filter((s) => s.level === k); return l.length ? `<optgroup label="${LEVEL[k]}">${l.map((s) => `<option value="${esc(s.id)}" ${busy.has(s.id) ? 'disabled' : ''}>${esc(s.name)} · ${LEVEL[k]}${busy.has(s.id) ? ' (มีคำขออยู่แล้ว)' : ''}</option>`).join('')}</optgroup>` : ''; };
+    const dl = UI.dialog({ title: 'ขอรับการนิเทศ', submitLabel: 'ส่งคำขอ', body: `<div class="field"><label for="na-by">ผู้นิเทศ</label><div class="find-sel"><select class="input" id="na-by" name="by" required data-find="พิมพ์ชื่อผู้นิเทศ"><option value="">+ เลือกผู้นิเทศ</option>${LV.map(opt).join('')}</select></div><div class="help">ชื่อ กลุ่มสาระ และภาคเรียนของคุณใส่ให้อัตโนมัติ</div></div>
+      ${t.slots.length ? `<div class="field"><label for="na-slot">เลือกคาบจากตารางสอนของฉัน</label><select class="input" id="na-slot"><option value="">+ เลือกคาบ (เติมชั้น ห้อง วัน เวลาให้)</option>${t.slots.map((s, i) => `<option value="${i}">${DAY[s.day] || ''} คาบ ${s.period} ${s.starts || ''}–${s.ends || ''} · ${esc(s.subject || '')} · ม.${s.grade}/${s.room}</option>`).join('')}</select></div>` : ''}${coursePick(t.courses, 'na-c')}
+      <div class="form-grid"><div class="field"><label for="na-code">รหัสวิชา</label><input class="input" id="na-code" name="code" maxlength="20"></div><div class="field"><label for="na-course">รายวิชา</label><input class="input" id="na-course" name="course" maxlength="150" required></div>
+      <div class="field"><label for="na-g">ชั้น ม.</label><input class="input" id="na-g" name="grade" type="number" inputmode="numeric" min="1" max="6" required></div><div class="field"><label for="na-r">ห้อง</label><input class="input" id="na-r" name="room" type="number" inputmode="numeric" min="1" max="99" required></div></div>
+      ${timeFields({})}<div class="field"><label for="na-n">ข้อความถึงผู้นิเทศ (ไม่บังคับ)</label><input class="input" id="na-n" name="note" maxlength="300"></div>`,
+      onSubmit: async (v) => { P.items.push(await Store.rpc('ns_request_save', { p: { term: H.term, by: v.by, code: v.code, course: v.course, grade: v.grade, room: v.room, place: v.place, day: v.day, starts: v.starts, ends: v.ends, note: v.note } })); UI.toast('ส่งคำขอแล้ว ผู้นิเทศได้รับแจ้งเตือน', 'success'); planTab(q, false); } });
+    const f = dl.form, set = (id, x) => { $('#' + id, f).value = x ?? ''; }, run = watchClash(f, () => $('#na-by', f).value, null, false);
+    $('#na-by', f).addEventListener('change', run);
+    $('#na-c', f).addEventListener('change', (e) => { const c = t.courses[+e.target.value]; if (e.target.value !== '' && c) { set('na-code', c.code); set('na-course', c.name); } });
+    if ($('#na-slot', f)) $('#na-slot', f).addEventListener('change', (e) => { const s = t.slots[+e.target.value]; if (e.target.value === '' || !s) return; set('na-g', s.grade); set('na-r', s.room); set('nt-p', s.place); set('nt-s', s.starts); set('nt-e', s.ends); set('nt-d', nextDow(today(), s.day)); if (!$('#na-course', f).value) set('na-course', s.subject); run(); });
+  }
+
   /* ---------- the form ---------- */
   let saving = Promise.resolve(), timer = 0, live = null;   // live = the draft on screen; saves run one after another
   window.addEventListener('beforeunload', (e) => { if (live && live.dirty) e.preventDefault(); });
-  async function newVisit(user) {
+  async function newVisit(user, rq) {
     const p = H.people.find((x) => x.id === user), old = H.made.find((v) => v.user_id === user && v.status === 'draft');
     if (old) return openVisit(old.id);
     if (!p) return out('visit', card(UI.empty('คุณนิเทศครูคนนี้ไม่ได้', 'lock')));
     if (!H.on) return visitTab(new URLSearchParams());
-    const t = await Store.rpc('ns_teacher', { p_term: H.term, p_user: user });
-    form({ id: crypto.randomUUID(), fresh: true, term: H.term, user_id: user, name: p.name, dept: p.dept, level: p.level, by_name: Store.profile.name, code: '', course: '', grade: null, room: null, place: '', day: today(), starts: '', ends: '', items: {}, notes: {}, found: '', photo: null,
+    const [t, pl] = await Promise.all([Store.rpc('ns_teacher', { p_term: H.term, p_user: user }), rq ? Store.rpc('ns_plan', { p_term: H.term }) : null]);
+    const r = (pl && pl.items.find((x) => x.id === rq && x.side === 'by' && x.user_id === user)) || {};   // started from an appointment: its details fill the form
+    form({ id: crypto.randomUUID(), fresh: true, term: H.term, user_id: user, name: p.name, dept: p.dept, level: p.level, by_name: Store.profile.name, code: r.code || '', course: r.course || '', grade: r.grade || null, room: r.room || null, place: r.place || '', day: r.day && r.day < today() ? r.day : today(), starts: r.starts || '', ends: r.ends || '', items: {}, notes: {}, found: '', photo: null,
       info: { position: t.position || 'ครู', rank: t.rank, by_position: H.me.position || '', by_rank: H.me.rank }, mine: true, status: 'draft' }, t);
   }
   async function openVisit(id) {
@@ -307,5 +408,5 @@
     }));
   }
 
-  window.NS = { page, _test: { sumUp, gradeOf, missing, sheet, totalOf, sideSum, ITEMS, SIDES } };
+  window.NS = { page, _test: { sumUp, gradeOf, missing, sheet, totalOf, sideSum, ITEMS, SIDES, overlaps, actsOf, nextDow } };
 })();
