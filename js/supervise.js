@@ -265,7 +265,7 @@
   /* ---------- A4 report (one page, drawn from the saved text) ---------- */
   function sheet(c) {
     const st = (it) => (it.ok ? '✓ ปกติ' : '⚠ พบปัญหา');
-    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261226y" alt=""><div><h2>แบบนิเทศบรรยากาศภายในห้องเรียนเพื่อส่งเสริมการเรียนรู้ของนักเรียน</h2>
+    return `<div class="svq"><div class="hd"><img src="img/school.png?v=20261226z" alt=""><div><h2>แบบนิเทศบรรยากาศภายในห้องเรียนเพื่อส่งเสริมการเรียนรู้ของนักเรียน</h2>
       <div>ภาคเรียนที่ ${esc(c.term)} · โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div></div></div>
       <table><tr><td>ห้อง <b>${esc(c.room_code)}</b>${c.room_name ? ' ' + esc(c.room_name) : ''}${c.building ? ' · ' + esc(c.building) : ''} · ${esc(homesText(c.homes))}</td>
         <td style="width:38%">วันที่ ${fmtDate(c.at_date)}${c.at_time ? ' เวลา ' + esc(c.at_time.slice(0, 5)) + ' น.' : ''}</td></tr>
@@ -298,7 +298,7 @@
   const loadScript = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('โหลดตัวช่วยไม่ได้')); document.head.appendChild(s); });
   const pdf = (c) => pdfOf(sheet(c), `นิเทศห้อง_${c.room_code}_${c.at_date}.pdf`);
   // any A4 sheet → PDF; a long sheet is cut into pages (also used by จัดสอนแทน)
-  async function pdfOf(html, name) {
+  async function pdfOf(html, name, asBlob = false) {   // asBlob: give the file back instead of saving it on this computer
     if (!window.html2canvas) await loadScript('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js');
     if (!window.jspdf) await loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
     const stage = document.createElement('div');
@@ -316,7 +316,7 @@
           if (i) doc.addPage();
           doc.addImage(c.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 297, c.height * 297 / c.width);
         }
-        doc.setProperties(props); doc.save(name); return;
+        doc.setProperties(props); if (asBlob) return doc.output('blob'); doc.save(name); return;
       }
       // several sheets in one file (one memo per teacher) = one canvas each; a very long sheet gets a smaller scale, because browsers stop at ~32,000 px
       const sheets = [...stage.children].map((x) => x.outerHTML), doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }); let first = true;
@@ -337,6 +337,7 @@
         }
       }
       doc.setProperties(props);
+      if (asBlob) return doc.output('blob');
       doc.save(name);
     } finally { stage.remove(); }
   }

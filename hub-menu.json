@@ -1,6 +1,7 @@
 [
   { "label": "นิเทศห้องเรียน", "icon": "clipboard-check", "route": "sv/new", "words": "นิเทศ บรรยากาศ ห้องเรียน" },
   { "label": "ผลการนิเทศ", "icon": "chart-column", "route": "sv/results", "words": "นิเทศ" },
+  { "label": "นิเทศการจัดการเรียนรู้", "icon": "presentation", "route": "ns", "words": "นิเทศการสอน ส่งแผน ส่งสื่อ ผลการนิเทศ" },
   { "label": "แผนการสอน", "icon": "file-text", "route": "lp", "words": "ส่งแผน" },
   { "label": "วิจัยในชั้นเรียน", "icon": "microscope", "route": "rs", "words": "วิจัย งานวิจัย ประเมินงานวิจัย" },
   { "label": "ประเมินการจัดสอบ", "icon": "clipboard-list", "route": "ev", "words": "แบบประเมิน การสอบ งานวัดผล" },
