@@ -124,13 +124,15 @@
   let route = '';
   const waiting = () => Store.recent.filter((c) => c.status === 'open' && (c.homes || []).some((h) => Store.myHomes.includes(h)));
   function nav() {
-    const is = (p) => route === p || route.startsWith(p + '?') || (p === 'sub' && route.startsWith('sub/'));
+    const is = (p) => route === p || route.startsWith(p + '?') || (p === 'sub' && route.startsWith('sub/')) || (p === 'sb' && route.startsWith('sb/'));
     const a = (href, ic, label) => `<a href="#/${href}" class="${is(href) ? 'active' : ''}">${icon(ic)}<span>${esc(label)}</span></a>`;
     // owner, 17 Dec 2026: back to TK Life's department chooser (same as Student Life)
     $('#nav').innerHTML = `<a href="../TK-Life/" class="nav-hub">${icon('arrow-left')}<span>กลับไปหน้าเลือกฝ่าย</span></a>` + a('', 'layout-dashboard', 'หน้าแรก') + a('news', 'megaphone', 'ข่าวสารและประกาศ') + a('cal', 'calendar', 'ปฏิทิน')
       + `<div class="nav-label">นิเทศภายในสถานศึกษา</div>${Store.canWrite() ? a('sv/new', 'clipboard-check', 'นิเทศบรรยากาศห้องเรียน') : ''}${a('sv/results', 'chart-column', 'ผลการนิเทศ')}${a('ns', 'presentation', 'นิเทศการจัดการเรียนรู้')}`
       + `<div class="nav-label">งานวิชาการ</div>${a('lp', 'file-text', 'แผนการสอน')}${a('rs', 'microscope', 'วิจัยในชั้นเรียน')}${a('fu', 'radar', 'TK Follow Up to Success')}${a('ev', 'clipboard-list', 'ประเมินการจัดสอบ')}${a('ol', 'message-circle', 'TK Online Classroom')}${a('mx', 'graduation-cap', 'ศูนย์สอบจำลอง')}`
       + `<div class="nav-label">ตารางสอน</div>${a('tt', 'calendar-days', 'ตารางสอน')}${a('sub', 'user-round-check', 'จัดสอนแทน')}`   // owner, 17 Dec 2026: no separate สอนแทนของฉัน item (#/sub opens that tab)
+      // งานสารบรรณ = the school's central number register (shared js/saraban.js, master in THK-Repair; 27 Dec 2026)
+      + (window.Sb && Sb.on() ? `<div class="nav-label">สารบรรณ</div>${a('sb', 'file-text', 'งานสารบรรณ' + (Sb.me.waiting ? ` (${Sb.me.waiting})` : ''))}` : '')
       + (Store.isAdmin('sv') ? `<div class="nav-label">ระบบ</div>${a('sv/settings', 'settings', 'ตั้งค่านิเทศ')}${Store.isAdmin() ? a('admins', 'shield-check', 'ผู้ดูแลเว็บ') : ''}` : '');
     // phone / tablet bottom bar (Student Life's tab bar): home · supervision · round menu button · bell · my substitute periods
     const sv = Store.canWrite() ? 'sv/new' : 'sv/results';
@@ -162,6 +164,7 @@
     if (Store.fuBack) lines.fub = Store.fuBack;
     if (Store.fuIn) lines.fug = Store.fuIn;
     if (Store.fuRet) lines.fugb = Store.fuRet;
+    if (window.Sb && Sb.on() && Sb.me.waiting) lines.sbw = Sb.me.waiting;   // งานสารบรรณ: requests waiting on the central clerk
     return { w, mySubs, toPick, lpWait, lpBack, lines };
   }
   function bellSeen(clear) {
@@ -197,8 +200,9 @@
       + (Store.fuIn ? `<a class="bell-item" href="#/fu?tab=school">${icon('inbox', 'i16')}<span>TK Follow Up: รายงานกลุ่มสาระรอรับ ${Store.fuIn} รายการ</span></a>` : '')
       + (Store.fuRet ? `<a class="bell-item" href="#/fu?tab=group">${icon('undo-2', 'i16')}<span>TK Follow Up: งานวัดผลส่งรายงานกลุ่มกลับ ${Store.fuRet} รายการ</span></a>` : '')
       + (toPick ? `<a class="bell-item" href="#/sub?tab=day">${icon('user-round-check', 'i16')}<span>คาบที่ยังไม่ได้จัดครูสอนแทนวันนี้ ${toPick} คาบ</span></a>` : '');
+    const sbLine = window.Sb && Sb.on() && Sb.me.waiting ? `<a class="bell-item" href="#/sb/queue">${icon('file-text', 'i16')}<span>งานสารบรรณ: รอธุรการกลางดำเนินการ ${Sb.me.waiting} เรื่อง</span></a>` : '';
     const clearBtn = (shown.length || total) ? '<button type="button" class="btn ghost sm" data-bell-clear>ล้างการแจ้งเตือน</button>' : '';
-    box.innerHTML = `<div class="bell-head"><span>รอคุณดำเนินการ</span>${clearBtn}</div>${waitN ? subLines + w.slice(0, 30).map((c) => `<a class="bell-item" href="#/sv/${esc(c.id)}">${icon('triangle-alert', 'i16')}<span>ห้อง ${esc(c.room_code)} พบเรื่องที่ต้องปรับปรุง · ${UI.fmtDate(c.at_date)}</span></a>`).join('') : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}
+    box.innerHTML = `<div class="bell-head"><span>รอคุณดำเนินการ</span>${clearBtn}</div>${waitN ? subLines + sbLine + w.slice(0, 30).map((c) => `<a class="bell-item" href="#/sv/${esc(c.id)}">${icon('triangle-alert', 'i16')}<span>ห้อง ${esc(c.room_code)} พบเรื่องที่ต้องปรับปรุง · ${UI.fmtDate(c.at_date)}</span></a>`).join('') : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}
       ${shown.length ? `<div class="bell-head">ที่ได้รับล่าสุด</div>${shown.map((n) => `<a class="bell-item" href="${NOTICE_URL.test(n.url || '') ? esc(n.url) : '#/'}">${icon('bell', 'i16')}<span>${esc(n.title)} · ${esc(n.body || '')}<span class="muted small"> · ${UI.fmtDate(n.at, true)}</span></span></a>`).join('')}` : ''}`;
     UI.refreshIcons();
   }
@@ -214,7 +218,7 @@
     const on = $('#content .tabs a.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });   // phones: the chosen tab stays in sight
   }
   // bell notice links we open as they are (pages of this site); anything else goes home
-  const NOTICE_URL = /^#\/(sv|ns|sub|lp|rs|ev|fu|news|cal|tt|ol|mx|admins|academic)([\/?]|$)/;
+  const NOTICE_URL = /^#\/(sv|ns|sub|lp|rs|ev|fu|news|cal|tt|ol|mx|sb|admins|academic)([\/?]|$)/;
   const lock = (title, text) => setPage(title, `<div class="card"><div class="card-body">${UI.empty(text, 'lock')}</div></div>`);
 
   // THK-Academic's own admins (DB: acad_admin_list / acad_admin_set); Student Life admins are NOT admins here unless ticked
@@ -317,6 +321,7 @@
       if (path === 'sub' || path === 'sub/mine' || path.startsWith('sub/leave/')) return SUB.page(q, path);
       if (path.startsWith('sub/form/')) return SUBF.page(path.slice(9));
       if (path === 'admins') return Store.isAdmin() ? admins(q) : lock('ผู้ดูแลเว็บ', 'เฉพาะผู้ดูแล TK-Academic');
+      if (path === 'sb' || path.startsWith('sb/')) return window.Sb && Sb.on() ? Sb.route(path.slice(3), q) : lock('งานสารบรรณ', 'งานสารบรรณปิดให้บริการชั่วคราว');
       if (q.get('tab') === 'history') return setPage('หน้าแรก', `${CL.bar(['#/', 'ภาพรวม'], '#/?tab=history', true)}<div style="margin-top:12px">${CL.html('home')}</div>`);
       return Home.render();
     } catch (e) { UI.toast(e.message, 'error'); }
@@ -452,7 +457,8 @@
       Store.arranger = Store.isAdmin('sub') || (sr || []).length > 0;
       Store.settings = st; Store.rooms = rooms || [];
       Store.myHomes = (tr || []).map((t) => `${t.grade}/${t.room}`);
-      await Promise.all([Store.loadRecent(), Store.loadNotices(), Store.loadSubs(), Store.loadLp(), Store.loadSigns(), Store.loadEv()]);
+      if (window.Sb) Sb.init({ sb, me: () => ({ id: Store.profile && Store.profile.id, name: Store.profile && Store.profile.name }), site: 'acad', dept: 'acad', base: '#/sb', setPage, render, nav });
+      await Promise.all([Store.loadRecent(), Store.loadNotices(), Store.loadSubs(), Store.loadLp(), Store.loadSigns(), Store.loadEv(), window.Sb ? Sb.loadMe() : null]);
       $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
       $('#user-name').textContent = Store.profile.name; syncTheme();
       myAvatar();
@@ -503,9 +509,11 @@
   // problems from other people: re-read every 60 s while the tab is shown; redraw only the home page / bell, never a form being filled
   setInterval(async () => {
     if (document.hidden || !Store.profile) return;
-    const sig = () => JSON.stringify([Store.recent.map((c) => [c.id, c.status]), Store.notices.map((n) => n.id), Store.subsToday.map((r) => [r.id, r.status, r.sub_user]), Store.lpInbox, Store.signTodo, Store.evTodo, Store.fuTodo, Store.fuBack, Store.fuIn, Store.fuRet, Store.nsTodo, ls.get(bellKey())]), before = sig();
+    const sig = () => JSON.stringify([Store.recent.map((c) => [c.id, c.status]), Store.notices.map((n) => n.id), Store.subsToday.map((r) => [r.id, r.status, r.sub_user]), Store.lpInbox, Store.signTodo, Store.evTodo, Store.fuTodo, Store.fuBack, Store.fuIn, Store.fuRet, Store.nsTodo, ls.get(bellKey())]), before = sig(), beforeIds = new Set(Store.notices.map((n) => n.id));
     try { await Promise.all([Store.loadRecent(), Store.loadNotices(), Store.loadSubs(), Store.loadLp(), Store.loadSigns(), Store.loadEv()]); } catch (e) { return; }
     if (sig() === before) return;
+    // a newer งานสารบรรณ notice (a letter routed to ฝ่ายวิชาการ, a number issued): sb_me again for the menu / bell number
+    if (window.Sb && Store.notices.some((n) => /^#\/sb([\/?]|$)/.test(n.url || '') && !beforeIds.has(n.id))) Sb.onNotice();
     if (!route.split('?')[0] && !$('#dialog-root').innerHTML) render(); else bell();
   }, 60000);
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });

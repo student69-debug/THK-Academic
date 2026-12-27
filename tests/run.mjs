@@ -897,4 +897,16 @@ t('ประกอบรายงานแผน: the owner\'s table (mean, S.D.
   const h = R.sheet(b, d) + R.word(b, d); assert.ok(!/<b>\d|<i>|<u>|NaN|undefined/.test(h)); assert.ok(h.includes('55.26')); assert.equal(R.build({ ...b, students: [] }).all.n, 0);
 });
 
+{ // งานสารบรรณ (27 Dec 2026): shared saraban.js = the THK-Repair master; menu / page / bell / notice link wired in app.js
+  const mine = fs.readFileSync(new URL('../js/saraban.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const master = new URL('../../THK-Repair/js/saraban.js', import.meta.url);
+  if (fs.existsSync(master)) assert.equal(mine, fs.readFileSync(master, 'utf8').replace(/\r\n/g, '\n'), 'copy the master js/saraban.js');
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(/window\.Sb && Sb\.on\(\) \? `<div class="nav-label">สารบรรณ/.test(app), 'menu only when Sb.on()');
+  assert.ok(/Sb\.route\(path\.slice\(3\), q\)/.test(app) && /site: 'acad', dept: 'acad'/.test(app), 'page + init');
+  assert.ok(/\|sb\|admins\|academic\)/.test(app), 'bell notices may link #/sb');
+  const ix = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(ix.indexOf('js/saraban.js') > 0 && ix.indexOf('js/saraban.js') < ix.indexOf('js/app.js'), 'loaded before app.js');
+} n++; console.log('ok', 'งานสารบรรณ: shared page wired (menu, page, bell link)');
+
 console.log(`${n} pass`);
