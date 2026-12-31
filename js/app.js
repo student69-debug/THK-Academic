@@ -128,7 +128,7 @@
     const a = (href, ic, label) => `<a href="#/${href}" class="${is(href) ? 'active' : ''}">${icon(ic)}<span>${esc(label)}</span></a>`;
     // owner, 17 Dec 2026: back to TK Life's department chooser (same as Student Life)
     $('#nav').innerHTML = `<a href="../TK-Life/" class="nav-hub">${icon('arrow-left')}<span>กลับไปหน้าเลือกฝ่าย</span></a>` + a('', 'layout-dashboard', 'หน้าแรก') + a('news', 'megaphone', 'ข่าวสารและประกาศ') + a('cal', 'calendar', 'ปฏิทิน')
-      + `<div class="nav-label">นิเทศภายในสถานศึกษา</div>${Store.canWrite() ? a('sv/new', 'clipboard-check', 'นิเทศบรรยากาศห้องเรียน') : ''}${a('sv/results', 'chart-column', 'ผลการนิเทศ')}${a('ns', 'presentation', 'นิเทศการจัดการเรียนรู้')}`
+      + `<div class="nav-label">นิเทศภายในสถานศึกษา</div>${Store.canWrite() ? a('sv/new', 'clipboard-check', 'นิเทศบรรยากาศห้องเรียน') : ''}${a('sv/results', 'chart-column', 'ผลการนิเทศ')}${a('ns', 'presentation', 'นิเทศภายใน')}`
       + `<div class="nav-label">งานวิชาการ</div>${a('lp', 'file-text', 'แผนการสอน')}${a('rs', 'microscope', 'วิจัยในชั้นเรียน')}${a('fu', 'radar', 'TK Follow Up to Success')}${a('ev', 'clipboard-list', 'ประเมินการจัดสอบ')}${a('ol', 'message-circle', 'TK Online Classroom')}${a('mx', 'graduation-cap', 'ศูนย์สอบจำลอง')}`
       + `<div class="nav-label">ตารางสอน</div>${a('tt', 'calendar-days', 'ตารางสอน')}${a('sub', 'user-round-check', 'จัดสอนแทน')}`   // owner, 17 Dec 2026: no separate สอนแทนของฉัน item (#/sub opens that tab)
       // งานสารบรรณ = the school's central number register (shared js/saraban.js, master in THK-Repair; 27 Dec 2026)
@@ -207,7 +207,7 @@
     UI.refreshIcons();
   }
   // menus that can have their own admins (acad_menu_admins); ปฏิทิน shares ข่าวสาร's
-  const MENUS = [['news', 'ข่าวสารและประกาศ / ปฏิทิน'], ['sv', 'นิเทศบรรยากาศห้องเรียน'], ['ns', 'นิเทศการจัดการเรียนรู้'], ['lp', 'แผนการสอน'], ['rs', 'วิจัยในชั้นเรียน'], ['ev', 'ประเมินการจัดสอบ'], ['fu', 'TK Follow Up to Success'], ['ol', 'TK Online Classroom'], ['mx', 'ศูนย์สอบจำลอง'], ['tt', 'ตารางสอน'], ['sub', 'จัดสอนแทน']];
+  const MENUS = [['news', 'ข่าวสารและประกาศ / ปฏิทิน'], ['sv', 'นิเทศบรรยากาศห้องเรียน'], ['ns', 'นิเทศภายใน'], ['lp', 'แผนการสอน'], ['rs', 'วิจัยในชั้นเรียน'], ['ev', 'ประเมินการจัดสอบ'], ['fu', 'TK Follow Up to Success'], ['ol', 'TK Online Classroom'], ['mx', 'ศูนย์สอบจำลอง'], ['tt', 'ตารางสอน'], ['sub', 'จัดสอนแทน']];
   const menuOf = (r) => { const k = String(r || '').split(/[\/?]/)[0]; return k === 'cal' ? 'news' : MENUS.some(([m]) => m === k) ? k : ''; };
   function setPage(title, html) {
     $('#page-title').textContent = title;

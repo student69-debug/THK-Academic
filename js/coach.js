@@ -1,4 +1,4 @@
-/* TK-Academic: นิเทศการจัดการเรียนรู้ (owner, 25 Dec 2026), round 1 + 2 (requests and appointments): the teacher's documents, direct supervision on the school's 20-item form,
+/* TK-Academic: นิเทศภายใน (named นิเทศการจัดการเรียนรู้ until 31 Dec 2026; owner, 25 Dec 2026), round 1 + 2 (requests and appointments): the teacher's documents, direct supervision on the school's 20-item form,
    one photo, PDF, 2 of 3 levels per term. A level supervised several times = the average of that level first, then the average of the levels (owner chose ก).
    Everything goes through the ns_* functions: rights, level and scores are decided in the database; the averages over several visits are computed here. */
 (function () {
@@ -56,10 +56,13 @@
     .map(([k, l]) => `<a href="${esc(url({ tab: k }))}" class="${k === cur ? 'on' : ''}">${l}</a>`).join('')}${CL.tab('#/ns?tab=history', cur === 'history')}</div>`;
   function out(cur, html, one) {   // one = a single form / result: no term picker
     const sel = !one && H && H.rounds.length > 1 && ['mine', 'visit', 'plan', 'status', 'report'].includes(cur) ? `<div class="toolbar"><div class="field"><label for="ns-term">ภาคเรียน</label><select class="input" id="ns-term">${H.rounds.map((r) => `<option ${r.term === H.term ? 'selected' : ''}>${esc(r.term)}</option>`).join('')}</select></div></div>` : '';
-    App.setPage('นิเทศการจัดการเรียนรู้', `${bar(cur)}<div style="margin-top:12px">${sel}${html}</div>`);
+    App.setPage('นิเทศภายใน', `${bar(cur)}<div style="margin-top:12px">${sel}${html}</div>`);
     if ($('#ns-term')) $('#ns-term').addEventListener('change', (e) => App.go('#/ns?' + new URLSearchParams({ tab: cur, term: e.target.value })));
   }
-  const roundLine = () => { const r = H.rounds.find((x) => x.term === H.term) || {}; return H.on ? `<div class="muted small">ภาคเรียน ${esc(H.term)} · เปิดระบบอยู่${r.ends ? ' ถึง ' + fmtDate(r.ends) : ''}</div>` : `<div class="notice warn">${icon('triangle-alert', 'i16')}<div>รอบการนิเทศภาคเรียน ${esc(H.term)} ${r.open && r.starts && r.starts > today() ? 'เริ่ม ' + fmtDate(r.starts) : 'ปิดอยู่'} · ดูผลเดิมได้ แต่ส่งเอกสารหรือนิเทศยังไม่ได้${admin() ? ` · <a href="${esc(url({ tab: 'settings' }))}">เปิดรอบ</a>` : ''}</div></div>`; };
+  const roundLine = () => { const r = H.rounds.find((x) => x.term === H.term) || {}; return H.on ? `<div class="muted small">ภาคเรียน ${esc(H.term)} · เปิดระบบอยู่${r.ends ? ' ถึง ' + fmtDate(r.ends) : ''}</div>` : `<div class="notice warn">${icon('triangle-alert', 'i16')}<div>รอบการนิเทศภาคเรียน ${esc(H.term)} ${r.open && r.starts && r.starts > today() ? 'เริ่ม ' + fmtDate(r.starts) : 'ปิดอยู่'} · แนบไฟล์ ส่งคำขอ และให้คะแนนได้เมื่อเปิดรอบ${admin() ? ` · <a href="${esc(url({ tab: 'settings' }))}">เปิดรอบ</a>` : ''}</div></div>`; };
+
+  // the buttons stay on screen while the round is closed (hidden ones looked like a missing function); pressing one says why
+  const isOn = () => H.on || (UI.toast(`รอบการนิเทศภาคเรียน ${H.term} ยังไม่เปิด ${admin() ? 'เปิดได้ที่แท็บ ตั้งค่า' : 'รอหัวหน้างานนิเทศเปิดรอบ'}`, 'warn'), false);
 
   async function page(q) {
     let tab = q.get('tab') || (Store.isExec() ? 'visit' : 'mine');
@@ -94,8 +97,8 @@
   const size = (b) => (b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : b ? Math.ceil(b / 1e3) + ' KB' : '');
   const docLink = (d) => (d.file ? `<a href="#" data-f="${esc(d.file.path)}">${icon('file-text', 'i16')} ${esc(d.file.name)}</a> <span class="muted small">${size(d.file.size)}</span>` : /^https:\/\//.test(d.link || '') ? `<a href="${esc(d.link)}" target="_blank" rel="noopener noreferrer">${icon('external-link', 'i16')} ${esc(d.link.replace(/^https:\/\//, '').slice(0, 60))}</a>` : '');
   const KIND = { plan: 'แผนการจัดการเรียนรู้', media: 'สื่อประกอบการสอน' };
-  const docList = (docs, del) => ['plan', 'media'].map((k) => { const l = docs.filter((d) => d.kind === k); return `<div style="margin-top:10px"><b>${KIND[k]}</b> <span class="muted small">(${l.length})</span>
-    ${l.length ? `<ul class="ns-docs">${l.map((d) => `<li><div>${docLink(d)}<div class="muted small">${esc([d.code, d.course].filter(Boolean).join(' '))}</div></div>${del ? `<button type="button" class="icon-btn" data-del="${esc(d.id)}" aria-label="ลบ ${esc(d.file ? d.file.name : d.link)}">${icon('trash-2', 'i16')}</button>` : ''}</li>`).join('')}</ul>` : '<div class="muted small">ยังไม่มี</div>'}</div>`; }).join('');
+  const docList = (docs, del, add) => ['plan', 'media'].map((k) => { const l = docs.filter((d) => d.kind === k); return `<div style="margin-top:10px"><div class="lp-head"><div><b>${KIND[k]}</b> <span class="muted small">(${l.length})</span></div>${add ? `<button type="button" class="btn ${k === 'plan' ? 'primary' : 'blue'}" data-add="${k}">${icon(k === 'plan' ? 'file-up' : 'presentation', 'i16')}${k === 'plan' ? 'แนบแผน' : 'แนบสื่อ'} (ไฟล์ / ลิงก์)</button>` : ''}</div>
+    ${l.length ? `<ul class="ns-docs">${l.map((d) => `<li><div>${docLink(d)}<div class="muted small">${esc([d.code, d.course].filter(Boolean).join(' '))}</div></div>${del ? `<button type="button" class="icon-btn" data-del="${esc(d.id)}" aria-label="ลบ ${esc(d.file ? d.file.name : d.link)}">${icon('trash-2', 'i16')}</button>` : ''}</li>`).join('')}</ul>` : '<div class="muted small">ไม่มีไฟล์แนบ</div>'}</div>`; }).join('');
 
   /* ---------- ผลและเอกสารของฉัน ---------- */
   const levelBoxes = (s) => `<div class="ns-lv">${LV.map((k) => `<div class="${s.lv[k].n ? 'on' : ''}"><span>${LEVEL[k]}</span><b>${s.lv[k].n ? num2(s.lv[k].avg) : '—'}</b><small>${s.lv[k].n ? (s.lv[k].n > 1 ? `เฉลี่ยจาก ${s.lv[k].n} ครั้ง` : '1 ครั้ง') : 'ยังไม่ได้รับการนิเทศ'}</small></div>`).join('')}<div class="sum"><span>คะแนนเฉลี่ย</span><b>${num2(s.avg)}</b><small>${s.avg == null ? 'ยังไม่มีผล' : gradeOf(s.avg)}</small></div></div>`;
@@ -108,10 +111,10 @@
         <div class="muted small">ต้องได้รับการนิเทศอย่างน้อย 2 ใน 3 ระดับ · ระดับที่ยังไม่ได้รับไม่นำมาคิดเป็น 0</div>${levelBoxes(s)}
         <div class="rs-list" style="margin-top:12px">${H.got.map((v) => visitItem(v, 'by')).join('') || '<div class="muted small">ยังไม่มีผลที่ยืนยันแล้ว</div>'}</div><div class="fu-acts">${H.on && !s.pass ? `<a class="btn blue" href="${esc(url({ tab: 'plan' }))}">${icon('calendar-plus', 'i16')}ขอรับการนิเทศ</a>` : ''}${s.done ? `<button type="button" class="btn secondary" id="ns-own">${icon('printer', 'i16')}สรุปผลของฉัน (A4)</button>` : ''}</div>`)}
       ${card(`<div class="lp-head"><h3 style="margin:0">เอกสารประกอบการนิเทศ</h3></div><div class="muted small">ผู้นิเทศเปิดดูได้ก่อนเข้านิเทศ · ไฟล์ละไม่เกิน ${MAX_MB} MB หรือวางลิงก์แทน</div>
-        ${H.on ? `<div class="fu-acts"><button type="button" class="btn primary" data-add="plan">${icon('file-up', 'i16')}เพิ่มแผน</button><button class="btn blue" data-add="media">${icon('presentation', 'i16')}เพิ่มสื่อ</button></div>` : ''}${docList(H.docs, H.on)}`)}`);
+        ${docList(H.docs, H.on, true)}`)}`);
     const c = $('#content') || document; bindFiles(c);
     if ($('#ns-own')) $('#ns-own').addEventListener('click', () => NSR.printOne(KIT, H.term, { id: Store.profile.id, name: Store.profile.name, dept: H.me.dept || '' }, H.got));
-    $$('[data-add]', c).forEach((b) => b.addEventListener('click', () => docDialog(b.dataset.add).catch(err)));
+    $$('[data-add]', c).forEach((b) => b.addEventListener('click', () => { if (isOn()) docDialog(b.dataset.add).catch(err); }));
     $$('[data-del]', c).forEach((b) => b.addEventListener('click', async () => {
       if (!(await UI.confirm('ลบเอกสารนี้? ผู้นิเทศจะเปิดดูไม่ได้อีก', { title: 'ลบเอกสาร', tone: 'danger', ok: 'ลบ' }))) return;
       try { const r = await Store.rpc('ns_doc_delete', { p_id: b.dataset.del }); if (r.path) await Store.sb.storage.from(BUCKET).remove([r.path]); H.docs = H.docs.filter((d) => d.id !== b.dataset.del); UI.toast('ลบแล้ว', 'success'); mine(); } catch (e) { err(e); }
@@ -149,13 +152,13 @@
     const depts = [...new Set(H.people.map((p) => p.dept))].sort((a, b) => a.localeCompare(b, 'th')), st = { q: '', dept: depts.includes(q.get('dept')) ? q.get('dept') : '' };
     const draft = new Map(H.made.filter((v) => v.status === 'draft').map((v) => [v.user_id, v])), cnt = (id) => H.made.filter((v) => v.user_id === id && v.status === 'confirmed').length;
     out('visit', `${roundLine()}${H.made.length ? card(`<h3 style="margin:0">รายการที่ฉันนิเทศ (${H.made.length})</h3><div class="rs-list" style="margin-top:10px">${H.made.map((v) => visitItem(v, 'to')).join('')}</div>`) : ''}
-      ${card(`<h3 style="margin:0">เลือกครูผู้รับการนิเทศ</h3><div class="muted small">${H.me.exec ? 'ผู้บริหารนิเทศได้ทุกกลุ่มสาระ' : 'ครูในกลุ่มสาระของคุณ' + (H.me.dept ? ' (' + esc(H.me.dept) + ')' : '')} · นิเทศตนเองไม่ได้</div>${H.people.length && new Set(H.people.map((p) => p.level)).size === 1 ? `<div class="small" style="margin-top:4px">คุณนิเทศครูเหล่านี้ในฐานะ <b>${LEVEL[H.people[0].level]}</b></div>` : ''}
+      ${card(`<h3 style="margin:0">เลือกครูผู้รับการนิเทศ</h3><div class="muted small">${H.me.exec ? 'ผู้บริหารนิเทศได้ทุกกลุ่มสาระ' : 'ครูในกลุ่มสาระของคุณ' + (H.me.dept ? ' (' + esc(H.me.dept) + ')' : '')} · แตะชื่อเพื่อเปิดไฟล์ของครูและแบบให้คะแนน</div>${H.people.length && new Set(H.people.map((p) => p.level)).size === 1 ? `<div class="small" style="margin-top:4px">คุณนิเทศครูเหล่านี้ในฐานะ <b>${LEVEL[H.people[0].level]}</b></div>` : ''}
         <div class="fu-row" style="margin-top:10px">${depts.length > 1 ? `<div class="field" style="flex:1 1 220px"><label for="ns-d">กลุ่มสาระ</label><select class="input" id="ns-d"><option value="">ทุกกลุ่มสาระ</option>${depts.map((x) => `<option ${x === st.dept ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>` : ''}<div class="field" style="flex:1 1 240px"><label for="ns-q">ค้นหาชื่อครู</label><input class="input" id="ns-q" type="search"></div></div>
         <div class="rs-list" id="ns-people" style="margin-top:10px"></div>`)}`);
     const mixed = new Set(H.people.map((p) => p.level)).size > 1;   // one role for everybody = said once above the list
     const draw = () => {
       const l = H.people.filter((p) => (!st.dept || p.dept === st.dept) && (!st.q || p.name.toLowerCase().includes(st.q))), top = l.slice(0, 30);
-      $('#ns-people').innerHTML = (top.map((p) => { const dr = draft.get(p.id), n = cnt(p.id); return `<div class="rs-item"><div class="rs-main"><b>${esc(p.name)}</b>${mixed ? ' ' + asBadge(p.level) : ''}<div class="muted small">${esc(p.dept)} · แผน ${p.plan} · สื่อ ${p.media}${n ? ` · ฉันนิเทศแล้ว ${n} ครั้ง` : ''}</div></div><div class="rs-act">${dr ? `<a class="btn primary" href="${esc(url({ v: dr.id }))}">ทำร่างต่อ</a>` : H.on ? `<a class="btn ${n ? 'secondary' : 'primary'}" href="${esc(url({ new: p.id }))}">${icon('clipboard-check', 'i16')}${n ? 'นิเทศอีกครั้ง' : 'เริ่มนิเทศ'}</a>` : ''}</div></div>`; }).join('') || UI.empty(H.people.length ? 'ไม่พบชื่อนี้' : 'ยังไม่มีครูที่คุณนิเทศได้ · ตรวจว่าระบุกลุ่มสาระของคุณแล้ว', 'users'))
+      $('#ns-people').innerHTML = (top.map((p) => { const dr = draft.get(p.id), n = cnt(p.id); return `<a class="rs-item ns-pick" href="${esc(url(dr ? { v: dr.id } : { new: p.id }))}"><span class="rs-main"><b>${esc(p.name)}</b>${mixed ? ' ' + asBadge(p.level) : ''}<span class="muted small">${esc(p.dept)} · แผน ${p.plan} · สื่อ ${p.media}${n ? ` · ฉันนิเทศแล้ว ${n} ครั้ง` : ''}</span></span><span class="btn ${n && !dr ? 'secondary' : 'primary'}">${icon('clipboard-check', 'i16')}${dr ? 'ทำร่างต่อ' : !H.on ? 'เปิดดู' : n ? 'นิเทศอีกครั้ง' : 'เริ่มนิเทศ'}</span></a>`; }).join('') || UI.empty(H.people.length ? 'ไม่พบชื่อนี้' : 'ยังไม่มีครูที่คุณนิเทศได้ · ตรวจว่าระบุกลุ่มสาระของคุณแล้ว', 'users'))
         + (l.length > top.length ? `<div class="muted small">แสดง ${top.length} จาก ${l.length} คน · พิมพ์ชื่อเพื่อค้นหา</div>` : '');
       UI.refreshIcons();
     };
@@ -165,9 +168,8 @@
   }
 
   /* ---------- คำขอและนัดหมาย (round 2) ---------- */
-  const RS = { waiting: ['รอการตอบรับ', 'b-warning'], proposed: ['เสนอเวลาใหม่', 'b-info'], accepted: ['ตอบรับแล้ว', 'b-success'], rejected: ['ปฏิเสธ', 'b-danger'], cancelled: ['ยกเลิก', 'b-neutral'], done: ['นิเทศเสร็จสิ้น', 'b-success'] };
+  const RS = { waiting: ['รอการตอบรับ', 'b-warning'], proposed: ['เสนอเวลาใหม่', 'b-info'], accepted: ['ตอบรับ', 'b-success'], rejected: ['ไม่ตอบรับ', 'b-danger'], cancelled: ['ยกเลิก', 'b-neutral'], done: ['นิเทศเสร็จสิ้น', 'b-success'] };
   const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10), dow = (d) => new Date(d + 'T00:00:00Z').getUTCDay() || 7;   // 1 = Monday
-  const nextDow = (from, w) => { let d = addDays(from, 1); while (dow(d) !== w) d = addDays(d, 1); return d; };
   const DAYS = ['', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์', 'อาทิตย์'];
   const timeOf = (x) => fmtDate(x.day) + ' ' + hm(x.starts) + '–' + hm(x.ends) + ' น.';
   // agreed appointments that overlap r and share a person with it
@@ -175,26 +177,29 @@
   // the buttons one person gets on one request; the database checks the same again
   function actsOf(r, day, on) {
     const o = [], s = r.side; if (!s) return o;
-    if (r.turn && on) o.push('accept', 'propose');
+    if (r.turn && on) o.push('accept'); if (r.turn && on && r.status === 'proposed') o.push('propose');   // a new request: accept or not (owner's drawing, 31 Dec 2026)
     if (r.turn && s === 'by') o.push('reject');
     if (r.status === 'accepted') { if (s === 'by' && on && r.day <= day) o.push('start'); if (on) o.push('move'); }
     if (r.status === 'accepted' || (s === 'to' && ['waiting', 'proposed'].includes(r.status)) || (r.status === 'proposed' && !r.turn)) o.push('cancel');
     return o;
   }
-  const ACT = { accept: ['ตอบรับ', 'green', 'check'], propose: ['เสนอเวลาอื่น', 'blue', 'calendar-clock'], reject: ['ปฏิเสธ', 'accent', 'x'], start: ['เริ่มการนิเทศ', 'primary', 'clipboard-check'], move: ['เลื่อนนัด', 'secondary', 'calendar-clock'], cancel: ['ยกเลิก', 'ghost', 'ban'] };
+  const ACT = { accept: ['ตอบรับ', 'green', 'check'], propose: ['เสนอเวลาอื่น', 'blue', 'calendar-clock'], reject: ['ไม่ตอบรับ', 'accent', 'x'], start: ['เริ่มการนิเทศ', 'primary', 'clipboard-check'], move: ['เลื่อนนัด', 'secondary', 'calendar-clock'], cancel: ['ยกเลิก', 'ghost', 'ban'] };
   let P = null;
+  const extra = (r) => { const ov = overlaps(P.items, r); return `${r.alt ? `<div class="notice info">${icon('calendar-clock', 'i16')}<div><b>${esc(r.alt_from)}</b> เสนอเวลาใหม่: <b>${timeOf(r.alt)}</b>${r.alt.place ? ' · ' + esc(r.alt.place) : ''}${r.alt.note ? ' · ' + esc(r.alt.note) : ''}</div></div>` : ''}
+      ${r.reason ? `<div class="small">เหตุผล: ${esc(r.reason)}</div>` : ''}${ov.length ? `<div class="notice warn">${icon('triangle-alert', 'i16')}<div>เวลาชนกับนัดอื่น: ${ov.map((x) => esc(x.name + ' – ' + x.by_name) + ' ' + hm(x.starts) + '–' + hm(x.ends)).join(' · ')}</div></div>` : ''}`; };
+  const actBtns = (r) => `${actsOf(r, today(), H.on).map((a) => a === 'start' ? `<a class="btn primary" href="${esc(url({ new: r.user_id, rq: r.id }))}">${icon(ACT.start[2], 'i16')}${ACT.start[0]}</a>` : `<button type="button" class="btn ${ACT[a][1]}" data-act="${a}" data-id="${esc(r.id)}">${icon(ACT[a][2], 'i16')}${a === 'accept' && r.status === 'proposed' ? 'ยืนยันเวลาใหม่' : a === 'cancel' && r.status === 'accepted' ? 'ยกเลิกนัด' : ACT[a][0]}</button>`).join('')}`;
   function reqCard(r) {
-    const [l, c] = RS[r.status], ov = overlaps(P.items, r);
+    const [l, c] = RS[r.status];
     return `<div class="rs-item ns-req ${r.turn ? 'turn' : ''}"><div class="rs-main"><span class="badge ${c}">${l}</span> ${asBadge(r.level)}
       <div><b>${timeOf(r)}</b>${r.place ? ' · ' + esc(r.place) : ''}</div>
       <div class="small">ผู้รับการนิเทศ <b>${esc(r.name)}</b>${r.side === 'to' ? ' (ฉัน)' : ''} · ผู้นิเทศ <b>${esc(r.by_name)}</b>${r.side === 'by' ? ' (ฉัน)' : ''}</div>
-      <div class="muted small">${esc([r.code, r.course].filter(Boolean).join(' '))} · ม.${r.grade}/${r.room}${r.note ? ' · ' + esc(r.note) : ''}</div>
-      ${r.alt ? `<div class="notice info">${icon('calendar-clock', 'i16')}<div><b>${esc(r.alt_from)}</b> เสนอเวลาใหม่: <b>${timeOf(r.alt)}</b>${r.alt.place ? ' · ' + esc(r.alt.place) : ''}${r.alt.note ? ' · ' + esc(r.alt.note) : ''}</div></div>` : ''}
-      ${r.reason ? `<div class="small">เหตุผล: ${esc(r.reason)}</div>` : ''}${ov.length ? `<div class="notice warn">${icon('triangle-alert', 'i16')}<div>เวลาชนกับนัดอื่น: ${ov.map((x) => esc(x.name + ' – ' + x.by_name) + ' ' + hm(x.starts) + '–' + hm(x.ends)).join(' · ')}</div></div>` : ''}</div>
-      <div class="rs-act">${actsOf(r, today(), H.on).map((a) => a === 'start' ? `<a class="btn primary" href="${esc(url({ new: r.user_id, rq: r.id }))}">${icon(ACT.start[2], 'i16')}${ACT.start[0]}</a>` : `<button type="button" class="btn ${ACT[a][1]}" data-act="${a}" data-id="${esc(r.id)}">${icon(ACT[a][2], 'i16')}${a === 'accept' && r.status === 'proposed' ? 'ยืนยันเวลาใหม่' : a === 'cancel' && r.status === 'accepted' ? 'ยกเลิกนัด' : ACT[a][0]}</button>`).join('')}${r.visit_id && r.side ? `<a class="btn secondary" href="${esc(url({ v: r.visit_id }))}">ดูผล</a>` : ''}</div></div>`;
+      <div class="muted small">${esc([r.code, r.course].filter(Boolean).join(' '))} ${r.grade ? ` · ม.${r.grade}/${r.room}` : ''}${r.note ? ' · ' + esc(r.note) : ''}</div>
+      ${extra(r)}</div>
+      <div class="rs-act">${actBtns(r)}${r.visit_id && r.side ? `<a class="btn secondary" href="${esc(url({ v: r.visit_id }))}">ดูผล</a>` : ''}</div></div>`;
   }
   async function planTab(q, fresh = true) {
     if (fresh || !P) P = await Store.rpc('ns_plan', { p_term: H.term });
+    if (!['view', 'st', 'dept', 'who', 'd'].some((k) => q.get(k))) return planHome(q);
     const wide = P.items.some((r) => !r.side) || reader(), all = wide && q.get('who') !== 'me', view = ['day', 'week', 'month'].includes(q.get('view')) ? q.get('view') : 'list', d = /^\d{4}-\d{2}-\d{2}$/.test(q.get('d') || '') ? q.get('d') : today(), st = RS[q.get('st')] ? q.get('st') : '';
     const dq = P.items.some((r) => r.dept === q.get('dept')) ? q.get('dept') : '', mineOnly = P.items.filter((r) => (all || r.side) && (!dq || r.dept === dq)), shown = mineOnly.filter((r) => !['rejected', 'cancelled'].includes(r.status)), go = (o) => url({ tab: 'plan', ...(view !== 'list' ? { view, d } : {}), ...(st ? { st } : {}), ...(dq ? { dept: dq } : {}), ...(wide && !all ? { who: 'me' } : {}), ...o });
     const seg = (list, cur, key) => `<div class="ns-seg">${list.map(([k, l]) => `<a class="btn ${k === cur ? 'primary' : 'secondary'}" ${k === cur ? 'aria-current="true"' : ''} href="${esc(go({ [key]: k, ...(key === 'view' ? { d } : {}) }))}">${l}</a>`).join('')}</div>`;
@@ -212,11 +217,10 @@
       const sec = (t, x) => (x.length ? `<h4 class="ev-side">${t} (${x.length})</h4><div class="rs-list">${x.map(reqCard).join('')}</div>` : '');
       body = `<div class="field" style="max-width:260px"><label for="np-st">สถานะ</label><select class="input" id="np-st"><option value="">ทุกสถานะ (${mineOnly.length})</option>${Object.entries(RS).map(([k, [t]]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${t} (${mineOnly.filter((r) => r.status === k).length})</option>`).join('')}</select></div>` + (sec('รอคุณตอบ', turn) + sec('คำขอและนัดที่ยังไม่จบ', next) + sec('จบแล้ว', past) || UI.empty('ยังไม่มีคำขอหรือนัดหมาย', 'calendar'));
     }
-    out('plan', `${roundLine()}<div class="nw-bar" style="margin-top:12px">${seg([['list', 'รายการ'], ['day', 'วัน'], ['week', 'สัปดาห์'], ['month', 'เดือน']], view, 'view')}${wide ? seg([['all', Store.isExec() || admin() ? 'ทั้งโรงเรียน' : 'ทั้งกลุ่มสาระ'], ['me', 'ของฉัน']], all ? 'all' : 'me', 'who') : ''}${teacher() && H.on ? `<button type="button" class="btn primary" id="np-new">${icon('calendar-plus', 'i16')}ขอรับการนิเทศ</button>` : ''}</div>
-      <div class="muted small">คำขอและนัดหมายไม่นับเป็นการนิเทศ จนกว่าผู้นิเทศจะยืนยันผล · ไม่บังคับต้องขอก่อน · เตือนก่อนถึงนัด 1 วัน และ 1 ชั่วโมง</div>${dq ? `<div class="small" style="margin-top:6px">เฉพาะกลุ่มสาระ <b>${esc(dq)}</b> · <a href="${esc(url({ tab: 'plan' }))}">ดูทั้งหมด</a></div>` : ''}${card(body)}`);
+    out('plan', `${roundLine()}<a class="btn ghost" href="${esc(url({ tab: 'plan' }))}">${icon('arrow-left', 'i16')}กลับไปคำขอและนัดหมาย</a><div class="nw-bar" style="margin-top:12px">${seg([['list', 'รายการ'], ['day', 'วัน'], ['week', 'สัปดาห์'], ['month', 'เดือน']], view, 'view')}${wide ? seg([['all', Store.isExec() || admin() ? 'ทั้งโรงเรียน' : 'ทั้งกลุ่มสาระ'], ['me', 'ของฉัน']], all ? 'all' : 'me', 'who') : ''}</div>
+      <div class="muted small">คำขอและนัดหมายไม่นับเป็นการนิเทศ จนกว่าผู้นิเทศจะยืนยันผล · ไม่บังคับต้องขอก่อน · เตือนก่อนถึงนัด 1 วัน และ 1 ชั่วโมง</div>${dq ? `<div class="small" style="margin-top:6px">เฉพาะกลุ่มสาระ <b>${esc(dq)}</b> · <a href="${esc(url({ tab: 'plan', view: 'list' }))}">ดูทั้งหมด</a></div>` : ''}${card(body)}`);
     const c = $('#content') || document;
-    if ($('#np-new')) $('#np-new').addEventListener('click', () => askDialog(q).catch(err));
-    if ($('#np-st')) $('#np-st').addEventListener('change', (e) => App.go(url({ tab: 'plan', ...(e.target.value ? { st: e.target.value } : {}), ...(dq ? { dept: dq } : {}), ...(wide && !all ? { who: 'me' } : {}) })));
+    if ($('#np-st')) $('#np-st').addEventListener('change', (e) => App.go(url({ tab: 'plan', view: 'list', ...(e.target.value ? { st: e.target.value } : {}), ...(dq ? { dept: dq } : {}), ...(wide && !all ? { who: 'me' } : {}) })));
     bindActs(c, q);
     $$('[data-see]', c).forEach((x) => x.addEventListener('click', () => { const d1 = UI.dialog({ title: 'นัดนิเทศ', body: `<div class="rs-list">${reqCard(P.items.find((r) => r.id === x.dataset.see))}</div>`, footer: '<button type="button" class="btn ghost" data-close>ปิด</button>' }); UI.refreshIcons(); bindActs(d1.form, q); $$('a[href^="#/ns"]', d1.form).forEach((a) => a.addEventListener('click', () => $('[data-close]', d1.form).click())); }));
   }
@@ -239,7 +243,7 @@
       return watchClash(dl.form, () => other(r), r.id, r.side === 'by');
     }
     const need = a === 'reject' || r.status === 'accepted';
-    UI.dialog({ title: a === 'reject' ? 'ปฏิเสธคำขอ' : r.status === 'accepted' ? 'ยกเลิกนัดนิเทศ' : 'ยกเลิกคำขอ', submitLabel: a === 'reject' ? 'ปฏิเสธคำขอ' : 'ยืนยันการยกเลิก', body: `<div>${esc(r.name)} – ${esc(r.by_name)} · ${timeOf(r)}</div><div class="field" style="margin-top:10px"><label for="nx-n">เหตุผล${need ? '' : ' (ไม่บังคับ)'}</label><textarea class="input" id="nx-n" name="note" rows="3" maxlength="300" ${need ? 'required minlength="3"' : ''}></textarea></div>`, onSubmit: (v) => send2(r, a, v, q) });
+    UI.dialog({ title: a === 'reject' ? 'ไม่ตอบรับคำขอ' : r.status === 'accepted' ? 'ยกเลิกนัดนิเทศ' : 'ยกเลิกคำขอ', submitLabel: a === 'reject' ? 'ไม่ตอบรับ' : 'ยืนยันการยกเลิก', body: `<div>${esc(r.name)} – ${esc(r.by_name)} · ${timeOf(r)}</div><div class="field" style="margin-top:10px"><label for="nx-n">เหตุผล${need ? '' : ' (ไม่บังคับ)'}</label><textarea class="input" id="nx-n" name="note" rows="3" maxlength="300" ${need ? 'required minlength="3"' : ''}></textarea></div>`, onSubmit: (v) => send2(r, a, v, q) });
   }
   const timeFields = (t, place) => `<div class="form-grid"><div class="field"><label for="nt-d">วันที่</label><input class="input" id="nt-d" type="date" name="day" required min="${today()}" value="${esc(t.day || '')}"></div><div class="field"><label for="nt-p">สถานที่</label><input class="input" id="nt-p" name="place" maxlength="100" value="${esc(t.place || place || '')}"></div>
     <div class="field"><label for="nt-s">เวลาเริ่ม</label><input class="input" id="nt-s" type="time" name="starts" required value="${hm(t.starts)}"></div><div class="field"><label for="nt-e">เวลาสิ้นสุด</label><input class="input" id="nt-e" type="time" name="ends" required value="${hm(t.ends)}"></div></div><div id="nt-w" aria-live="polite"></div>`;
@@ -248,19 +252,49 @@
     let no = 0, tm; const run = () => { clearTimeout(tm); tm = setTimeout(async () => { const n = ++no, g = (k) => $('#nt-' + k, form).value, box = $('#nt-w', form); let w = []; try { if (who()) w = await clash(who(), { day: g('d'), starts: g('s'), ends: g('e') }, skip, sup); } catch (e) { /* only a hint */ } if (n === no && box.isConnected) { box.innerHTML = w.length ? `<div class="notice warn">${icon('triangle-alert', 'i16')}<div>เวลาชน: ${w.map(esc).join(' · ')} · ยังส่งได้ถ้าตกลงกันแล้ว</div></div>` : ''; UI.refreshIcons(); } }, 400); };
     ['d', 's', 'e'].forEach((k) => $('#nt-' + k, form).addEventListener('change', run)); run(); return run;
   }
-  async function askDialog(q) {
-    const t = await Store.rpc('ns_teacher', { p_term: H.term, p_user: Store.profile.id }), busy = new Set(P.items.filter((r) => r.side === 'to' && ['waiting', 'proposed', 'accepted'].includes(r.status)).map((r) => r.by_user));
-    const opt = (k) => { const l = P.sup.filter((s) => s.level === k); return l.length ? `<optgroup label="${LEVEL[k]}">${l.map((s) => `<option value="${esc(s.id)}" ${busy.has(s.id) ? 'disabled' : ''}>${esc(s.name)} · ${LEVEL[k]}${busy.has(s.id) ? ' (มีคำขออยู่แล้ว)' : ''}</option>`).join('')}</optgroup>` : ''; };
-    const dl = UI.dialog({ title: 'ขอรับการนิเทศ', submitLabel: 'ส่งคำขอ', body: `<div class="field"><label for="na-by">ผู้นิเทศ</label><div class="find-sel"><select class="input" id="na-by" name="by" required data-find="พิมพ์ชื่อผู้นิเทศ"><option value="">+ เลือกผู้นิเทศ</option>${LV.map(opt).join('')}</select></div><div class="help">ชื่อ กลุ่มสาระ และภาคเรียนของคุณใส่ให้อัตโนมัติ</div></div>
-      ${t.slots.length ? `<div class="field"><label for="na-slot">เลือกคาบจากตารางสอนของฉัน</label><select class="input" id="na-slot"><option value="">+ เลือกคาบ (เติมชั้น ห้อง วัน เวลาให้)</option>${t.slots.map((s, i) => `<option value="${i}">${DAY[s.day] || ''} คาบ ${s.period} ${s.starts || ''}–${s.ends || ''} · ${esc(s.subject || '')} · ม.${s.grade}/${s.room}</option>`).join('')}</select></div>` : ''}${coursePick(t.courses, 'na-c')}
-      <div class="form-grid"><div class="field"><label for="na-code">รหัสวิชา</label><input class="input" id="na-code" name="code" maxlength="20"></div><div class="field"><label for="na-course">รายวิชา</label><input class="input" id="na-course" name="course" maxlength="150" required></div>
-      <div class="field"><label for="na-g">ชั้น ม.</label><input class="input" id="na-g" name="grade" type="number" inputmode="numeric" min="1" max="6" required></div><div class="field"><label for="na-r">ห้อง</label><input class="input" id="na-r" name="room" type="number" inputmode="numeric" min="1" max="99" required></div></div>
-      ${timeFields({})}<div class="field"><label for="na-n">ข้อความถึงผู้นิเทศ (ไม่บังคับ)</label><input class="input" id="na-n" name="note" maxlength="300"></div>`,
-      onSubmit: async (v) => { P.items.push(await Store.rpc('ns_request_save', { p: { term: H.term, by: v.by, code: v.code, course: v.course, grade: v.grade, room: v.room, place: v.place, day: v.day, starts: v.starts, ends: v.ends, note: v.note } })); UI.toast('ส่งคำขอแล้ว ผู้นิเทศได้รับแจ้งเตือน', 'success'); planTab(q, false); } });
-    const f = dl.form, set = (id, x) => { $('#' + id, f).value = x ?? ''; }, run = watchClash(f, () => $('#na-by', f).value, null, false);
-    $('#na-by', f).addEventListener('change', run);
-    $('#na-c', f).addEventListener('change', (e) => { const c = t.courses[+e.target.value]; if (e.target.value !== '' && c) { set('na-code', c.code); set('na-course', c.name); } });
-    if ($('#na-slot', f)) $('#na-slot', f).addEventListener('change', (e) => { const s = t.slots[+e.target.value]; if (e.target.value === '' || !s) return; set('na-g', s.grade); set('na-r', s.room); set('nt-p', s.place); set('nt-s', s.starts); set('nt-e', s.ends); set('nt-d', nextDow(today(), s.day)); if (!$('#na-course', f).value) set('na-course', s.subject); run(); });
+  /* The owner's drawing (31 Dec 2026): 1 ask one person of each level (name, date, period 1–9, room), 2 what they answered, 3 requests to me */
+  const periodOf = (r) => { const p = (P.periods || []).find((x) => hm(x.starts) === hm(r.starts)); return p ? 'คาบ ' + p.period : ''; };
+  const roomText = (r) => [r.grade ? `ม.${r.grade}/${r.room}` : '', r.place || ''].filter(Boolean).join(' · ') || '—';
+  // "ม.4/12 · 845" → class and place; a text without a class is the place. The subject comes along when it is the class of the timetable
+  function roomOf(text, slot) {
+    const t = String(text || '').trim(), m = t.match(/^(?:ม\.?\s*)?([1-6])\/([1-9]\d?)(?!\d)/); if (!m) return { course: '', grade: null, room: null, place: t };
+    const g = +m[1], r = +m[2];
+    return { course: slot && slot.grade === g && slot.room === r ? slot.subject || '' : '', grade: g, room: r, place: t.slice(m[0].length).replace(/^[\s·(]+|[\s)]+$/g, '') };
+  }
+  let ask = {}, mySlots = [];   // what is typed in part 1 survives the redraw after sending another line
+  const rq = (r, lead) => `<div class="ns-rq ${r.turn ? 'turn' : ''}"><div>${lead}<b>${esc(r.side === 'to' ? r.by_name : r.name)}</b></div><div><small>วันที่</small>${fmtDate(r.day)}</div><div><small>คาบ</small>${periodOf(r)} <span class="muted small">${hm(r.starts)}–${hm(r.ends)}</span></div><div><small>ห้อง</small>${esc(roomText(r))}</div>
+    <div class="rs-act">${r.side === 'by' && r.status === 'waiting' ? '' : `<span class="badge ${RS[r.status][1]}">${RS[r.status][0]}</span>`}${actBtns(r)}${r.visit_id ? `<a class="btn secondary" href="${esc(url({ v: r.visit_id }))}">ดูผล</a>` : ''}</div><div class="ns-more">${r.note ? `<div class="small">${esc(r.note)}</div>` : ''}${extra(r)}</div></div>`;
+  async function planHome(q) {
+    if (teacher()) mySlots = (await Store.rpc('ns_teacher', { p_term: H.term, p_user: Store.profile.id })).slots;
+    const isOpen = (r) => ['waiting', 'proposed', 'accepted'].includes(r.status), late = (l) => l.slice().sort((a, b) => isOpen(b) - isOpen(a) || (b.at || '').localeCompare(a.at || ''));
+    const sent = P.items.filter((r) => r.side === 'to'), got = P.items.filter((r) => r.side === 'by' && r.status !== 'cancelled'), busy = new Set(sent.filter(isOpen).map((r) => r.by_user));
+    const form1 = (k) => { const l = P.sup.filter((x) => x.level === k), a = ask[k] || (ask[k] = {}); if (busy.has(a.by)) a.by = '';
+      return `<h4 class="ev-side">${LEVEL[k]}</h4>${l.length ? `<form class="ns-ask" data-ask="${k}"><div class="field"><label for="na-by-${k}">ชื่อ</label><div class="find-sel"><select class="input" id="na-by-${k}" name="by" required data-find="พิมพ์ชื่อผู้นิเทศ"><option value="">+ เลือกชื่อ</option>${l.map((x) => `<option value="${esc(x.id)}" ${x.id === a.by ? 'selected' : ''} ${busy.has(x.id) ? 'disabled' : ''}>${esc(x.name)}${busy.has(x.id) ? ' (ส่งคำขอแล้ว)' : ''}</option>`).join('')}</select></div></div>
+        <div class="field"><label for="na-d-${k}">วันที่</label><input class="input" id="na-d-${k}" name="day" type="date" required min="${today()}" value="${esc(a.day || '')}"></div><div class="field"><label for="na-p-${k}">คาบ</label><select class="input" id="na-p-${k}" name="period" required></select></div>
+        <div class="field"><label for="na-r-${k}">ห้อง</label><input class="input" id="na-r-${k}" name="room" required maxlength="100" placeholder="เช่น ม.2/6 หรือ 845" value="${esc(a.room || '')}"></div><button class="btn primary">${icon('send', 'i16')}กดส่ง</button></form>` : `<div class="muted small">${k === 'head' ? 'กลุ่มสาระของคุณยังไม่ได้ตั้งหัวหน้า (จัดสอนแทน → ตั้งค่า) หรือคุณเป็นหัวหน้าเอง' : 'ยังไม่มีรายชื่อ'}</div>`}`; };
+    out('plan', `${roundLine()}${teacher() ? card(`<h3 style="margin:0">1. นัดหมายรับการนิเทศ</h3><div class="muted small">เลือกวันที่และคาบ ระบบใส่ห้องจากตารางสอนของคุณให้ แก้ได้ · ส่งทีละแถว</div>${LV.map(form1).join('')}`)
+      + card(`<h3 style="margin:0">2. สถานะการขอรับการนิเทศ</h3><div class="ns-rqs">${LV.map((k) => late(sent.filter((r) => r.level === k)).map((r) => rq(r, `<small>${LEVEL[k]}</small>`)).join('') || `<div class="ns-rq none"><div><small>${LEVEL[k]}</small><span class="muted">ยังไม่ได้ส่งคำขอ</span></div></div>`).join('')}</div>`) : ''}
+      ${card(`<h3 style="margin:0">${teacher() ? '3. ' : ''}คำร้องขอรับการนิเทศ${got.some((r) => r.turn) ? ` <span class="badge b-warning">รอคุณตอบ ${got.filter((r) => r.turn).length}</span>` : ''}</h3><div class="muted small">ครูที่ขอให้คุณไปนิเทศ</div><div class="ns-rqs">${late(got).sort((a, b) => !!b.turn - !!a.turn).map((r) => rq(r, '<small>ชื่อครู</small>')).join('') || UI.empty('ยังไม่มีครูส่งคำร้องถึงคุณ', 'inbox')}</div>`)}
+      <div class="fu-acts"><a class="btn ghost" href="${esc(url({ tab: 'plan', view: 'month' }))}">${icon('calendar', 'i16')}ปฏิทินนัดนิเทศ</a></div>`);
+    const c = $('#content') || document; bindActs(c, q);
+    $$('[data-ask]', c).forEach((f) => {
+      const k = f.dataset.ask, a = ask[k], el = (n) => f.elements[n], slot = () => mySlots.find((x) => el('day').value && x.day === dow(el('day').value) && x.period === +el('period').value);
+      const periods = () => { const d = el('day').value ? dow(el('day').value) : 0; el('period').innerHTML = '<option value="">+ เลือกคาบ</option>' + (P.periods || []).map((p) => { const x = mySlots.find((y) => y.day === d && y.period === p.period); return `<option value="${p.period}" ${String(p.period) === String(a.period || '') ? 'selected' : ''}>คาบ ${p.period} (${hm(p.starts)})${x ? ` · ม.${x.grade}/${x.room}` : ''}</option>`; }).join(''); };
+      const fill = () => { const x = slot(); if (x && (!el('room').value.trim() || el('room').value === a.auto)) { a.auto = el('room').value = [`ม.${x.grade}/${x.room}`, x.place].filter(Boolean).join(' · '); } else if (!x && el('room').value === a.auto) el('room').value = a.auto = ''; };
+      periods();
+      f.addEventListener('change', (e) => { if (e.target.name === 'day') periods(); if (['day', 'period'].includes(e.target.name)) fill(); });
+      ['input', 'change'].forEach((ev) => f.addEventListener(ev, () => ['by', 'day', 'period', 'room'].forEach((n) => { a[n] = el(n).value; })));
+      f.addEventListener('submit', async (e) => {
+        e.preventDefault(); if (!isOn()) return; const b = $('button.btn.primary', f), p = P.periods.find((x) => x.period === +el('period').value), who = P.sup.find((x) => x.id === el('by').value); if (!who || !p) return;
+        b.disabled = true;
+        try {
+          const w = await clash(who.id, { day: el('day').value, starts: hm(p.starts), ends: hm(p.ends) }).catch(() => []);
+          if (!(await UI.confirm(`${who.name} · ${fmtDate(el('day').value)} คาบ ${p.period} · ${el('room').value.trim()}${w.length ? ' · เวลาชน: ' + w.join(' · ') : ''}`, { title: w.length ? 'เวลานี้ชนกับรายการอื่น ส่งคำขอไหม' : 'ส่งคำขอรับการนิเทศ', ok: 'ส่งคำขอ', tone: w.length ? 'warn' : 'info' }))) return;
+          P.items.push(await Store.rpc('ns_request_save', { p: { term: H.term, by: who.id, day: el('day').value, period: p.period, ...roomOf(el('room').value, slot()) } }));
+          ask[k] = {}; UI.toast('ส่งคำขอแล้ว ผู้นิเทศได้รับแจ้งเตือน', 'success'); await planTab(q, false);
+        } catch (x) { err(x); } finally { if (b.isConnected) b.disabled = false; }
+      });
+    });
   }
 
   /* ---------- the form ---------- */
@@ -270,7 +304,6 @@
     const p = H.people.find((x) => x.id === user), old = H.made.find((v) => v.user_id === user && v.status === 'draft');
     if (old) return openVisit(old.id);
     if (!p) return out('visit', card(UI.empty('คุณนิเทศครูคนนี้ไม่ได้', 'lock')));
-    if (!H.on) return visitTab(new URLSearchParams());
     const [t, pl] = await Promise.all([Store.rpc('ns_teacher', { p_term: H.term, p_user: user }), rq ? Store.rpc('ns_plan', { p_term: H.term }) : null]);
     const r = (pl && pl.items.find((x) => x.id === rq && x.side === 'by' && x.user_id === user)) || {};   // started from an appointment: its details fill the form
     form({ id: crypto.randomUUID(), fresh: true, term: H.term, user_id: user, name: p.name, dept: p.dept, level: p.level, by_name: Store.profile.name, code: r.code || '', course: r.course || '', grade: r.grade || null, room: r.room || null, place: r.place || '', day: r.day && r.day < today() ? r.day : today(), starts: r.starts || '', ends: r.ends || '', items: {}, notes: {}, found: '', photo: null,
@@ -292,11 +325,11 @@
   }
   function touch(v) { v.dirty = true; say('ยังไม่บันทึก'); clearTimeout(timer); timer = setTimeout(() => save(v).catch(err), 3000); }
   function form(v, t) {
-    live = v; const f = (id, label, val, x = '') => `<div class="field"><label for="nf-${id}">${label}</label><input class="input" id="nf-${id}" data-v="${id}" value="${esc(val ?? '')}" ${x}></div>`;
+    const lock = !H.on; live = lock ? null : v; const f = (id, label, val, x = '') => `<div class="field"><label for="nf-${id}">${label}</label><input class="input" id="nf-${id}" data-v="${id}" value="${esc(val ?? '')}" ${x}></div>`;
     const inf = (k, label, list) => `<div class="field"><label for="nf-${k}">${label}</label><input class="input" id="nf-${k}" data-i="${k}" maxlength="80" ${list ? 'list="nf-ranks"' : ''} value="${esc(v.info[k] || '')}"></div>`;
     out('visit', `<a class="btn ghost" href="${esc(url({ tab: 'visit' }))}">${icon('arrow-left', 'i16')}กลับ</a>${H.on ? '' : roundLine()}
-      ${card(`<div class="lp-head"><div><h3 style="margin:0">${esc(v.name)}</h3><div class="muted small">${esc(v.dept)} · ภาคเรียน ${esc(v.term)}</div></div>${asBadge(v.level)}</div><h4 class="ev-side">เอกสารที่ครูส่งไว้</h4>${docList(t.docs, false)}`)}
-      ${card(`<h4 class="ev-side" style="margin-top:0">ตอนที่ 1 ข้อมูลทั่วไป</h4>
+      ${card(`<div class="lp-head"><div><h3 style="margin:0">${esc(v.name)}</h3><div class="muted small">${esc(v.dept)} · ภาคเรียน ${esc(v.term)}</div></div>${asBadge(v.level)}</div><h4 class="ev-side">ไฟล์ที่ครูแนบมา</h4>${docList(t.docs, false)}`)}
+      <fieldset class="ns-lock" ${lock ? 'disabled' : ''}>      ${card(`<h4 class="ev-side" style="margin-top:0">ตอนที่ 1 ข้อมูลทั่วไป</h4>
         ${t.slots.length ? `<div class="field"><label for="nf-slot">เลือกจากตารางสอน (เติมชั้น ห้อง สถานที่ และเวลาให้)</label><select class="input" id="nf-slot"><option value="">+ เลือกคาบ</option>${t.slots.map((s, i) => `<option value="${i}">${DAY[s.day] || ''} คาบ ${s.period} ${s.starts || ''}–${s.ends || ''} · ${esc(s.subject || '')} · ม.${s.grade}/${s.room}${s.place ? ' · ' + esc(s.place) : ''}</option>`).join('')}</select></div>` : ''}
         ${coursePick(t.courses, 'nf-c')}
         <div class="form-grid">${f('code', 'รหัสวิชา', v.code, 'maxlength="20"')}${f('course', 'รายวิชาที่สอน', v.course, 'maxlength="150"')}
@@ -310,7 +343,7 @@
         <div class="rs-sum-bar">รวม <b id="ns-total"></b> <span class="muted small" id="ns-left"></span></div>`)}
       ${card(`<h4 class="ev-side" style="margin-top:0">ตอนที่ 3 บันทึกเพิ่มเติม</h4><div class="field"><label for="nf-found">สิ่งที่พบจากการสังเกตการจัดการเรียนรู้</label><textarea class="input" id="nf-found" data-v="found" rows="5" maxlength="2000">${esc(v.found || '')}</textarea></div>
         <div class="field"><label for="nf-photo">ภาพบรรยากาศการจัดการเรียนรู้ (1 รูป)</label><input class="input" id="nf-photo" type="file" accept="image/*"><div id="ns-photo" style="margin-top:8px"></div></div>
-        <div class="fu-foot"><span class="muted small ns-say"></span>${`<button type="button" class="btn ghost" id="ns-del">${icon('trash-2', 'i16')}ลบร่าง</button>`}<button type="button" class="btn secondary" id="ns-save">${icon('save', 'i16')}บันทึกร่าง</button><button type="button" class="btn primary" id="ns-ok">${icon('circle-check', 'i16')}ยืนยันผลการนิเทศ</button></div>`)}`, true);
+        <div class="fu-foot"><span class="muted small ns-say"></span>${`<button type="button" class="btn ghost" id="ns-del">${icon('trash-2', 'i16')}ลบร่าง</button>`}<button type="button" class="btn secondary" id="ns-save">${icon('save', 'i16')}บันทึกร่าง</button><button type="button" class="btn primary" id="ns-ok">${icon('circle-check', 'i16')}ยืนยันผลการนิเทศ</button></div>`)}</fieldset>`, true);
     const c = $('#content') || document; bindFiles(c);
     const sums = () => { SIDES.forEach(([s, , l]) => { $(`[data-side=${s}]`).textContent = `${sideSum(v.items, s)} / ${l.length * 5}`; }); const left = ITEMS.filter((i) => !v.items[i.id]).length; $('#ns-total').textContent = totalOf(v.items) + ' / 100'; $('#ns-left').textContent = left ? `ยังไม่ให้คะแนนอีก ${left} ข้อ` : 'สรุปผล ' + gradeOf(totalOf(v.items)); };
     const put = (o) => { Object.assign(v, o); Object.entries(o).forEach(([k, x]) => { const e = $('#nf-' + k); if (e) e.value = x ?? ''; }); touch(v); };
@@ -417,5 +450,5 @@
     }));
   }
 
-  window.NS = { page, _test: { sumUp, gradeOf, missing, sheet, totalOf, sideSum, ITEMS, SIDES, overlaps, actsOf, nextDow, KIT } };
+  window.NS = { page, _test: { sumUp, gradeOf, missing, sheet, totalOf, sideSum, ITEMS, SIDES, overlaps, actsOf, roomOf, KIT } };
 })();
