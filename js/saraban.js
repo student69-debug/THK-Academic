@@ -39,17 +39,28 @@
   const regName = (x) => (x.reg === 'out' && x.circular ? 'หนังสือเวียน' : REG[x.reg] || x.reg);
   const myDepts = (roles) => (S.me.depts || []).filter((d) => !roles || roles.includes(d.role)).map((d) => d.dept);
   const isClerk = () => !!S.me.clerk;
-  const canReg = () => isClerk() || !!S.me.exec || myDepts(['dept_clerk']).length > 0;
+  const canReg = () => isClerk() || !!S.me.exec || myDepts(['dept_clerk', 'dept_head', 'dept_deputy']).length > 0;
+  // every teacher searches numbered, non-secret คำสั่ง / ประกาศ (owner, 30 Dec 2026; the database decides what each person reads)
+  const PUBLIC_REG = ['order', 'ann'];
   const canSettings = () => !!(S.me.main || S.me.admin);
   const routesOf = (id) => S.routes.filter((r) => r.entry_id === id);
+  // each department site lists only its own department's entries (owner, 1 Jan 2027: "ไม่ต้องแสดงข้ามฝ่าย … มีแต่ทั่วไปเห็นหมด");
+  // TK ONE (site onestop = ฝ่ายบริหารทั่วไป) lists every department. An incoming letter routed to this department counts as its own.
+  // Only the lists are narrowed (a page, not a right): opening ?id= still works, and the database decides who may read what.
+  const allDepts = () => H().site === 'onestop' || !H().dept;
+  const here = (L) => (allDepts() ? L : L.filter((x) => x.dept === H().dept || (x.reg === 'in' && routesOf(x.id).some((r) => r.dept === H().dept))));
 
+  // an ordinary teacher sees only ขอเลขหนังสือ + คำขอของฉัน (owner, 1 Jan 2027: "ภาพรวมสารบรรณ ครูทั่วไปห้ามเห็น มีแต่ครูธุรการของแต่ละกลุ่มงาน");
+  // the overview, incoming letters and the register are for the central clerks, department clerks / heads / deputies, executives and admins.
+  const desk = () => isClerk() || !!S.me.exec || myDepts().length > 0 || canSettings();
   S.init = (host) => { S.host = host; };
   S.on = () => S.ready && !!(S.me.on || S.me.admin || S.me.main) && !(H().hidden && H().hidden());
   const rel = () => {
+    if (!desk()) return [['new', 'file-plus', 'ขอเลขหนังสือ'], ['mine', 'list', 'คำขอของฉัน']];
     const m = [['', 'layout-dashboard', 'ภาพรวมสารบรรณ'], ['new', 'file-plus', 'ขอเลขหนังสือ'], ['mine', 'list', 'คำขอของฉัน']];
     if (isClerk()) m.push(['queue', 'inbox', S.me.waiting ? `รออนุมัติ / รอ ผอ. (${S.me.waiting})` : 'รออนุมัติ / รอ ผอ.']);
     if (isClerk() || myDepts().length) m.push(['in', 'mail-open', 'หนังสือเข้า']);
-    if (canReg()) m.push(['reg', 'book-open', 'ทะเบียนหนังสือ']);
+    m.push(canReg() ? ['reg', 'book-open', 'ทะเบียนหนังสือ'] : ['reg', 'search', 'ค้นหาคำสั่ง / ประกาศ']);
     if (canSettings()) m.push(['settings', 'settings-2', 'ตั้งค่าสารบรรณ']);
     return m;
   };
@@ -57,7 +68,7 @@
   S.menu = () => { const root = base().replace(/^#\//, ''); return rel().map(([p, ic, l]) => [p ? root + '/' + p : root, ic, l]); };
   S.loadMe = async () => { try { S.me = (await rpc('sb_me')) || { waiting: 0 }; S.ready = true; } catch (e) { S.ready = false; } return S.me; };
   S.onNotice = () => { S.at = 0; S.loadMe().then(() => { if (H().nav) H().nav(); }); };
-  S.title = (path) => ({ '': 'งานสารบรรณ', new: 'ขอเลขหนังสือ', mine: 'คำขอของฉัน', queue: 'รออนุมัติ / รอ ผอ. สั่งการ', in: 'หนังสือเข้า', reg: 'ทะเบียนหนังสือ',
+  S.title = (path) => ({ '': 'งานสารบรรณ', new: 'ขอเลขหนังสือ', mine: 'คำขอของฉัน', queue: 'รออนุมัติ / รอ ผอ. สั่งการ', in: 'หนังสือเข้า', reg: canReg() ? 'ทะเบียนหนังสือ' : 'ค้นหาคำสั่ง / ประกาศ',
     settings: 'ตั้งค่าสารบรรณ' })[String(path || '').split('/')[0]] || (String(path).startsWith('edit/') ? 'แก้ไขคำขอเลข' : 'งานสารบรรณ');
 
   async function load(force) {
@@ -84,7 +95,7 @@
       </tbody></table></div>`;
   }
   const card = (label, n, to, tone, ic) => `<a class="srb-stat card ${tone}" href="${esc(href(to))}"><span class="srb-stat-ic">${icon(ic)}</span><span><span class="srb-stat-l">${esc(label)}</span><b>${n}</b></span></a>`;
-  const deptOptions = (cur, blank) => (blank ? '<option value="">— ไม่ระบุ —</option>' : '') + Object.keys(DEPT).map((k) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(DEPT[k])}</option>`).join('');
+  const deptOptions = (cur, blank, only) => (blank ? '<option value="">— ไม่ระบุ —</option>' : '') + (only || Object.keys(DEPT)).map((k) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(DEPT[k])}</option>`).join('');
   const urgOptions = (cur) => Object.keys(URG).map((k) => `<option value="${k}" ${k === (cur || 'normal') ? 'selected' : ''}>${esc(URG[k])}</option>`).join('');
   const fileName = (p) => String(p).split('/').slice(1).join('/').replace(/^\d{10,}-/, '');
   function filesHtml(paths, label) {
@@ -113,7 +124,7 @@
   /* ---------- pages ---------- */
   async function overview(el) {
     await load();
-    const L = S.list, me = uid();
+    const L = here(S.list), me = uid();
     const mine = L.filter((x) => x.requester_id === me), back = mine.filter((x) => x.status === 'returned');
     const pend = L.filter((x) => x.status === 'pending'), wdir = L.filter((x) => x.status === 'wait_dir');
     const depts = myDepts(), inc = L.filter((x) => x.reg === 'in' && routesOf(x.id).some((r) => depts.includes(r.dept)));
@@ -131,7 +142,7 @@
 
   async function listPage(el, kind) {
     await load(true);
-    const me = uid(), L = S.list, depts = myDepts();
+    const me = uid(), L = here(S.list), depts = myDepts();
     let list, act = null, empty;
     if (kind === 'mine') { list = L.filter((x) => x.requester_id === me); empty = 'ยังไม่มีคำขอ'; act = (x) => x.status === 'returned' || x.status === 'draft'; }
     else if (kind === 'queue') { list = L.filter((x) => x.status === 'pending' || x.status === 'wait_dir').reverse(); empty = 'ไม่มีรายการที่รอ'; act = () => true; }
@@ -151,25 +162,34 @@
     await load(true);
     const years = [...new Set(S.list.map((x) => x.year).filter(Boolean))].sort((a, b) => b - a);
     const cy = new Date().getFullYear() + 543; if (!years.includes(cy)) years.unshift(cy);
-    const f = { reg: q.get('reg') || 'memo', year: +(q.get('year') || cy), dept: q.get('dept') || '', month: q.get('m') || '', st: q.get('st') || '' };
+    const full = canReg(), regs = full ? Object.keys(REG) : PUBLIC_REG;
+    const lock = full && !allDepts();  // department site: own department only (public คำสั่ง / ประกาศ search stays school-wide)
+    const f = { reg: regs.includes(q.get('reg')) ? q.get('reg') : regs[0], year: +(q.get('year') || cy), dept: lock ? H().dept : (q.get('dept') || ''), month: q.get('m') || '', st: q.get('st') || '' };
+    // month range (owner, 30 Dec 2026: "ค้นหาเป็นช่วงเดือน"): m = from, m2 = to (m alone = one month, as before)
+    f.month2 = /^(1[0-2]|[1-9])$/.test(q.get('m2') || '') && f.month && +q.get('m2') >= +f.month ? q.get('m2') : '';
+    const mName = (m) => new Date(2020, m - 1, 1).toLocaleDateString('th-TH', { month: 'long' });
+    const mOpts = (sel, none) => `<option value="">${none}</option>` + Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${String(i + 1) === sel ? 'selected' : ''}>${mName(i + 1)}</option>`).join('');
+    const mText = f.month ? (f.month2 && f.month2 !== f.month ? ` เดือน${mName(f.month)}–${mName(f.month2)}` : ` เดือน${mName(f.month)}`) : '';
     el.innerHTML = `<div class="card"><div class="card-body srb-filters">
-      <div class="chips" role="tablist">${Object.keys(REG).map((k) => `<button type="button" class="chip ${k === f.reg ? 'on' : ''}" data-reg="${k}">${esc(REG[k])}</button>`).join('')}</div>
+      <div class="chips" role="tablist">${regs.map((k) => `<button type="button" class="chip ${k === f.reg ? 'on' : ''}" data-reg="${k}">${esc(REG[k])}</button>`).join('')}</div>
+      ${full ? '' : '<p class="muted small">แสดงคำสั่งและประกาศที่ออกเลขแล้วและไม่ใช่เรื่องลับ · กด ดู เพื่อเปิดไฟล์</p>'}
       <div class="srb-frow"><label class="field"><span>ปี</span><select class="select" data-f="year">${years.map((y) => `<option ${y === f.year ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
-        <label class="field"><span>เดือน</span><select class="select" data-f="m"><option value="">ทั้งปี</option>${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${String(i + 1) === f.month ? 'selected' : ''}>${new Date(2020, i, 1).toLocaleDateString('th-TH', { month: 'long' })}</option>`).join('')}</select></label>
-        <label class="field"><span>ฝ่าย</span><select class="select" data-f="dept"><option value="">ทุกฝ่าย</option>${Object.keys(DEPT).map((k) => `<option value="${k}" ${k === f.dept ? 'selected' : ''}>${esc(DEPT[k])}</option>`).join('')}</select></label>
+        <label class="field"><span>ตั้งแต่เดือน</span><select class="select" data-f="m">${mOpts(f.month, 'ทั้งปี')}</select></label>
+        <label class="field"><span>ถึงเดือน</span><select class="select" data-f="m2" ${f.month ? '' : 'disabled'}>${mOpts(f.month2 || f.month, 'เดือนเดียว')}</select></label>
+        <label class="field"><span>ฝ่าย</span><select class="select" data-f="dept" ${lock ? 'disabled' : ''}>${lock ? '' : '<option value="">ทุกฝ่าย</option>'}${(lock ? [H().dept] : Object.keys(DEPT)).map((k) => `<option value="${k}" ${k === f.dept ? 'selected' : ''}>${esc(DEPT[k])}</option>`).join('')}</select></label>
         <label class="field"><span>สถานะ</span><select class="select" data-f="st"><option value="">มีเลขทั้งหมด</option><option value="cancelled" ${f.st === 'cancelled' ? 'selected' : ''}>เฉพาะที่ยกเลิก</option></select></label></div>
       <div class="srb-frow"><input class="input srb-q" type="search" maxlength="60" placeholder="ค้นหา เลขที่ / เรื่อง / จาก / ถึง" aria-label="ค้นหา">
         <button type="button" class="btn green" data-csv>${icon('download')}ดาวน์โหลด (Excel / CSV)</button><button type="button" class="btn secondary" data-print>${icon('printer')}พิมพ์ทะเบียน</button></div>
       </div></div><div class="card"><div class="card-body srb-box"></div></div>`;
-    const go = (patch) => { const p = new URLSearchParams({ reg: f.reg, year: f.year, ...(f.dept ? { dept: f.dept } : {}), ...(f.month ? { m: f.month } : {}), ...(f.st ? { st: f.st } : {}), ...patch });
+    const go = (patch) => { const p = new URLSearchParams({ reg: f.reg, year: f.year, ...(f.dept ? { dept: f.dept } : {}), ...(f.month ? { m: f.month } : {}), ...(f.month && f.month2 ? { m2: f.month2 } : {}), ...(f.st ? { st: f.st } : {}), ...patch });
       for (const [k, v] of [...p]) if (!v) p.delete(k); location.hash = href('reg?' + p.toString()); };
     el.querySelectorAll('[data-reg]').forEach((b) => b.addEventListener('click', () => go({ reg: b.dataset.reg })));
-    el.querySelectorAll('[data-f]').forEach((s) => s.addEventListener('change', () => go({ [s.dataset.f]: s.value })));
+    el.querySelectorAll('[data-f]').forEach((s) => s.addEventListener('change', () => go(s.dataset.f === 'm' ? { m: s.value, m2: s.value && f.month2 && +f.month2 >= +s.value ? f.month2 : '' } : { [s.dataset.f]: s.value })));
     const rows = () => {
       const s = (el.querySelector('.srb-q').value || '').trim().toLowerCase();
       return S.list.filter((x) => x.reg === f.reg && x.year === f.year && x.doc_no && (f.st === 'cancelled' ? x.status === 'cancelled' : true)
         && (!f.dept || x.dept === f.dept || routesOf(x.id).some((r) => r.dept === f.dept))
-        && (!f.month || new Date(x.numbered_at || x.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' }).slice(5, 7) === String(f.month).padStart(2, '0'))
+        && (!f.month || ((mm) => mm >= +f.month && mm <= +(f.month2 || f.month))(+new Date(x.numbered_at || x.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' }).slice(5, 7)))
         && (!s || [x.doc_no, x.subject, x.from_text, x.to_text, x.requester_name].join(' ').toLowerCase().includes(s)))
         .sort((a, b) => (a.seq - b.seq) || (a.sub - b.sub));
     };
@@ -186,9 +206,9 @@
     el.querySelector('[data-csv]').addEventListener('click', () => {
       const qq = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
       const r = rows(), all = [cols.map((c) => c[0]).concat(['สถานะ'])].concat(r.map((x) => cols.map((c) => c[1](x)).concat([(ST[x.status] || [''])[0]])));
-      UI.download(`ทะเบียน${REG[f.reg]}_${f.year}${f.month ? '_' + f.month : ''}.csv`, all.map((a) => a.map(qq).join(',')).join('\r\n'));
+      UI.download(`ทะเบียน${REG[f.reg]}_${f.year}${f.month ? '_' + f.month + (f.month2 && f.month2 !== f.month ? '-' + f.month2 : '') : ''}.csv`, all.map((a) => a.map(qq).join(',')).join('\r\n'));
     });
-    el.querySelector('[data-print]').addEventListener('click', () => printSheet(`ทะเบียน${REG[f.reg]} ปี ${f.year}${f.month ? ' เดือน' + new Date(2020, f.month - 1, 1).toLocaleDateString('th-TH', { month: 'long' }) : ''}`, cols, rows()));
+    el.querySelector('[data-print]').addEventListener('click', () => printSheet(`ทะเบียน${REG[f.reg]} ปี ${f.year}${mText}`, cols, rows()));
   }
   function regCols(reg) {
     // the central clerk's sheet columns (27 Dec 2026); การปฏิบัติ = the department (incoming: the departments it was sent to)
@@ -268,7 +288,7 @@
         <div class="field full"><label>ทะเบียน</label><div class="chips">${regs.map((k) => `<button type="button" class="chip ${k === reg ? 'on' : ''}" data-reg="${k}">${esc(regLabel(k))}</button>`).join('')}</div>
           <span class="help">${direct ? 'ธุรการกลางลงเลขเอง ระบบออกเลขถัดไปให้ทันที (หรือกำหนดเลขเอง)' : reg === 'in' ? 'หนังสือที่ฝ่ายได้รับมาเอง (เช่น ทางอีเมล) ส่งให้ธุรการกลางลงรับและออกเลขรับ' : 'ทำเอกสารให้เสร็จก่อน แล้วแนบไฟล์ ธุรการกลางตรวจและออกเลขให้'}</span></div>
         <div class="form-grid">
-          ${reg === 'in' && direct ? '' : `<div class="field"><label>ฝ่าย <span class="req">*</span></label><select class="select" name="dept" ${direct ? '' : 'required'}>${deptOptions((x && x.dept) || H().dept, !!direct)}</select></div>`}
+          ${reg === 'in' && direct ? '' : `<div class="field"><label>ฝ่าย <span class="req">*</span></label><select class="select" name="dept" ${direct ? '' : 'required'}>${deptOptions((x && x.dept) || H().dept, !!direct, !direct && !allDepts() ? [...new Set([H().dept, x && x.dept].filter(Boolean))] : null)}</select></div>`}
           ${fieldsFor(reg, x, !!direct)}
           ${direct ? `<div class="field"><label>ผู้ขอ / เจ้าของเรื่อง</label><input class="input" name="requester_name" maxlength="200" placeholder="เว้นว่าง = ชื่อคุณ"></div>
             <div class="field"><label>กำหนดเลขเอง (ถ้าต้องการ)</label><div class="srb-num"><input class="input" name="seq" type="number" min="1" max="999999" inputmode="numeric" placeholder="ว่าง = เลขถัดไป"><span>/</span><input class="input" name="sub" type="number" min="0" max="99" inputmode="numeric" placeholder="แทรก"></div></div>` : ''}
@@ -495,6 +515,8 @@
     path = String(path || '').replace(/^\/+/, '');
     q = q || new URLSearchParams();
     el.setAttribute('data-sb-root', '');
+    if (!S.ready) await S.loadMe();
+    if (!desk() && !q.get('id') && !['new', 'mine'].includes(path) && !path.startsWith('edit/')) path = 'mine';  // ordinary teacher: overview / register → คำขอของฉัน
     redrawFn = () => mount(el, path, q);
     const tabs = H().tabs === false ? '' : rel().map(([p, ic, label]) => `<a class="srb-tab ${(p === path || (p === '' && q.get('id'))) && !(p === '' && path) ? 'on' : ''}" href="${esc(href(p))}">${icon(ic, 'i16')}${esc(label)}</a>`).join('');
     el.innerHTML = `${tabs ? `<nav class="srb-tabs" aria-label="งานสารบรรณ">${tabs}</nav>` : ''}<div class="srb-page"><div class="muted">กำลังโหลด…</div></div>`;
@@ -507,7 +529,7 @@
       else if (path === 'new') await formPage(page, null, q);
       else if (path.startsWith('edit/')) await formPage(page, path.slice(5), q);
       else if (['mine', 'queue', 'in'].includes(path)) await listPage(page, path);
-      else if (path === 'reg') { if (canReg()) await regPage(page, q); else page.innerHTML = UI.empty('ทะเบียนรวมเปิดได้เฉพาะธุรการและผู้บริหาร', 'lock'); }
+      else if (path === 'reg') await regPage(page, q);
       else if (path === 'settings') await settingsPage(page);
       else await overview(page);
     } catch (e) { page.innerHTML = `<div class="notice warn">โหลดไม่สำเร็จ: ${esc(e.message || e)}</div>`; }
